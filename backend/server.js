@@ -76,7 +76,7 @@ function requireAdmin(req, res, next) {
 
 // ---------- ล็อกบัญชีเมื่อกรอกรหัสผิดบ่อย ----------
 const MAX_FAILS = 5;
-const LOCK_MS = 15 * 60 * 1000; // ล็อก 15 นาที
+const LOCK_MS = 10 * 1000; // ล็อก 10 วินาที
 const fails = new Map(); // email -> { count, lockUntil }
 function isLocked(email) {
   const f = fails.get(email);
@@ -171,7 +171,8 @@ app.post("/api/auth/resend-verify", (req, res) => {
 app.post("/api/auth/login", async (req, res) => {
   const email = (req.body?.email || "").trim().toLowerCase();
   const password = req.body?.password || "";
-  if (!emailRe.test(email) || !password) return res.status(400).json({ error: "invalid_credentials" });
+  // รับได้ทั้งอีเมลและชื่อผู้ใช้ (เช่น "admin") ขอแค่ไม่ว่างและไม่ยาวเกิน
+  if (!email || !password || email.length > 254) return res.status(400).json({ error: "invalid_credentials" });
   if (isLocked(email)) return res.status(423).json({ error: "account_locked" });
 
   const user = usersDB.findByEmail(email);
@@ -347,9 +348,31 @@ app.get("/api/admin/stats", auth, requireAdmin, (req, res) => {
   res.json({ users: usersDB.all().map(publicUser), events: eventsDB.all() });
 });
 
-app.listen(PORT, () => {
-  console.log(`✦ Luna backend running on http://localhost:${PORT}`);
-  if (!process.env.ANTHROPIC_API_KEY) {
-    console.warn("  ⚠ ยังไม่ได้ตั้ง ANTHROPIC_API_KEY ใน .env — /api/ai/interpret จะยังใช้ไม่ได้");
-  }
+// ---------- seed บัญชีแอดมินเริ่มต้น (สำหรับทดสอบ) ----------
+// ค่าเริ่มต้น admin/admin — เปลี่ยนได้ผ่าน .env: SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD
+// ตั้ง SEED_ADMIN=off เพื่อปิดการ seed
+async function seedAdmin() {
+  if ((process.env.SEED_ADMIN || "on").toLowerCase() === "off") return;
+  const email = (process.env.SEED_ADMIN_EMAIL || "admin").trim().toLowerCase();
+  const password = process.env.SEED_ADMIN_PASSWORD || "admin";
+  if (usersDB.findByEmail(email)) return; // มีอยู่แล้ว ไม่ทับ
+  usersDB.add({
+    name: "Admin",
+    email,
+    passHash: await hashPassword(password),
+    provider: "email",
+    role: "admin",
+    verified: true, // ข้ามการยืนยันอีเมล
+    createdAt: nowISO(),
+  });
+  console.log(`  ✦ สร้างบัญชีแอดมินให้แล้ว → ${email} / ${password}  (⚠ เปลี่ยนก่อนใช้จริง)`);
+}
+
+seedAdmin().finally(() => {
+  app.listen(PORT, () => {
+    console.log(`✦ Luna backend running on http://localhost:${PORT}`);
+    if (!process.env.ANTHROPIC_API_KEY) {
+      console.warn("  ⚠ ยังไม่ได้ตั้ง ANTHROPIC_API_KEY ใน .env — /api/ai/interpret จะยังใช้ไม่ได้");
+    }
+  });
 });

@@ -209,7 +209,7 @@
 
     <!-- ดูดวงวันเดือนปีเกิด -->
     <section class="birth-section" id="birthSection" hidden>
-      <form class="birth-form" id="birthForm" novalidate>
+      <form class="birth-form" id="birthForm" novalidate onsubmit="return false">
         <div class="birth-field">
           <label id="lblBirthdate">Date of birth</label>
           <div class="cal-wrap">
@@ -229,7 +229,7 @@
             </div>
           </div>
         </div>
-        <button class="birth-submit" type="submit" id="birthSubmit">Reveal my reading ✨</button>
+        <button class="birth-submit" type="button" id="birthSubmit">Reveal my reading ✨</button>
       </form>
       <div class="birth-result" id="birthResult" aria-live="polite"></div>
     </section>
