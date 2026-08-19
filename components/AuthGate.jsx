@@ -10,7 +10,6 @@ import { useApp } from "@/context/AppContext";
 import { baseUrl, useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 import { AUTH_TEXT, authErrorKey, emailRe, pwPolicyOk } from "@/lib/authText";
-import { STORE } from "@/lib/config";
 
 const FIELD = "flex flex-col gap-[5px]";
 const LABEL = "pl-1 text-[.82rem] text-ink-soft";
@@ -47,16 +46,8 @@ export default function AuthGate() {
   const [resetPw, setResetPw] = useState("");
   const [resetConfirm, setResetConfirm] = useState("");
 
-  // เติมอีเมลที่เคยจดจำไว้
-  useEffect(() => {
-    const remembered = localStorage.getItem(STORE.remember);
-    if (remembered) {
-      setLoginEmail(remembered);
-      setRemember(true);
-    }
-  }, []);
-
-  // ลิงก์ยืนยัน/รีเซ็ตจาก URL (AuthProvider ตรวจให้แล้ว)
+  // ทุกช่องเริ่มต้นว่างเสมอ เห็นแค่ข้อความจาง ๆ (placeholder) ไม่ต้องลบก่อนพิมพ์
+  // ยกเว้นตอนกลับมาจากลิงก์ยืนยันอีเมล/รีเซ็ตรหัส ที่เติมอีเมลให้เพราะรู้อยู่แล้วว่าเป็นใคร
   useEffect(() => {
     setView(boot.view);
     setMsg(boot.msg);
@@ -265,7 +256,7 @@ export default function AuthGate() {
             <div className={FIELD}>
               <label className={LABEL} htmlFor="loginEmail">{tt("email")}</label>
               <input
-                id="loginEmail" type="email" autoComplete="email" placeholder="you@email.com"
+                id="loginEmail" type="email" autoComplete="off" placeholder={tt("phEmail")}
                 className={INPUT} value={loginEmail}
                 onChange={(e) => setLoginEmail(e.target.value)}
               />
@@ -273,7 +264,7 @@ export default function AuthGate() {
             <div className={FIELD}>
               <label className={LABEL} htmlFor="loginPassword">{tt("password")}</label>
               <input
-                id="loginPassword" type="password" autoComplete="current-password" placeholder="••••••••"
+                id="loginPassword" type="password" autoComplete="off" placeholder={tt("phPassword")}
                 className={INPUT} value={loginPw}
                 onChange={(e) => setLoginPw(e.target.value)}
               />
@@ -307,14 +298,14 @@ export default function AuthGate() {
             <div className={FIELD}>
               <label className={LABEL} htmlFor="regName">{tt("name")}</label>
               <input
-                id="regName" type="text" autoComplete="name" placeholder="Your name"
+                id="regName" type="text" autoComplete="off" placeholder={tt("phName")}
                 className={INPUT} value={regName} onChange={(e) => setRegName(e.target.value)}
               />
             </div>
             <div className={FIELD}>
               <label className={LABEL} htmlFor="regEmail">{tt("email")}</label>
               <input
-                id="regEmail" type="email" autoComplete="email" placeholder="you@email.com"
+                id="regEmail" type="email" autoComplete="off" placeholder={tt("phEmail")}
                 className={INPUT} value={regEmail} onChange={(e) => setRegEmail(e.target.value)}
               />
             </div>
@@ -328,7 +319,7 @@ export default function AuthGate() {
             <div className={FIELD}>
               <label className={LABEL} htmlFor="regConfirm">{tt("confirm")}</label>
               <input
-                id="regConfirm" type="password" autoComplete="new-password" placeholder="Repeat password"
+                id="regConfirm" type="password" autoComplete="new-password" placeholder={tt("phRepeat")}
                 className={INPUT} value={regConfirm} onChange={(e) => setRegConfirm(e.target.value)}
               />
             </div>
@@ -344,7 +335,7 @@ export default function AuthGate() {
             <div className={FIELD}>
               <label className={LABEL} htmlFor="forgotEmail">{tt("email")}</label>
               <input
-                id="forgotEmail" type="email" autoComplete="email" placeholder="you@email.com"
+                id="forgotEmail" type="email" autoComplete="off" placeholder={tt("phEmail")}
                 className={INPUT} value={forgotEmail} onChange={(e) => setForgotEmail(e.target.value)}
               />
             </div>
@@ -369,7 +360,7 @@ export default function AuthGate() {
             <div className={FIELD}>
               <label className={LABEL} htmlFor="resetConfirm">{tt("confirmNewPassword")}</label>
               <input
-                id="resetConfirm" type="password" autoComplete="new-password" placeholder="Repeat password"
+                id="resetConfirm" type="password" autoComplete="new-password" placeholder={tt("phRepeat")}
                 className={INPUT} value={resetConfirm} onChange={(e) => setResetConfirm(e.target.value)}
               />
             </div>

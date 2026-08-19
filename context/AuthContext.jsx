@@ -9,7 +9,6 @@
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { api, clearTokens, getAccess, getRefresh, setTokens } from "@/lib/api";
-import { STORE } from "@/lib/config";
 
 const AuthContext = createContext(null);
 
@@ -82,13 +81,10 @@ export function AuthProvider({ children }) {
   }, []);
 
   // เก็บ token + ผู้ใช้หลังล็อกอินสำเร็จ
+  // "จดจำฉันไว้" = เก็บ token ที่ localStorage (อยู่ข้ามการปิดเบราว์เซอร์)
+  // ถ้าไม่ติ๊ก = เก็บที่ sessionStorage (หายเมื่อปิดแท็บ) — ไม่ได้จำอีเมลไว้เติมในช่อง
   function finishAuth(data, remember) {
     setTokens(data.accessToken, data.refreshToken, remember !== false);
-    if (remember !== false && data.user.email) {
-      localStorage.setItem(STORE.remember, data.user.email);
-    } else {
-      localStorage.removeItem(STORE.remember);
-    }
     setUser(data.user);
   }
 
