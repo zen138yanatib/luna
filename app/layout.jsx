@@ -33,7 +33,7 @@ const notoThai = Noto_Serif_Thai({
 });
 
 export const metadata = {
-  title: "✦ Luna ✦",
+  title: "✦ Selene ✦",
   description: "Moonlit fortunes — tarot, playing cards and birth-date readings.",
 };
 

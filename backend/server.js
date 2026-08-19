@@ -1,5 +1,5 @@
 // =====================================================================
-// server.js — Luna Backend API (แข็งแรงขึ้น)
+// server.js — Selene Backend API (แข็งแรงขึ้น)
 // ---------------------------------------------------------------------
 //  ความปลอดภัย: helmet, ตรวจ input, นโยบายรหัสผ่าน, ล็อกบัญชีเมื่อกรอกผิดบ่อย,
 //  ยืนยันอีเมลตอนสมัคร, access token (15 นาที) + refresh token
@@ -370,7 +370,7 @@ async function seedAdmin() {
 
 seedAdmin().finally(() => {
   app.listen(PORT, () => {
-    console.log(`✦ Luna backend running on http://localhost:${PORT}`);
+    console.log(`✦ Selene backend running on http://localhost:${PORT}`);
     if (!process.env.ANTHROPIC_API_KEY) {
       console.warn("  ⚠ ยังไม่ได้ตั้ง ANTHROPIC_API_KEY ใน .env — /api/ai/interpret จะยังใช้ไม่ได้");
     }

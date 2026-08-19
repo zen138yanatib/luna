@@ -1,5 +1,5 @@
 /* =====================================================================
-   capture.mjs — แคปหน้าจอ Luna ทุกหน้า ทั้งธีมสว่าง/มืด อัตโนมัติ
+   capture.mjs — แคปหน้าจอ Selene ทุกหน้า ทั้งธีมสว่าง/มืด อัตโนมัติ
    ---------------------------------------------------------------------
    ต้องเปิด dev server ของ Next.js ไว้ก่อน (ไม่ต้องเปิด backend — สคริปต์จำลอง API ให้แล้ว):
 
@@ -20,12 +20,12 @@ import { dirname, join } from "node:path";
 import { mkdirSync } from "node:fs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const APP_URL = process.env.LUNA_URL || "http://localhost:3000";
+const APP_URL = process.env.SELENE_URL || "http://localhost:3000";
 const LANG = "th"; // เปลี่ยนเป็น "en" ได้ถ้าอยากได้ภาษาอังกฤษ
 
 // ---------- ข้อมูลจำลอง (แทน backend) ----------
 const ADMIN_USER = {
-  name: "Yanatib", email: "yanatib@luna.app",
+  name: "Yanatib", email: "yanatib@selene.app",
   provider: "email", role: "admin", createdAt: "2026-06-20T00:00:00.000Z",
 };
 
@@ -33,10 +33,10 @@ function sampleStats() {
   const now = Date.now(), DAY = 86400000;
   const users = [
     ADMIN_USER,
-    { name: "Ploy", email: "ploy@luna.app", provider: "google", role: "user", createdAt: new Date(now - 9 * DAY).toISOString() },
-    { name: "Mark", email: "mark@luna.app", provider: "email", role: "user", createdAt: new Date(now - 6 * DAY).toISOString() },
-    { name: "Nan", email: "nan@luna.app", provider: "facebook", role: "user", createdAt: new Date(now - 3 * DAY).toISOString() },
-    { name: "Beam", email: "beam@luna.app", provider: "email", role: "user", createdAt: new Date(now - 1 * DAY).toISOString() },
+    { name: "Ploy", email: "ploy@selene.app", provider: "google", role: "user", createdAt: new Date(now - 9 * DAY).toISOString() },
+    { name: "Mark", email: "mark@selene.app", provider: "email", role: "user", createdAt: new Date(now - 6 * DAY).toISOString() },
+    { name: "Nan", email: "nan@selene.app", provider: "facebook", role: "user", createdAt: new Date(now - 3 * DAY).toISOString() },
+    { name: "Beam", email: "beam@selene.app", provider: "email", role: "user", createdAt: new Date(now - 1 * DAY).toISOString() },
   ];
   const types = ["tarot", "poker", "birthday"];
   const events = [];
@@ -79,8 +79,8 @@ async function shot(browser, theme, outDir, s) {
     localStorage.setItem("tarot_theme", theme);
     localStorage.setItem("tarot_lang", lang);
     if (loggedIn) {
-      localStorage.setItem("luna_access", "demo-token");
-      localStorage.setItem("luna_refresh", "demo-refresh");
+      localStorage.setItem("selene_access", "demo-token");
+      localStorage.setItem("selene_refresh", "demo-refresh");
     }
   }, [theme, LANG, s.loggedIn]);
 

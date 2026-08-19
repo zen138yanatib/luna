@@ -1,8 +1,8 @@
 {
-  "name": "luna-screenshots",
+  "name": "selene-screenshots",
   "private": true,
   "type": "module",
-  "description": "แคปหน้าจอ Luna ทุกหน้า ทั้งธีมสว่าง/มืด อัตโนมัติ (ใช้ Edge/Chrome ในเครื่อง)",
+  "description": "แคปหน้าจอ Selene ทุกหน้า ทั้งธีมสว่าง/มืด อัตโนมัติ (ใช้ Edge/Chrome ในเครื่อง)",
   "scripts": {
     "shots": "node capture.mjs"
   },

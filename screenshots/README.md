@@ -1,4 +1,4 @@
-# 📸 Screenshots — Luna
+# 📸 Screenshots — Selene
 
 แคปหน้าจอทุกหน้าอัตโนมัติ **ทั้งธีมสว่างและมืด** (ไม่ต้องเปิด backend — สคริปต์จำลอง API ให้แล้ว)
 
@@ -21,7 +21,7 @@ node capture.mjs
 
 > ℹ️ **สำคัญ:** รูปจะเกิดขึ้น **หลังรัน `node capture.mjs`** เท่านั้น — ถ้ายังไม่รัน โฟลเดอร์จะว่าง
 > เครื่องต้องมี Microsoft Edge หรือ Google Chrome (Windows 11 มี Edge อยู่แล้ว)
-> ถ้าแอปรันที่พอร์ตอื่น ตั้ง `LUNA_URL` ได้ เช่น `$env:LUNA_URL="http://localhost:3001"`
+> ถ้าแอปรันที่พอร์ตอื่น ตั้ง `SELENE_URL` ได้ เช่น `$env:SELENE_URL="http://localhost:3001"`
 
 ระหว่างรันจะเห็น `✓ light 01-login`, `✓ dark 09-admin` ... ไล่ไปเรื่อย ๆ
 เสร็จแล้วรูปอยู่ใน:

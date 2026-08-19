@@ -15,7 +15,7 @@ import TopControls from "./TopControls";
 import { useApp } from "@/context/AppContext";
 import { useAuth } from "@/context/AuthContext";
 
-export default function Luna() {
+export default function Selene() {
   const { t, deck } = useApp();
   const { user, isAdmin } = useAuth();
   const [settingsOpen, setSettingsOpen] = useState(false);

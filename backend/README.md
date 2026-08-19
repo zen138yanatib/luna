@@ -1,6 +1,6 @@
-# Luna Backend API
+# Selene Backend API
 
-Backend สำหรับแอปดูดวง Luna — จัดการ **สมาชิก (JWT)**, **เรียก Claude ฝั่ง server** (ซ่อน API key), และ **เก็บสถิติรวมศูนย์**
+Backend สำหรับแอปดูดวง Selene — จัดการ **สมาชิก (JWT)**, **เรียก Claude ฝั่ง server** (ซ่อน API key), และ **เก็บสถิติรวมศูนย์**
 
 ## ติดตั้ง & รัน
 

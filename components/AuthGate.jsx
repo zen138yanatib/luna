@@ -234,7 +234,7 @@ export default function AuthGate() {
             />
             ✦
           </span>
-          <h2 className="mt-1.5 font-display text-[1.7rem] text-ink">Luna</h2>
+          <h2 className="mt-1.5 font-display text-[1.7rem] text-ink">Selene</h2>
           <p className="mt-1 text-[.95rem] text-ink-soft">{tt("subtitle")}</p>
         </div>
 

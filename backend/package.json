@@ -1,7 +1,7 @@
 {
-  "name": "luna-backend",
+  "name": "selene-backend",
   "version": "1.0.0",
-  "description": "Backend API for the Luna fortune-telling app (auth + AI proxy + stats)",
+  "description": "Backend API for the Selene fortune-telling app (auth + AI proxy + stats)",
   "type": "module",
   "main": "server.js",
   "scripts": {

@@ -1,6 +1,6 @@
 "use client";
 
-import Luna from "@/components/Luna";
+import Selene from "@/components/Selene";
 import { AppProvider } from "@/context/AppContext";
 import { AuthProvider } from "@/context/AuthContext";
 
@@ -8,7 +8,7 @@ export default function Page() {
   return (
     <AppProvider>
       <AuthProvider>
-        <Luna />
+        <Selene />
       </AuthProvider>
     </AppProvider>
   );
