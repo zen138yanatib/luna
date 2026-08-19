@@ -6,6 +6,9 @@ import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/context/AppContext";
 import { BIRTH_TEXT, MIN_YEAR } from "@/lib/birthday";
 
+// ความสูงที่กันไว้ให้แถบปุ่ม (user chip / แอดมิน / ตั้งค่า / ภาษา) ที่ fixed อยู่มุมบนขวา
+const TOP_BAR_SAFE = 76;
+
 export default function BirthCalendar({ selected, onSelect }) {
   const { lang } = useApp();
   const t = BIRTH_TEXT[lang];
@@ -13,6 +16,7 @@ export default function BirthCalendar({ selected, onSelect }) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState({ y: 2000, m: 0 });
   const wrapRef = useRef(null);
+  const popRef = useRef(null);
   const maxYear = new Date().getFullYear();
 
   // ปิดป็อปอัปเมื่อคลิกที่อื่น
@@ -23,6 +27,23 @@ export default function BirthCalendar({ selected, onSelect }) {
     };
     document.addEventListener("click", onDocClick);
     return () => document.removeEventListener("click", onDocClick);
+  }, [open]);
+
+  // ปฏิทินเด้งลงล่าง ถ้าเปิดตอนอยู่ใกล้ท้ายจอ แถวล่าง ๆ จะตกขอบจนกดไม่ได้
+  // เลื่อนขึ้นเท่าที่จำเป็น และไม่เลื่อนจนหัวปฏิทินมุดใต้แถบปุ่มที่ลอยอยู่มุมบน
+  useEffect(() => {
+    if (!open) return;
+    const id = requestAnimationFrame(() => {
+      const el = popRef.current;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const overflow = r.bottom - window.innerHeight + 12; // ล้นขอบล่างเท่าไร
+      if (overflow <= 0) return;
+      const room = r.top - TOP_BAR_SAFE; // เลื่อนขึ้นได้มากสุดแค่ไหน
+      const by = Math.min(overflow, Math.max(0, room));
+      if (by > 0) window.scrollBy({ top: by, behavior: "smooth" });
+    });
+    return () => cancelAnimationFrame(id);
   }, [open]);
 
   function toggle() {
@@ -62,6 +83,7 @@ export default function BirthCalendar({ selected, onSelect }) {
 
       {open && (
         <div
+          ref={popRef}
           role="dialog"
           aria-label="Choose date"
           className="absolute inset-x-0 top-[calc(100%+8px)] z-[15] animate-pop-in-fast rounded-[18px] border border-cream-deep bg-surface p-3.5 shadow-popover"

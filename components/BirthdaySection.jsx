@@ -149,7 +149,9 @@ export default function BirthdaySection() {
   }
 
   return (
-    <section className="relative z-[1] mx-auto mt-6 max-w-reading animate-fade-in-lg px-5 pb-10">
+    // z-10 (ไม่ใช่ z-1 เหมือนส่วนอื่น) เพราะปฏิทินที่เด้งลงมาต้องอยู่เหนือ footer
+    // ถ้าใช้ z-1 เท่ากัน footer จะอยู่หลังใน DOM เลยทับปฏิทินแล้วกินคลิกวันที่ไปด้วย
+    <section className="relative z-10 mx-auto mt-6 max-w-reading animate-fade-in-lg px-5 pb-10">
       <form
         onSubmit={reveal}
         noValidate
