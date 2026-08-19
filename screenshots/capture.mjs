@@ -1,23 +1,26 @@
 /* =====================================================================
    capture.mjs — แคปหน้าจอ Luna ทุกหน้า ทั้งธีมสว่าง/มืด อัตโนมัติ
    ---------------------------------------------------------------------
-   รันบนเครื่องคุณ (ไม่ต้องเปิด backend — สคริปต์จำลอง API ให้แล้ว):
+   ต้องเปิด dev server ของ Next.js ไว้ก่อน (ไม่ต้องเปิด backend — สคริปต์จำลอง API ให้แล้ว):
 
+     # เทอร์มินัลที่ 1
+     npm run dev            # ที่รากโปรเจกต์ → http://localhost:3000
+
+     # เทอร์มินัลที่ 2
      cd screenshots
-     npm install           # ติดตั้ง playwright
-     npx playwright install chromium
-     npm run shots         # หรือ: node capture.mjs
+     npm install            # ติดตั้ง playwright
+     npm run shots          # หรือ: node capture.mjs
 
    ผลลัพธ์: รูป .png ในโฟลเดอร์ screenshots/light และ screenshots/dark
    ===================================================================== */
 
 import { chromium } from "playwright-core";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { mkdirSync } from "node:fs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const INDEX = pathToFileURL(join(__dirname, "..", "index.html")).href;
+const APP_URL = process.env.LUNA_URL || "http://localhost:3000";
 const LANG = "th"; // เปลี่ยนเป็น "en" ได้ถ้าอยากได้ภาษาอังกฤษ
 
 // ---------- ข้อมูลจำลอง (แทน backend) ----------
@@ -56,6 +59,18 @@ const READING =
   "และอนาคตกำลังพาก้าวเดินไปสู่ความสว่างไสว\n\n" +
   "ขอให้เชื่อมั่นในจังหวะของตัวเอง สิ่งดี ๆ กำลังผลิบานในเวลาที่เหมาะสม ✦";
 
+// ---------- ข้อความบนปุ่ม (ใช้หาปุ่มแทน id เดิม) ----------
+const L = {
+  th: {
+    poker: /ไพ่ป๊อก/, birthday: /วันเกิด/, shuffle: /สับไพ่/,
+    ai: /ให้ AI ทำนาย/, admin: /แอดมิน/, datePrompt: /เลือกวันเกิดของคุณ/, reveal: /ดูดวงของฉัน/,
+  },
+  en: {
+    poker: /Playing Cards/, birthday: /Birth Date/, shuffle: /Shuffle Cards/,
+    ai: /Interpret with AI/, admin: /Admin/, datePrompt: /Select your date/, reveal: /Reveal my reading/,
+  },
+}[LANG];
+
 // ---------- แคป 1 หน้า ----------
 async function shot(browser, theme, outDir, s) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 });
@@ -63,7 +78,10 @@ async function shot(browser, theme, outDir, s) {
   await ctx.addInitScript(([theme, lang, loggedIn]) => {
     localStorage.setItem("tarot_theme", theme);
     localStorage.setItem("tarot_lang", lang);
-    if (loggedIn) localStorage.setItem("luna_token", "demo-token");
+    if (loggedIn) {
+      localStorage.setItem("luna_access", "demo-token");
+      localStorage.setItem("luna_refresh", "demo-refresh");
+    }
   }, [theme, LANG, s.loggedIn]);
 
   // จำลอง API ทั้งหมด (ไม่ต้องมี backend จริง)
@@ -83,17 +101,8 @@ async function shot(browser, theme, outDir, s) {
   );
 
   const page = await ctx.newPage();
-  await page.goto(INDEX, { waitUntil: "load" });
+  await page.goto(APP_URL, { waitUntil: "networkidle" });
   await page.waitForTimeout(700);
-
-  // สลับภาษา (แอปหลัก + หน้า login)
-  if (LANG === "th") {
-    for (const sel of ['.lang-btn[data-lang="th"]', '.auth-lang button[data-lang="th"]']) {
-      const el = page.locator(sel).first();
-      try { if (await el.count()) await el.click({ timeout: 1000 }); } catch {}
-    }
-    await page.waitForTimeout(250);
-  }
 
   await s.act(page);
   await page.waitForTimeout(500);
@@ -103,33 +112,31 @@ async function shot(browser, theme, outDir, s) {
 
 // ---------- ขั้นตอนของแต่ละหน้า ----------
 async function draw1(p) {
-  await p.click("#drawBtn");
-  await p.waitForSelector(".pile-card", { timeout: 6000 });
+  await p.getByRole("button", { name: L.shuffle }).click();
+  await p.waitForSelector(".fan-card", { timeout: 8000 });
   await p.waitForTimeout(400);
-  await p.locator(".pile-card").first().click();
-  await p.waitForSelector(".card.flipped", { timeout: 6000 });
-  await p.waitForTimeout(1100);
+  // ใบท้ายสุดอยู่บนสุดของกอง จึงคลิกได้โดยไม่โดนใบอื่นบัง
+  await p.locator(".fan-card").last().click();
+  await p.waitForTimeout(1200);
 }
 async function interpret(p) {
-  await p.click("#aiBtn");
+  await p.getByRole("button", { name: L.ai }).click();
   await p.waitForTimeout(1300);
 }
 async function birthday(p) {
-  await p.click("#deckBirthday");
-  await p.waitForSelector("#calTrigger", { timeout: 4000 });
-  await p.click("#calTrigger");
-  await p.waitForSelector("#calYear");
-  await p.selectOption("#calYear", "2000");
-  await p.selectOption("#calMonth", "5"); // มิถุนายน (0-based)
-  await p.click('.cal-day[data-d="15"]');
-  await p.click("#birthSubmit");
-  await p.waitForSelector(".birth-hero-animal", { timeout: 5000 });
-  await p.waitForTimeout(500);
+  await p.getByRole("button", { name: L.birthday }).click();
+  await p.waitForTimeout(300);
+  await p.getByRole("button", { name: L.datePrompt }).click();
+  await p.waitForTimeout(300);
+  await p.getByLabel("Year", { exact: true }).selectOption("2000");
+  await p.getByLabel("Month", { exact: true }).selectOption("5"); // มิถุนายน (0-based)
+  await p.getByRole("button", { name: "15", exact: true }).click();
+  await p.getByRole("button", { name: L.reveal }).click();
+  await p.waitForTimeout(700);
 }
 async function admin(p) {
-  await p.click("#adminBtn");
-  await p.waitForSelector(".admin-table, .admin-none", { timeout: 5000 });
-  await p.waitForTimeout(600);
+  await p.getByRole("button", { name: L.admin }).click();
+  await p.waitForTimeout(900);
 }
 
 const SHOTS = [
@@ -137,10 +144,10 @@ const SHOTS = [
   { name: "02-home-tarot", loggedIn: true, full: true, act: async () => {} },
   { name: "03-reading", loggedIn: true, full: true, act: draw1 },
   { name: "04-ai-reading", loggedIn: true, full: true, act: async (p) => { await draw1(p); await interpret(p); } },
-  { name: "05-playing-cards", loggedIn: true, full: true, act: async (p) => { await p.click("#deckPoker"); await p.waitForTimeout(500); } },
-  { name: "06-birthday", loggedIn: true, full: true, act: async (p) => { await p.click("#deckBirthday"); await p.waitForTimeout(500); } },
+  { name: "05-playing-cards", loggedIn: true, full: true, act: async (p) => { await p.getByRole("button", { name: L.poker }).click(); await p.waitForTimeout(500); } },
+  { name: "06-birthday", loggedIn: true, full: true, act: async (p) => { await p.getByRole("button", { name: L.birthday }).click(); await p.waitForTimeout(500); } },
   { name: "07-birthday-result", loggedIn: true, full: true, act: birthday },
-  { name: "08-settings", loggedIn: true, full: false, act: async (p) => { await p.click("#settingsBtn"); await p.waitForTimeout(500); } },
+  { name: "08-settings", loggedIn: true, full: false, act: async (p) => { await p.getByLabel("Settings").click(); await p.waitForTimeout(500); } },
   { name: "09-admin", loggedIn: true, full: false, act: admin },
 ];
 

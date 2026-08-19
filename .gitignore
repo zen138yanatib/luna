@@ -1,9 +1,15 @@
 # dependencies
 **/node_modules/
 
+# Next.js
+/.next/
+/out/
+next-env.d.ts
+
 # env / secrets — อย่า commit API key เด็ดขาด
 **/.env
 .env
+.env.local
 
 # local database (JSON store)
 backend/data/db.json

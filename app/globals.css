@@ -1,0 +1,161 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* =====================================================================
+   โทเคนของธีม
+   ---------------------------------------------------------------------
+   :root = ธีมสว่าง, html.dark = ธีมมืด
+   ค่าทั้งหมดถูกอ้างถึงจาก tailwind.config.js (colors / backgroundImage /
+   boxShadow) จึงเรียกใช้ผ่านคลาส Tailwind ปกติได้ เช่น bg-surface, text-ink
+   ===================================================================== */
+@layer base {
+  :root {
+    --cream: #fbf3e4;
+    --cream-deep: #f4e7d0;
+    --card-bg: #fffaf0;
+    --ink: #6b5b4d;
+    --ink-soft: #9b8a78;
+    --shadow: rgba(176, 148, 120, 0.25);
+
+    --page-bg: radial-gradient(circle at 20% 10%, #fdf6ea 0%, transparent 45%),
+      radial-gradient(circle at 85% 80%, #f7ebd6 0%, transparent 40%),
+      linear-gradient(var(--cream), var(--cream));
+    --surface: linear-gradient(165deg, #fffdf7 0%, #f6ead2 100%);
+    --surface-soft: linear-gradient(165deg, #fffdf7 0%, #f9efdb 100%);
+    --deck-back: linear-gradient(160deg, #fff7ea 0%, #f4e3c6 100%);
+    --animal-on: linear-gradient(160deg, #fff4e6 0%, #f7e2c4 100%);
+    --auth-mark-core: radial-gradient(circle, #fffdf7 55%, transparent 78%);
+
+    --field: #fffdf8;
+    --front-bg: #ffffff;
+    --front-border: #ece2d0;
+    --pos-label-bg: #fceee6;
+    --pip-black: #6b5b4d;
+    --hover-surface: #fffdf7;
+    --ok: #7ba05b;
+    --ok-bg: #eef4e3;
+    --rev: #c98a8a;
+    --rev-bg: #f8eaea;
+
+    /* จุดดาวจาง ๆ บนพื้นหลัง */
+    --dots-opacity: 0.6;
+    --dots-bg: radial-gradient(2px 2px at 10% 20%, #e8cfa8 50%, transparent 51%),
+      radial-gradient(2px 2px at 80% 15%, #ecd8b6 50%, transparent 51%),
+      radial-gradient(3px 3px at 30% 70%, #f0dcc0 50%, transparent 51%),
+      radial-gradient(2px 2px at 65% 60%, #e8cfa8 50%, transparent 51%),
+      radial-gradient(2px 2px at 50% 35%, #ecd8b6 50%, transparent 51%),
+      radial-gradient(3px 3px at 90% 50%, #f0dcc0 50%, transparent 51%);
+
+    /* ดาวระยิบ / ประกาย / ดาวตก ที่ขอบซ้าย-ขวา
+       ธีมสว่างใช้โทนน้ำตาลทองเข้ม เพื่อให้เห็นชัดบนพื้นครีม */
+    --star-bg: #a86a16;
+    --star-shadow: 0 0 8px 1px rgba(168, 106, 22, 0.55);
+    --spark-color: #9c6212;
+    --spark-shadow: 0 0 12px rgba(156, 98, 18, 0.5);
+    --shoot-bg: linear-gradient(
+      90deg,
+      rgba(160, 108, 30, 0) 0%,
+      rgba(150, 98, 22, 0.8) 55%,
+      #6f4a12 100%
+    );
+    --shoot-drop: 0 0 6px rgba(130, 86, 20, 0.55);
+  }
+
+  html.dark {
+    --cream: #2b2420;
+    --cream-deep: #463b32;
+    --card-bg: #342d27;
+    --ink: #efe5d6;
+    --ink-soft: #b7a88f;
+    --shadow: rgba(0, 0, 0, 0.5);
+
+    --page-bg: radial-gradient(circle at 20% 10%, #342b24 0%, transparent 45%),
+      radial-gradient(circle at 85% 80%, #2f2823 0%, transparent 40%),
+      linear-gradient(var(--cream), var(--cream));
+    --surface: linear-gradient(165deg, #3a322b 0%, #2c2520 100%);
+    --surface-soft: linear-gradient(165deg, #3a322b 0%, #2c2520 100%);
+    --deck-back: linear-gradient(160deg, #3c332b 0%, #2c2520 100%);
+    --animal-on: linear-gradient(160deg, #46392c 0%, #38302a 100%);
+    --auth-mark-core: radial-gradient(circle, #37302a 55%, transparent 78%);
+
+    --field: #2a231e;
+    --front-bg: #38322b;
+    --front-border: #4a3d33;
+    --pos-label-bg: #4a3d33;
+    --pip-black: #ece0cc;
+    --hover-surface: #3c332b;
+    --ok: #aecb8b;
+    --ok-bg: #333f29;
+    --rev: #e2a5a5;
+    --rev-bg: #45302f;
+
+    --dots-opacity: 0.2;
+
+    --star-bg: #fff4dd;
+    --star-shadow: 0 0 12px 2px rgba(245, 225, 180, 1);
+    --spark-color: #d8b66a;
+    --spark-shadow: 0 0 16px rgba(216, 182, 106, 0.85);
+    --shoot-bg: linear-gradient(
+      90deg,
+      rgba(240, 220, 192, 0) 0%,
+      rgba(240, 220, 192, 0.9) 60%,
+      #ffffff 100%
+    );
+    --shoot-drop: 0 0 8px rgba(232, 207, 168, 0.95);
+  }
+
+  body {
+    @apply min-h-screen overflow-x-hidden text-center font-body text-ink;
+    background: var(--page-bg);
+  }
+}
+
+@layer components {
+  /* ---- การ์ดพลิก 3 มิติ (Tailwind ไม่มี utility ของ preserve-3d / backface) ---- */
+  .flip-scene {
+    perspective: 1000px;
+  }
+  .flip-inner {
+    transform-style: preserve-3d;
+  }
+  .flip-face {
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+
+  /* ---- ไพ่ในกองรูปพัด ----
+     ตำแหน่ง/องศาของแต่ละใบส่งเข้ามาทาง --x / --y / --rot (inline style)
+     จึงเขียนสูตร transform ไว้ที่นี่แทนการยัดลง arbitrary value ทีละสถานะ */
+  .fan-card {
+    transform: translate(var(--x, 0), var(--y, 0)) rotate(var(--rot, 0deg));
+  }
+  .fan-card:hover:not(.taken),
+  .fan-card:focus-visible:not(.taken) {
+    transform: translate(var(--x, 0), calc(var(--y, 0) - 26px))
+      rotate(var(--rot, 0deg)) scale(1.05);
+    z-index: 999 !important;
+    outline: none;
+  }
+  .fan-card.taken {
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(var(--x, 0), calc(var(--y, 0) - 46px))
+      rotate(var(--rot, 0deg)) scale(0.7);
+  }
+
+  /* ---- อนิเมชันสับไพ่: ระยะ/องศาต่างกันรายใบผ่าน --x / --r ---- */
+  .riffle-card {
+    animation: riffle 0.39s ease-in-out 2;
+  }
+}
+
+@keyframes riffle {
+  0%,
+  100% {
+    transform: translateX(0) rotate(0) translateY(0);
+  }
+  50% {
+    transform: translateX(var(--x)) rotate(var(--r)) translateY(-14px);
+  }
+}

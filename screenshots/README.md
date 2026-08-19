@@ -4,7 +4,16 @@
 
 ## วิธีใช้ (ใช้ Edge/Chrome ที่มีในเครื่องอยู่แล้ว — ไม่ต้องโหลดเบราว์เซอร์เพิ่ม)
 
+ต้องเปิด dev server ของ Next.js ค้างไว้ก่อน แล้วค่อยรันสคริปต์ในอีกเทอร์มินัล
+
 ```powershell
+# เทอร์มินัลที่ 1 — เปิดแอปไว้ที่ http://localhost:3000
+cd "D:\Users\zen\project test 1"
+npm run dev
+```
+
+```powershell
+# เทอร์มินัลที่ 2 — แคปรูป
 cd "D:\Users\zen\project test 1\screenshots"
 npm install
 node capture.mjs
@@ -12,6 +21,7 @@ node capture.mjs
 
 > ℹ️ **สำคัญ:** รูปจะเกิดขึ้น **หลังรัน `node capture.mjs`** เท่านั้น — ถ้ายังไม่รัน โฟลเดอร์จะว่าง
 > เครื่องต้องมี Microsoft Edge หรือ Google Chrome (Windows 11 มี Edge อยู่แล้ว)
+> ถ้าแอปรันที่พอร์ตอื่น ตั้ง `LUNA_URL` ได้ เช่น `$env:LUNA_URL="http://localhost:3001"`
 
 ระหว่างรันจะเห็น `✓ light 01-login`, `✓ dark 09-admin` ... ไล่ไปเรื่อย ๆ
 เสร็จแล้วรูปอยู่ใน:
