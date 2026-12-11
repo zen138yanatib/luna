@@ -1,0 +1,22 @@
+# context ของ frontend image (Dockerfile ที่ราก) — ส่งเฉพาะโค้ดหน้าเว็บ
+node_modules
+.next
+.git
+.github
+.claude
+backend
+deploy
+backups
+screenshots
+scripts
+# ไฟล์ส่วนตัวที่รากโปรเจกต์เท่านั้น (รูปไพ่ใน public/assets ต้องอยู่ครบ)
+/*.docx
+/download*.jpg
+*.log
+.env
+.env.*
+Dockerfile
+docker-compose.yml
+DEPLOY.md
+.DS_Store
+Thumbs.db

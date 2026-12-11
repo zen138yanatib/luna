@@ -1,0 +1,44 @@
+# =====================================================================
+# Caddy — reverse proxy + HTTPS อัตโนมัติ (Let's Encrypt / ZeroSSL)
+#   DOMAIN, ACME_EMAIL มาจาก .env ผ่าน docker-compose.yml
+#   ต้องมี DNS A/AAAA ของ DOMAIN ชี้มาที่เครื่องนี้ และเปิดพอร์ต 80 + 443 ก่อนเริ่ม
+# =====================================================================
+{
+	email {$ACME_EMAIL}
+}
+
+# www → โดเมนหลัก: เปิดใช้เมื่อมี DNS ของ www ชี้มาที่เครื่องนี้แล้ว (ไม่งั้น Caddy ขอใบรับรองไม่ผ่านและ log error ซ้ำ ๆ)
+# www.{$DOMAIN} {
+# 	redir https://{$DOMAIN}{uri} permanent
+# }
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	# API + รูปที่อัปโหลด → backend
+	@backend path /api/* /uploads/*
+	handle @backend {
+		# รูปสินค้า ≤ 2 MB / JSON ≤ 1 MB — เผื่อไว้เล็กน้อย
+		request_body {
+			max_size 4MB
+		}
+		reverse_proxy backend:8787 {
+			# request id เดียวกันทั้งใน log ของ Caddy และ backend
+			header_up X-Request-Id {http.request.uuid}
+			# คำทำนาย AI สตรีมเป็น text/plain — ส่งต่อทันทีทีละส่วน ไม่รอครบ
+			flush_interval -1
+		}
+	}
+
+	# ทุกอย่างอื่น → หน้าเว็บ Next.js (security headers / CSP / HSTS ตั้งใน next.config.mjs)
+	handle {
+		reverse_proxy frontend:3000
+	}
+
+	header -Server
+
+	log {
+		output stdout
+		format json
+	}
+}

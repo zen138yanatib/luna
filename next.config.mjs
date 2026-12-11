@@ -1,5 +1,8 @@
 /** @type {import('next').NextConfig} */
 
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
 /* =====================================================================
    Security headers ของหน้าเว็บ
    ---------------------------------------------------------------------
@@ -47,8 +50,16 @@ const securityHeaders = [
   ...(isDev ? [] : [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }]),
 ];
 
+// เวอร์ชันแอป (แนบในรายงาน error ของหน้าเว็บ) — ตั้ง NEXT_PUBLIC_APP_VERSION ตอน build ได้ (เช่น git sha) ไม่งั้นใช้ package.json
+const appVersion =
+  process.env.NEXT_PUBLIC_APP_VERSION || JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")).version;
+
 const nextConfig = {
   reactStrictMode: true,
+  // build สำหรับ Docker: .next/standalone มี server.js + node_modules เท่าที่ใช้จริง (ดู Dockerfile)
+  output: "standalone",
+  outputFileTracingRoot: fileURLToPath(new URL(".", import.meta.url)), // โฟลเดอร์นี้คือรากของแอป (ไม่ให้ Next เดาไปโฟลเดอร์แม่)
+  env: { NEXT_PUBLIC_APP_VERSION: appVersion },
   poweredByHeader: false, // ไม่บอกว่าใช้ Next.js (ลดข้อมูลให้ผู้โจมตี)
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];

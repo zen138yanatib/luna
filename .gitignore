@@ -29,3 +29,7 @@ npm-debug.log*
 .DS_Store
 Thumbs.db
 .vscode/
+
+# deploy — ค่าลับของ production และไฟล์สำรองข้อมูล (มีข้อมูลผู้ใช้ทั้งหมด)
+deploy/*.env
+/backups/

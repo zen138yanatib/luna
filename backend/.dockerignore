@@ -1,0 +1,13 @@
+# ไม่ส่งเข้า image: dependency ในเครื่อง, ข้อมูล/รูปของผู้ใช้, ความลับ, เทสต์
+node_modules
+data
+uploads
+backups
+test
+.env
+.env.*
+!.env.example
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
