@@ -11,17 +11,19 @@ import { useAiModel } from "@/context/ConfigContext";
 import { useMarket, useMarketText } from "@/context/MarketContext";
 import { useWallet } from "@/context/WalletContext";
 import { BILLING_TEXT } from "@/lib/billing";
-import { Button, Notice, ProductImage, Textarea, Tokens } from "./ui";
+import { Check, MoonStar, ShoppingCart, Sparkles } from "lucide-react";
+import { Chip } from "../ui/kit";
+import { Button, Card, Notice, ProductImage, Skeleton, Textarea, Tokens } from "./ui";
 
-function SkeletonCard() {
+function SkeletonCard({ delay = 0 }) {
   return (
-    <div className="flex animate-pulse gap-3 rounded-[18px] border border-cream-deep bg-card-bg p-3">
-      <div className="h-24 w-24 flex-none rounded-[12px] bg-cream-deep" />
+    <div aria-hidden="true" className="flex gap-3 rounded-[24px] bg-card-bg p-3 shadow-e1">
+      <Skeleton className="h-28 w-28 flex-none !rounded-[18px]" delay={delay} />
       <div className="flex flex-1 flex-col gap-2 py-1">
-        <div className="h-4 w-3/4 rounded bg-cream-deep" />
-        <div className="h-3 w-1/3 rounded bg-cream-deep" />
-        <div className="mt-auto h-3 w-full rounded bg-cream-deep" />
-        <div className="h-3 w-5/6 rounded bg-cream-deep" />
+        <Skeleton className="h-4 w-3/4" delay={delay + 0.05} />
+        <Skeleton className="h-3 w-1/3" delay={delay + 0.1} />
+        <Skeleton className="mt-auto h-3 w-full" delay={delay + 0.15} />
+        <Skeleton className="h-3 w-5/6" delay={delay + 0.2} />
       </div>
     </div>
   );
@@ -35,44 +37,43 @@ function PickCard({ pick, index }) {
 
   async function add() {
     const r = await addToCart(p.id, 1);
+    if (r.ok) navigator.vibrate?.(10);
     setAdded(r.ok ? "ok" : errorText(lang, r));
   }
 
   return (
     <article
-      className="flex animate-pop-in flex-col gap-3 rounded-[18px] border border-cream-deep bg-card-bg p-3 text-left shadow-chip sm:flex-row"
+      className="flex animate-pop-in flex-col gap-3 rounded-[24px] bg-card-bg p-3 text-left shadow-e2 backdrop-blur-xl sm:flex-row"
       style={{ animationDelay: `${index * 90}ms` }}
     >
-      <button type="button" onClick={() => go("product", p.id)} className="flex-none overflow-hidden rounded-[12px]">
-        <ProductImage src={p.images?.[0]} alt={p.title} className="h-40 w-full sm:h-28 sm:w-28" />
+      <button type="button" onClick={() => go("product", p.id)} className="market-card flex-none overflow-hidden rounded-[18px] outline-none" tabIndex={-1} aria-hidden="true">
+        <ProductImage src={p.images?.[0]} alt="" className="market-card-img aspect-[4/3] w-full sm:aspect-square sm:h-32 sm:w-32" />
       </button>
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <button type="button" onClick={() => go("product", p.id)} className="text-left font-display text-[1.02rem] leading-snug text-ink hover:text-accent-deep">
+      <div className="flex min-w-0 flex-1 flex-col gap-1 px-1 sm:px-0">
+        <button type="button" onClick={() => go("product", p.id)} className="text-left font-display text-h3 text-ink outline-none hover:underline">
           {p.title}
         </button>
-        <span className="text-[.8rem] text-ink-soft">
+        <span className="text-caption text-ink-soft">
           {p.shop?.name} · {m.type[p.type]}
         </span>
         {pick.reason && (
-          <p className="relative mt-1 rounded-[12px] bg-surface-soft px-3 py-2 text-[.88rem] leading-relaxed text-ink">
-            <span className="mr-1 text-gold" aria-hidden="true">
-              ✦
-            </span>
-            {pick.reason}
+          <p className="mt-1 flex gap-2 rounded-[16px] bg-raised/70 px-3 py-2 text-sm2 text-ink">
+            <Sparkles aria-hidden="true" className="mt-[3px] h-4 w-4 flex-none text-[#7c4ddf] dark:text-[#c4b5fd]" strokeWidth={1.9} />
+            <span>{pick.reason}</span>
           </p>
         )}
         <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-2">
-          <Tokens n={p.price} className="font-display text-[1.1rem] text-ink" />
+          <Tokens n={p.price} className="text-h3 font-semibold text-ink" />
           <div className="flex gap-1.5">
-            <Button onClick={() => go("product", p.id)} className="px-3 py-1.5 text-[.85rem]">
+            <Button size="sm" variant="ghost" onClick={() => go("product", p.id)}>
               {m.viewItem}
             </Button>
-            <Button variant="primary" onClick={add} disabled={added === "ok"} className="px-3 py-1.5 text-[.85rem]">
-              {added === "ok" ? "✓" : m.addToCart}
+            <Button size="sm" icon={added === "ok" ? Check : ShoppingCart} onClick={add} disabled={added === "ok"}>
+              {added === "ok" ? m.added : m.addToCart}
             </Button>
           </div>
         </div>
-        {added && added !== "ok" && <span className="text-[.8rem] text-rev">{added}</span>}
+        {added && added !== "ok" && <span className="text-caption text-rev">{added}</span>}
       </div>
     </article>
   );
@@ -122,74 +123,78 @@ export default function AdvisorView() {
   const canAsk = !busy && (question.trim().length >= 3 || reading.trim().length >= 3);
 
   return (
-    <div className="flex flex-col gap-4 text-left">
-      <section className="relative overflow-hidden rounded-[22px] border border-cream-deep bg-surface p-5 shadow-card sm:p-6">
-        <span aria-hidden="true" className="pointer-events-none absolute -right-6 -top-8 select-none text-[7rem] leading-none text-gold/15">
-          ☾
-        </span>
-        <h2 className="font-display text-[1.45rem] text-ink">{m.advisorTitle}</h2>
-        <p className="mt-1 max-w-[560px] text-[.95rem] text-ink-soft">{m.advisorIntro}</p>
+    <div className="flex flex-col gap-5 text-left">
+      <Card className="flex flex-col gap-4 p-5 sm:p-6">
+        <div className="flex items-start gap-3.5">
+          <span aria-hidden="true" className="market-empty-icon flex h-11 w-11 flex-none items-center justify-center rounded-[14px]">
+            <Sparkles className="h-5 w-5" strokeWidth={1.9} />
+          </span>
+          <div className="min-w-0">
+            <h2 className="font-display text-h2 text-ink">{m.advisorTitle}</h2>
+            <p className="mt-0.5 max-w-[60ch] text-sm2 text-ink-soft">{m.advisorIntro}</p>
+          </div>
+        </div>
 
         {reading && (
-          <details className="mt-3 rounded-[14px] border border-gold/40 bg-card-bg px-3 py-2">
-            <summary className="cursor-pointer text-[.85rem] text-accent-deep">🔮 {m.advisorFromReading}</summary>
-            <p className="mt-2 whitespace-pre-line text-[.88rem] leading-relaxed text-ink-soft">{reading}</p>
+          <details className="rounded-[16px] bg-raised/70 px-3.5 py-2.5 shadow-e1">
+            <summary className="flex cursor-pointer items-center gap-2 text-sm2 font-medium text-ink">
+              <MoonStar aria-hidden="true" className="h-4 w-4 text-[#7c4ddf] dark:text-[#c4b5fd]" strokeWidth={1.9} />
+              {m.advisorFromReading}
+            </summary>
+            <p className="mt-2 whitespace-pre-line text-sm2 text-ink-soft">{reading}</p>
           </details>
         )}
 
-        <div className="mt-4 flex flex-col gap-2.5">
-          <Textarea
-            rows={3}
-            value={question}
-            maxLength={1000}
-            placeholder={m.advisorPlaceholder}
-            onChange={(e) => setQuestion(e.target.value)}
-            aria-label={m.advisorTitle}
-          />
-          <div className="flex flex-wrap gap-1.5">
-            {m.advisorChips.map((chip) => (
-              <button
-                key={chip}
-                type="button"
-                onClick={() => setQuestion(chip.replace(/^\S+\s/, ""))}
-                className="rounded-full border border-cream-deep bg-card-bg px-3 py-1 text-[.82rem] text-ink-soft transition-colors hover:border-gold hover:text-ink"
-              >
-                {chip}
-              </button>
-            ))}
-          </div>
-          <Button variant="primary" disabled={!canAsk} onClick={() => ask(question, reading)} className="self-end px-6 py-2.5">
-            {busy ? m.advisorThinking : m.advisorAsk}
-          </Button>
+        <Textarea
+          rows={3}
+          value={question}
+          maxLength={1000}
+          placeholder={m.advisorPlaceholder}
+          onChange={(e) => setQuestion(e.target.value)}
+          aria-label={m.advisorTitle}
+        />
+        <div className="flex flex-wrap gap-1.5">
+          {m.advisorChips.map((chip) => {
+            const text = chip.replace(/^\S+\s/, "");
+            return (
+              <Chip key={chip} selected={question === text} onClick={() => setQuestion(text)}>
+                {text}
+              </Chip>
+            );
+          })}
         </div>
-      </section>
+        <Button variant="primary" icon={Sparkles} loading={busy} disabled={!canAsk} onClick={() => ask(question, reading)} className="self-stretch sm:self-end">
+          {busy ? m.advisorThinking : m.advisorAsk}
+        </Button>
+      </Card>
 
       <Notice type="error">{err}</Notice>
 
       {busy && (
-        <div className="flex flex-col gap-3">
-          <p className="animate-pulse-soft text-center text-ink-soft">☾ {m.advisorThinking}</p>
+        <div role="status" className="flex flex-col gap-3">
+          <p className="flex items-center justify-center gap-2 text-sm2 text-ink-soft">
+            <MoonStar aria-hidden="true" className="h-4 w-4 motion-safe:animate-pulse" strokeWidth={1.9} />
+            {m.advisorThinking}
+          </p>
           <div className="grid gap-3 md:grid-cols-2">
             <SkeletonCard />
-            <SkeletonCard />
+            <SkeletonCard delay={0.15} />
           </div>
         </div>
       )}
 
       {result && (
-        <section className="flex flex-col gap-3">
+        <section className="flex flex-col gap-4">
           {result.empty ? (
             <Notice>{m.advisorEmpty}</Notice>
           ) : (
             <>
               {result.intro && (
                 <div className="flex animate-fade-in-lg items-start gap-3">
-                  <span className="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-gold text-[1.1rem] text-[#3a2400] shadow-gold">
-                    ✨
+                  <span aria-hidden="true" className="market-empty-icon flex h-10 w-10 flex-none items-center justify-center rounded-full">
+                    <Sparkles className="h-[18px] w-[18px]" strokeWidth={1.9} />
                   </span>
-                  <p className="rounded-[18px] rounded-tl-[6px] border border-cream-deep bg-card-bg px-4 py-3 text-[.98rem] leading-relaxed text-ink shadow-chip">
-                    {result.intro}
-                  </p>
+                  <p className="max-w-[65ch] rounded-[20px] rounded-tl-[6px] bg-card-bg px-4 py-3 text-body text-ink shadow-e1 backdrop-blur-xl">{result.intro}</p>
                 </div>
               )}
               {result.picks.length ? (
@@ -203,7 +208,7 @@ export default function AdvisorView() {
               )}
             </>
           )}
-          <p className="text-center text-[.78rem] italic text-ink-soft">{m.advisorDisclaimer}</p>
+          <p className="text-center text-caption text-ink-soft">{m.advisorDisclaimer}</p>
         </section>
       )}
     </div>
