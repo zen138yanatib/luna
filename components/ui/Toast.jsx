@@ -37,6 +37,10 @@ function ToastItem({ item, onDone, closeLabel }) {
     timer.current = setTimeout(leave, item.duration);
   }, [item.duration, leave]);
   const pause = () => clearTimeout(timer.current);
+  // หยุดนับเวลาตอนชี้ค้าง เฉพาะเครื่องที่มีเมาส์จริง — บนจอสัมผัส toast อาจโผล่ใต้นิ้วที่เพิ่งแตะ แล้วค้างไม่หายเอง
+  const hoverPause = () => {
+    if (window.matchMedia?.("(hover: hover) and (pointer: fine)").matches) pause();
+  };
 
   useEffect(() => {
     start();
@@ -48,7 +52,7 @@ function ToastItem({ item, onDone, closeLabel }) {
     <div
       data-toast=""
       data-tone={item.tone}
-      onMouseEnter={pause}
+      onMouseEnter={hoverPause}
       onMouseLeave={start}
       onFocus={pause}
       onBlur={start}
