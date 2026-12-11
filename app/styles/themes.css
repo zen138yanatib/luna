@@ -352,3 +352,10 @@ html[data-deck] .bg-accent-grad.shadow-accent-btn { box-shadow: 0 10px 26px -10p
   backdrop-filter: blur(28px) saturate(1.5);
 }
 html.dark .side-nav.side-nav { background-color: color-mix(in srgb, var(--fx-a) 8%, rgba(14, 9, 36, 0.62)); }
+
+/* ขนาดตัวอักษรฐานของทั้งเว็บ — ใหญ่ขึ้นจากค่าเริ่มต้น 16px ให้อ่านง่าย
+   ใช้ % เพื่อยังเคารพการตั้งค่าขนาดตัวอักษรของเบราว์เซอร์ผู้ใช้ */
+html { font-size: 106.25%; } /* 17px */
+@media (min-width: 1024px) {
+  html { font-size: 109.375%; } /* 17.5px บนจอใหญ่ */
+}
