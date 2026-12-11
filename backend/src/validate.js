@@ -3,7 +3,12 @@
 // คืนค่า null ถ้าผ่าน, หรือ error code (string) ถ้าไม่ผ่าน
 // =====================================================================
 
-export const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// ไม่รับอักขระที่ทำให้ระบบส่งอีเมลตีความเป็นหลายผู้รับ/ชื่อที่แสดง: , ; < > " ( ) \ [ ]
+export const emailRe = /^[^\s@,;<>"()\\[\]]+@[^\s@,;<>"()\\[\]]+\.[^\s@,;<>"()\\[\]]+$/;
+
+// ภาษาที่รองรับ (หน้าเว็บ / อีเมล / AI) — ค่าอื่นตกเป็นไทย
+export const LANGS = ["th", "en", "zh", "ja"];
+export const normLang = (l) => (LANGS.includes(l) ? l : "th");
 
 export function validateName(name) {
   if (!name || typeof name !== "string") return "name_required";

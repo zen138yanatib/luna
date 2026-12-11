@@ -1,0 +1,408 @@
+// =====================================================================
+// pg/migrations.js — โครงตาราง PostgreSQL (รันอัตโนมัติตอนเริ่มเซิร์ฟเวอร์ ตามลำดับ)
+// ---------------------------------------------------------------------
+// กฎ: migration ที่ปล่อยไปแล้ว "ห้ามแก้" — อยากเปลี่ยนให้เพิ่มอันใหม่ต่อท้าย
+// คำสั่งแต่ละคำสั่งคั่นด้วย ;<ขึ้นบรรทัดใหม่>
+//
+// หลักเรื่องเงินที่ฐานข้อมูลบังคับเอง (ไม่พึ่งโค้ดอย่างเดียว):
+//   • ยอดกระเป๋า / ยอดร้าน / สต็อก ติดลบไม่ได้ (CHECK)
+//   • ราคา / ยอดถอน ต้องเป็นบวก
+//   • 1 ผู้ซื้อ + 1 idempotency key = ออเดอร์เดียว (UNIQUE)
+//   • 1 ออเดอร์มีรีวิวได้ 1 อัน / ข้อพิพาท 1 อัน (UNIQUE)
+// =====================================================================
+
+export const MIGRATIONS = [
+  {
+    id: "001_core", // Lab 11 — ย้ายจาก db.json
+    sql: `
+create table users (
+  email text primary key,
+  name text not null,
+  pass_hash text,
+  provider text not null default 'email',
+  role text not null default 'user' check (role in ('user','admin')),
+  verified boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create table refresh_tokens (
+  token text primary key,
+  email text not null references users(email) on delete cascade,
+  expires bigint not null
+);
+create table auth_tokens (
+  token text primary key,
+  kind text not null check (kind in ('verify','reset')),
+  email text not null references users(email) on delete cascade,
+  expires bigint not null
+);
+create table events (
+  id bigserial primary key,
+  email text,
+  name text,
+  type text not null,
+  model text,
+  feature text,
+  ts bigint not null
+);
+create index events_email_ts on events (email, ts);
+create table wallets (
+  email text primary key references users(email) on delete cascade,
+  balance integer not null default 0 check (balance >= 0),
+  updated_at timestamptz not null default now()
+);
+create table ledger (
+  id text primary key,
+  ts bigint not null,
+  type text not null,
+  status text not null default 'done',
+  email text,
+  shop_id text,
+  account text,
+  tokens integer not null default 0,
+  order_id text,
+  payout_id text,
+  data jsonb not null default '{}'
+);
+create index ledger_email on ledger (email);
+create index ledger_shop on ledger (shop_id);
+create index ledger_order on ledger (order_id);
+create index ledger_ts on ledger (ts);
+create table shops (
+  id text primary key,
+  owner_email text not null unique references users(email),
+  name text not null,
+  slug text not null unique,
+  description text not null default '',
+  category text not null,
+  status text not null check (status in ('pending','approved','rejected','suspended')),
+  status_reason text not null default '',
+  balance integer not null default 0 check (balance >= 0),
+  payout_info jsonb,
+  rating_avg numeric(4,2) not null default 0,
+  rating_count integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  approved_at timestamptz
+);
+create unique index shops_name_ci on shops (lower(name));
+create table products (
+  id text primary key,
+  shop_id text not null references shops(id),
+  type text not null check (type in ('product','service')),
+  title text not null,
+  description text not null default '',
+  category text not null,
+  price integer not null check (price > 0),
+  stock integer check (stock is null or stock >= 0),
+  images jsonb not null default '[]',
+  status text not null check (status in ('draft','active','hidden','removed')),
+  sold_count integer not null default 0,
+  rating_avg numeric(4,2) not null default 0,
+  rating_count integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index products_shop on products (shop_id);
+create index products_status on products (status);
+create table cart_items (
+  email text not null references users(email) on delete cascade,
+  product_id text not null references products(id) on delete cascade,
+  qty integer not null check (qty between 1 and 99),
+  added_at timestamptz not null default now(),
+  primary key (email, product_id)
+);
+create table orders (
+  id text primary key,
+  buyer_email text not null references users(email),
+  shop_id text not null references shops(id),
+  status text not null,
+  subtotal integer not null check (subtotal >= 0),
+  commission_rate numeric(6,4) not null,
+  fee integer not null check (fee >= 0),
+  seller_net integer not null,
+  escrow_status text not null check (escrow_status in ('held','frozen','released','refunded')),
+  escrow_amount integer not null check (escrow_amount >= 0),
+  needs_shipping boolean not null,
+  shipping jsonb,
+  tracking_no text,
+  note text not null default '',
+  idempotency_key text,
+  history jsonb not null default '[]',
+  auto_cancel_at timestamptz,
+  auto_complete_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (buyer_email, idempotency_key)
+);
+create index orders_buyer on orders (buyer_email);
+create index orders_shop on orders (shop_id);
+create index orders_status on orders (status);
+create table order_items (
+  id text primary key,
+  order_id text not null references orders(id) on delete cascade,
+  product_id text not null,
+  type text not null,
+  title text not null,
+  unit_price integer not null,
+  qty integer not null check (qty > 0),
+  line_total integer not null
+);
+create index order_items_order on order_items (order_id);
+create index order_items_product on order_items (product_id);
+create table reviews (
+  id text primary key,
+  order_id text not null unique references orders(id),
+  shop_id text not null,
+  buyer_email text not null,
+  rating integer not null check (rating between 1 and 5),
+  comment text not null default '',
+  product_ids jsonb not null default '[]',
+  created_at timestamptz not null default now()
+);
+create index reviews_shop on reviews (shop_id);
+create table disputes (
+  id text primary key,
+  order_id text not null unique references orders(id),
+  shop_id text not null,
+  opened_by text not null,
+  reason text not null,
+  detail text not null,
+  status text not null,
+  resolution text not null default '',
+  resolved_by text,
+  seller_response text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  resolved_at timestamptz
+);
+create table payouts (
+  id text primary key,
+  shop_id text not null references shops(id),
+  amount integer not null check (amount > 0),
+  status text not null,
+  requested_by text not null,
+  payout_info jsonb,
+  note text not null default '',
+  processed_by text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  processed_at timestamptz
+);
+create index payouts_shop on payouts (shop_id);
+create table reports (
+  id text primary key,
+  product_id text not null,
+  shop_id text not null,
+  reporter_email text not null,
+  reason text not null,
+  detail text not null default '',
+  status text not null,
+  resolved_by text,
+  note text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index reports_product on reports (product_id);
+create table audit (
+  id text primary key,
+  actor text not null,
+  action text not null,
+  target text,
+  detail jsonb not null default '{}',
+  at timestamptz not null default now()
+);
+create index audit_at on audit (at)`,
+  },
+  {
+    id: "002_variants", // Lab 14 — ตัวเลือกสินค้า แต่ละแบบมีราคา/สต็อกของตัวเอง
+    sql: `
+create table product_variants (
+  id text primary key,
+  product_id text not null references products(id) on delete cascade,
+  name text not null,
+  price integer not null check (price > 0),
+  stock integer check (stock is null or stock >= 0),
+  sort integer not null default 0,
+  status text not null default 'active' check (status in ('active','hidden')),
+  created_at timestamptz not null default now()
+);
+create unique index product_variants_name on product_variants (product_id, lower(name));
+create index product_variants_product on product_variants (product_id);
+alter table products add column has_variants boolean not null default false;
+alter table cart_items drop constraint cart_items_pkey;
+alter table cart_items add column variant_id text references product_variants(id) on delete cascade;
+alter table cart_items add column line_key text generated always as (product_id || ':' || coalesce(variant_id, '')) stored;
+alter table cart_items add primary key (email, line_key);
+alter table order_items add column variant_id text;
+alter table order_items add column variant_name text`,
+  },
+  {
+    id: "003_shipping", // Lab 15 — สมุดที่อยู่ / น้ำหนักสินค้า / ค่าส่ง / ขนส่ง
+    sql: `
+create table addresses (
+  id text primary key,
+  email text not null references users(email) on delete cascade,
+  label text not null default '',
+  name text not null,
+  phone text not null,
+  address text not null,
+  province text not null default '',
+  postcode text not null default '',
+  is_default boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index addresses_email on addresses (email);
+create unique index addresses_one_default on addresses (email) where is_default;
+alter table products add column weight_g integer check (weight_g is null or weight_g between 1 and 50000);
+alter table product_variants add column weight_g integer check (weight_g is null or weight_g between 1 and 50000);
+alter table order_items add column weight_g integer;
+alter table orders add column shipping_method text;
+alter table orders add column shipping_fee integer not null default 0 check (shipping_fee >= 0);
+alter table orders add column carrier text`,
+  },
+  {
+    id: "004_returns", // Lab 16 — ขอคืนสินค้า/คืนเงินบางส่วน (แยกจากข้อพิพาท)
+    sql: `
+create table returns (
+  id text primary key,
+  order_id text not null references orders(id),
+  buyer_email text not null,
+  shop_id text not null,
+  type text not null check (type in ('refund_only','return_refund')),
+  status text not null check (status in ('requested','approved','rejected','shipped_back','refunded','cancelled')),
+  reason text not null,
+  detail text not null default '',
+  items jsonb not null,
+  amount integer not null check (amount > 0),
+  shipping_refund integer not null default 0 check (shipping_refund >= 0),
+  seller_note text not null default '',
+  return_carrier text,
+  return_tracking_no text,
+  history jsonb not null default '[]',
+  due_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  resolved_at timestamptz
+);
+create index returns_order on returns (order_id);
+create index returns_shop on returns (shop_id);
+create unique index returns_one_active on returns (order_id) where status in ('requested','approved','shipped_back');
+alter table orders add column refunded_amount integer not null default 0 check (refunded_amount >= 0)`,
+  },
+  {
+    id: "005_payments", // Lab 12 — เติมเงินผ่าน payment gateway (พร้อมเพย์ / บัตร)
+    sql: `
+create table payments (
+  id text primary key,
+  email text not null references users(email),
+  provider text not null check (provider in ('mock','omise')),
+  method text not null check (method in ('promptpay','card')),
+  package_id text not null,
+  amount_satang integer not null check (amount_satang > 0),
+  tokens integer not null check (tokens > 0),
+  status text not null check (status in ('pending','paid','failed','expired')),
+  provider_ref text unique,
+  qr_url text,
+  authorize_uri text,
+  failure text,
+  expires_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  paid_at timestamptz
+);
+create index payments_email on payments (email, created_at);
+create index payments_pending on payments (status) where status = 'pending'`,
+  },
+  {
+    id: "006_email_pdpa", // Lab 13 — ภาษาอีเมล / ความยินยอม (PDPA) / ลบบัญชี
+    sql: `
+alter table users add column lang text not null default 'th' check (lang in ('th','en'));
+alter table users add column marketing_opt_in boolean not null default false;
+alter table users add column deleted_at timestamptz;
+create table consents (
+  id bigserial primary key,
+  email text not null,
+  kind text not null check (kind in ('terms','privacy','marketing')),
+  version text not null,
+  granted boolean not null,
+  ip text,
+  at timestamptz not null default now()
+);
+create index consents_email on consents (email, at)`,
+  },
+  {
+    id: "007_auth_hardening", // ความปลอดภัย: refresh token ใน cookie (เก็บแบบ hash) + ตัวนับ rate limit/ล็อกบัญชีในฐานข้อมูล
+    sql: `
+delete from refresh_tokens;
+alter table refresh_tokens add column persistent boolean not null default true;
+create table rate_limits (
+  key text primary key,
+  count integer not null,
+  reset_at bigint not null
+);
+create index rate_limits_reset on rate_limits (reset_at);
+create table login_fails (
+  email text primary key,
+  count integer not null default 0,
+  locks integer not null default 0,
+  lock_until bigint not null default 0,
+  last_at bigint not null default 0
+)`,
+  },
+  {
+    id: "008_admin_controls", // ระบบแอดมิน: ระงับบัญชี / เพิกถอน session ทันที / ประวัติเข้าสู่ระบบ / ค่าตั้งระบบที่แก้ได้ขณะรัน
+    sql: `
+alter table users add column status text not null default 'active' check (status in ('active','suspended'));
+alter table users add column status_reason text not null default '';
+alter table users add column session_epoch integer not null default 0;
+alter table users add column last_login_at timestamptz;
+alter table users add column last_login_ip text;
+alter table users add column last_seen_at timestamptz;
+create index users_created on users (created_at);
+create index users_status on users (status) where status <> 'active';
+create table settings (
+  key text primary key,
+  value jsonb not null,
+  updated_by text,
+  updated_at timestamptz not null default now()
+);
+create table login_history (
+  id bigserial primary key,
+  email text not null,
+  ok boolean not null,
+  reason text,
+  ip text,
+  ua text,
+  at timestamptz not null default now()
+);
+create index login_history_email on login_history (email, at);
+create index login_history_at on login_history (at);
+create index audit_actor on audit (actor, at);
+create index audit_target on audit (target, at);
+create index audit_action on audit (action, at);
+create index events_ts on events (ts);
+alter table refresh_tokens add column family text;
+alter table refresh_tokens add column rotated_at bigint;
+alter table refresh_tokens add column created_at bigint;
+alter table refresh_tokens add column ip text;
+alter table refresh_tokens add column ua text;
+update refresh_tokens set family = token, created_at = 0 where family is null;
+create index refresh_tokens_email on refresh_tokens (email);
+create index refresh_tokens_family on refresh_tokens (family);
+delete from auth_tokens;
+create index auth_tokens_email on auth_tokens (email, kind);
+create table uploads (
+  name text primary key,
+  shop_id text not null,
+  bytes integer not null default 0,
+  created_at timestamptz not null default now()
+);
+create index uploads_shop on uploads (shop_id, created_at)`,
+  },
+  {
+    id: "009_i18n", // รองรับภาษาจีน (zh) / ญี่ปุ่น (ja) — ภาษาอีเมลของผู้ใช้
+    sql: `
+alter table users drop constraint if exists users_lang_check;
+alter table users add constraint users_lang_check check (lang in ('th','en','zh','ja'))`,
+  },
+];
