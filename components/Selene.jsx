@@ -77,7 +77,7 @@ export default function Selene() {
     }, 1500);
     return () => clearTimeout(tm);
   }, [lang, user]);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false); // false | true | "mfa" (เปิดตรงส่วนตั้งค่า 2FA)
   const [adminOpen, setAdminOpen] = useState(false);
 
   // ล็อกเอาต์แล้วปิดหน้าต่างที่ค้างอยู่
@@ -183,9 +183,18 @@ export default function Selene() {
         <p>{t.footer}</p>
       </footer>
 
-      {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
+      {settingsOpen && <SettingsModal focus={settingsOpen === "mfa" ? "mfa" : null} onClose={() => setSettingsOpen(false)} />}
       {walletOpen && <WalletModal onClose={closeWallet} />}
-      {adminOpen && isAdmin && <AdminConsole onClose={() => setAdminOpen(false)} />}
+      {adminOpen && isAdmin && (
+        <AdminConsole
+          onClose={() => setAdminOpen(false)}
+          // แอดมินยังไม่เปิด 2FA (เซิร์ฟเวอร์บังคับ) → ปิดคอนโซลแล้วเปิดหน้าตั้งค่าตรงส่วน 2FA
+          onSetupMfa={() => {
+            setAdminOpen(false);
+            setSettingsOpen("mfa");
+          }}
+        />
+      )}
     </>
   );
 }

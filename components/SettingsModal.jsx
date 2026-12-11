@@ -10,7 +10,7 @@ import PrivacySettings from "./PrivacySettings";
 import SecuritySettings from "./SecuritySettings";
 import Modal from "./ui/Modal";
 
-export default function SettingsModal({ onClose }) {
+export default function SettingsModal({ onClose, focus = null }) {
   const { t, themePref, setTheme, setAiModel } = useApp();
   const { config } = useConfig();
   const { models, model } = useAiModel();
@@ -71,7 +71,7 @@ export default function SettingsModal({ onClose }) {
         )}
       </div>
 
-      <SecuritySettings />
+      <SecuritySettings focus={focus} />
       <PrivacySettings />
     </Modal>
   );

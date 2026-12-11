@@ -7,6 +7,8 @@
    ติดตาม:   การใช้ AI · การเข้าสู่ระบบ · บันทึกการตรวจสอบ · สถานะระบบ
    ตั้งค่า:   ตั้งค่าระบบ
    คลิกชื่อผู้ใช้/เลขออเดอร์ได้จากทุกแท็บ → เปิดลิ้นชักรายละเอียดด้านขวา
+   เซิร์ฟเวอร์บังคับแอดมินใช้ 2FA (ADMIN_REQUIRE_MFA) แต่ยังไม่ได้เปิด → API ตอบ 403 mfa_setup_required
+   → แสดงหน้าบอกให้ตั้ง 2FA พร้อมปุ่มพาไปหน้าตั้งค่า แทนแผงข้อมูลที่โหลดไม่ขึ้น
    ===================================================================== */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -42,7 +44,7 @@ function badgeFor(id, o) {
   return 0;
 }
 
-export default function AdminConsole({ onClose }) {
+export default function AdminConsole({ onClose, onSetupMfa }) {
   const { c, lang } = useConsoleText();
   const [tab, setTab] = useState("overview");
   const [marketTab, setMarketTab] = useState(null);
@@ -54,7 +56,12 @@ export default function AdminConsole({ onClose }) {
   useDialogFocus(rootRef, onClose);
 
   // ภาพรวมโหลดที่ระดับคอนโซล เพื่อใช้ทั้งหน้าภาพรวมและตัวเลขงานค้างบนเมนู · โหลดใหม่ทุก 60 วิ
-  const ov = useLoad(() => adminApi.overview(), []);
+  const [needMfa, setNeedMfa] = useState(false);
+  const ov = useLoad(async () => {
+    const r = await adminApi.overview();
+    setNeedMfa(r.status === 403 && r.data?.error === "mfa_setup_required");
+    return r;
+  }, []);
   const [ovAt, setOvAt] = useState(0);
   useEffect(() => {
     if (ov.data) setOvAt(Date.now());
@@ -150,6 +157,10 @@ export default function AdminConsole({ onClose }) {
 
         <main ref={mainRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
           <div className="mx-auto max-w-[1100px]">
+            {needMfa ? (
+              <MfaRequired onSetup={onSetupMfa} />
+            ) : (
+              <>
             <h3 className="mb-4 font-display text-[1.35rem] text-ink md:hidden">{c.tabs[tab]}</h3>
             {tab === "overview" && <OverviewPanel goTab={goTab} overview={{ ...ov, at: ovAt }} />}
             {tab === "users" && <UsersPanel onUser={setUserEmail} />}
@@ -163,6 +174,8 @@ export default function AdminConsole({ onClose }) {
             {tab === "audit" && <AuditPanel onUser={setUserEmail} />}
             {tab === "system" && <SystemPanel />}
             {tab === "settings" && <SettingsPanel onSaved={ov.load} />}
+              </>
+            )}
           </div>
         </main>
       </div>
@@ -177,5 +190,37 @@ export default function AdminConsole({ onClose }) {
         </Drawer>
       )}
     </div>
+  );
+}
+
+// แอดมินต้องเปิด 2FA ก่อนใช้คอนโซล — บอกชัด ๆ ว่าต้องทำอะไร แทนที่ทุกแผงจะขึ้นข้อผิดพลาดเงียบ ๆ
+function MfaRequired({ onSetup }) {
+  const { c } = useConsoleText();
+  const btnRef = useRef(null);
+  useEffect(() => {
+    btnRef.current?.focus();
+  }, []);
+  return (
+    <section
+      role="alert"
+      aria-labelledby="admin-mfa-title"
+      className="mx-auto mt-6 flex max-w-[520px] flex-col items-center gap-3 rounded-[24px] border border-gold/60 bg-card-bg px-6 py-8 text-center shadow-chip"
+    >
+      <span aria-hidden="true" className="flex h-14 w-14 items-center justify-center rounded-full bg-gold/15 text-[1.7rem]">
+        🔐
+      </span>
+      <h3 id="admin-mfa-title" className="font-display text-[1.3rem] text-ink">
+        {c.mfaGateTitle}
+      </h3>
+      <p className="text-[.92rem] leading-relaxed text-ink-soft">{c.mfaGateBody}</p>
+      <button
+        ref={btnRef}
+        type="button"
+        onClick={onSetup}
+        className="mt-1 min-h-[48px] rounded-full bg-accent-grad px-6 py-2.5 text-[.95rem] font-medium text-white shadow-accent transition-transform hover:-translate-y-px"
+      >
+        {c.mfaGateBtn}
+      </button>
+    </section>
   );
 }
