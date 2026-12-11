@@ -40,6 +40,8 @@ import { getSettings, publicSettings } from "./src/settings.js";
 import { serveUploads, backfillUploads, sweepUploads } from "./src/market/uploads.js";
 import { sweepOrders } from "./src/market/service.js";
 import { sweepReturns } from "./src/market/returns.js";
+import { createAdminOpsRouter } from "./src/routes/adminOps.js";
+import { analyticsBody, createAnalyticsRouter } from "./src/analytics.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -72,6 +74,8 @@ app.use(
     exposedHeaders: ["Retry-After", "Content-Disposition"],
   })
 );
+// สถิติการใช้งาน: อ่าน body เองแบบจำกัด 4 KB (ต้องมาก่อน express.json — ดู src/analytics.js)
+app.use("/api/analytics", analyticsBody);
 app.use(express.json({ limit: "1mb" }));
 
 // API ตอบข้อมูลส่วนตัว — ห้ามแคชระหว่างทาง (proxy/เบราว์เซอร์ที่ใช้ร่วมกัน)
@@ -124,6 +128,9 @@ app.use("/api/auth", createAuthRouter());
 app.use("/api", createPrivacyRouter());
 app.use("/api", createWalletRouter());
 app.use("/api/payments", createPaymentsRouter());
+
+// ================= สถิติการใช้งานแบบรวมยอด (ไม่ระบุตัวตน — ไม่ต้องล็อกอิน) =================
+app.use("/api", createAnalyticsRouter());
 
 // ================= บันทึกสถิติการดูดวง =================
 // "ai" ไม่อยู่ในรายการ — สถิติ AI บันทึกโดยเซิร์ฟเวอร์เองตอนเรียก AI (ปลอมยอด/เผาโควตาไม่ได้)
@@ -278,6 +285,7 @@ serveUploads(app); // รูปสินค้า → /uploads/<ชื่อส�
 
 // ================= แอดมิน =================
 app.use("/api/admin", auth, requireAdmin, createAdminRouter());
+app.use("/api/admin", auth, requireAdmin, createAdminOpsRouter()); // จัดการออเดอร์โดยตรง · รายงานการเงิน · สถิติการใช้งาน
 
 // ---------- ไม่พบ route ----------
 app.use("/api", (req, res) => res.status(404).json({ error: "not_found" }));

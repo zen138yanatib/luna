@@ -50,6 +50,17 @@ const S = {
     existsTitle: "คุณมีบัญชี Selene อยู่แล้ว",
     existsBody: (n) => `สวัสดีคุณ${n} มีคนพยายามสมัครสมาชิกด้วยอีเมลนี้ แต่อีเมลนี้มีบัญชีอยู่แล้ว ถ้าเป็นคุณ เข้าสู่ระบบได้เลย หรือตั้งรหัสผ่านใหม่หากลืม ถ้าไม่ใช่คุณ ไม่ต้องทำอะไร บัญชีของคุณปลอดภัย`,
     signIn: "เข้าสู่ระบบ",
+    // แอดมินจัดการออเดอร์/คำขอคืนโดยตรง — [หัวเรื่อง, เนื้อความ] (o = เลขออเดอร์, n = ยอดหลัก, m = ยอดรอง)
+    adminOrder: {
+      cancelBuyer: [(o) => `คำสั่งซื้อ #${o} ถูกยกเลิก`, (o, n) => `ทีมงาน Selene ยกเลิกคำสั่งซื้อ #${o} แล้ว และคืน ✦ ${n} โทเคนเข้ากระเป๋าของคุณ`],
+      cancelSeller: [(o) => `คำสั่งซื้อ #${o} ถูกยกเลิกโดยทีมงาน`, (o, n, m) => `ทีมงาน Selene ยกเลิกคำสั่งซื้อ #${o} และคืน ✦ ${n} ให้ผู้ซื้อ${m ? ` ส่วนที่เหลือ ✦ ${m} (หลังหักค่าธรรมเนียม) เข้ายอดร้านของคุณแล้ว` : ""}`],
+      releaseSeller: [(o) => `คำสั่งซื้อ #${o} เสร็จสมบูรณ์`, (o, n) => `ทีมงาน Selene ปิดคำสั่งซื้อ #${o} และโอน ✦ ${n} เข้ายอดร้านของคุณแล้ว`],
+      releaseBuyer: [(o) => `คำสั่งซื้อ #${o} เสร็จสมบูรณ์`, (o) => `ทีมงาน Selene ปิดคำสั่งซื้อ #${o} เป็นสำเร็จแล้ว หากมีปัญหา ติดต่อเราได้ทุกเมื่อ`],
+      returnApprovedBuyer: [(o) => `อนุมัติคำขอคืน คำสั่งซื้อ #${o}`, (o, n) => `ทีมงาน Selene อนุมัติคำขอคืนของคุณสำหรับคำสั่งซื้อ #${o} และคืน ✦ ${n} โทเคนเข้ากระเป๋าแล้ว`],
+      returnApprovedSeller: [(o) => `ทีมงานอนุมัติคำขอคืน คำสั่งซื้อ #${o}`, (o, n) => `ทีมงาน Selene อนุมัติคำขอคืนของคำสั่งซื้อ #${o} และคืน ✦ ${n} ให้ผู้ซื้อแล้ว`],
+      returnRejectedBuyer: [(o) => `คำขอคืน คำสั่งซื้อ #${o} ไม่ได้รับอนุมัติ`, (o) => `ทีมงาน Selene ตรวจสอบแล้วไม่อนุมัติคำขอคืนสำหรับคำสั่งซื้อ #${o} หากยังมีปัญหา คุณเปิดข้อพิพาทได้จากหน้าคำสั่งซื้อ`],
+      returnRejectedSeller: [(o) => `ทีมงานปฏิเสธคำขอคืน คำสั่งซื้อ #${o}`, (o) => `ทีมงาน Selene ปฏิเสธคำขอคืนของคำสั่งซื้อ #${o} แล้ว ออเดอร์จะดำเนินต่อตามปกติ`],
+    },
   },
   en: {
     footer: "You received this email because of activity on your Selene account. If this wasn't you, you can ignore it.",
@@ -89,6 +100,16 @@ const S = {
     existsTitle: "You already have a Selene account",
     existsBody: (n) => `Hi ${n}, someone tried to create an account with this email, but it already has one. If that was you, just sign in, or reset your password if you forgot it. If it was not you, there is nothing to do: your account is safe.`,
     signIn: "Sign in",
+    adminOrder: {
+      cancelBuyer: [(o) => `Order #${o} was cancelled`, (o, n) => `Selene support cancelled order #${o} and refunded ✦ ${n} tokens to your wallet.`],
+      cancelSeller: [(o) => `Order #${o} was cancelled by support`, (o, n, m) => `Selene support cancelled order #${o} and refunded ✦ ${n} to the buyer.${m ? ` The remaining ✦ ${m} (after fees) was added to your shop balance.` : ""}`],
+      releaseSeller: [(o) => `Order #${o} is complete`, (o, n) => `Selene support completed order #${o} and added ✦ ${n} to your shop balance.`],
+      releaseBuyer: [(o) => `Order #${o} is complete`, (o) => `Selene support marked order #${o} as complete. If something is wrong, contact us any time.`],
+      returnApprovedBuyer: [(o) => `Return approved for order #${o}`, (o, n) => `Selene support approved your return request for order #${o} and refunded ✦ ${n} tokens to your wallet.`],
+      returnApprovedSeller: [(o) => `Support approved a return for order #${o}`, (o, n) => `Selene support approved the return request for order #${o} and refunded ✦ ${n} to the buyer.`],
+      returnRejectedBuyer: [(o) => `Return not approved for order #${o}`, (o) => `Selene support reviewed your return request for order #${o} and did not approve it. If the problem remains, you can open a dispute from the order page.`],
+      returnRejectedSeller: [(o) => `Support rejected a return for order #${o}`, (o) => `Selene support rejected the return request for order #${o}. The order continues as normal.`],
+    },
   },
   zh: {
     footer: "你收到这封邮件是因为你的 Selene 账户有相关操作。如果不是你本人，请忽略此邮件。",
@@ -128,6 +149,16 @@ const S = {
     existsTitle: "你已经拥有 Selene 账户",
     existsBody: (n) => `${n}，你好！有人尝试使用此邮箱注册，但该邮箱已有账户。如果是你本人，请直接登录；如果忘记了密码，可以重置。如果不是你本人，无需任何操作，你的账户是安全的。`,
     signIn: "登录",
+    adminOrder: {
+      cancelBuyer: [(o) => `订单 #${o} 已取消`, (o, n) => `Selene 客服已取消订单 #${o}，并将 ✦ ${n} 代币退回你的钱包。`],
+      cancelSeller: [(o) => `订单 #${o} 已被客服取消`, (o, n, m) => `Selene 客服已取消订单 #${o}，并向买家退款 ✦ ${n}。${m ? `剩余的 ✦ ${m}（扣除手续费后）已计入你的店铺余额。` : ""}`],
+      releaseSeller: [(o) => `订单 #${o} 已完成`, (o, n) => `Selene 客服已完成订单 #${o}，✦ ${n} 已计入你的店铺余额。`],
+      releaseBuyer: [(o) => `订单 #${o} 已完成`, (o) => `Selene 客服已将订单 #${o} 标记为完成。如有问题，请随时联系我们。`],
+      returnApprovedBuyer: [(o) => `订单 #${o} 的退货申请已批准`, (o, n) => `Selene 客服已批准你对订单 #${o} 的退货申请，✦ ${n} 代币已退回你的钱包。`],
+      returnApprovedSeller: [(o) => `客服已批准订单 #${o} 的退货`, (o, n) => `Selene 客服已批准订单 #${o} 的退货申请，并向买家退款 ✦ ${n}。`],
+      returnRejectedBuyer: [(o) => `订单 #${o} 的退货申请未获批准`, (o) => `Selene 客服审核后未批准你对订单 #${o} 的退货申请。如果问题仍未解决，你可以在订单页面发起争议。`],
+      returnRejectedSeller: [(o) => `客服已拒绝订单 #${o} 的退货`, (o) => `Selene 客服已拒绝订单 #${o} 的退货申请，订单将照常进行。`],
+    },
   },
   ja: {
     footer: "このメールは、お客様の Selene アカウントでの操作に基づいて送信されています。お心当たりがない場合は、このメールを無視してください。",
@@ -167,6 +198,16 @@ const S = {
     existsTitle: "Selene のアカウントはすでにお持ちです",
     existsBody: (n) => `${n} さん、このメールアドレスで新規登録が試みられましたが、すでにアカウントが存在します。ご本人の場合はそのままログインしてください。パスワードをお忘れの場合は再設定できます。お心当たりがない場合は何もする必要はありません。アカウントは安全です。`,
     signIn: "ログイン",
+    adminOrder: {
+      cancelBuyer: [(o) => `ご注文 #${o} はキャンセルされました`, (o, n) => `Selene サポートがご注文 #${o} をキャンセルし、✦ ${n} トークンをウォレットに返金しました。`],
+      cancelSeller: [(o) => `注文 #${o} はサポートによりキャンセルされました`, (o, n, m) => `Selene サポートが注文 #${o} をキャンセルし、購入者に ✦ ${n} を返金しました。${m ? `残りの ✦ ${m}（手数料差引後）はショップ残高に追加されました。` : ""}`],
+      releaseSeller: [(o) => `注文 #${o} が完了しました`, (o, n) => `Selene サポートが注文 #${o} を完了とし、✦ ${n} をショップ残高に追加しました。`],
+      releaseBuyer: [(o) => `ご注文 #${o} が完了しました`, (o) => `Selene サポートがご注文 #${o} を完了としました。問題がある場合はいつでもご連絡ください。`],
+      returnApprovedBuyer: [(o) => `ご注文 #${o} の返品が承認されました`, (o, n) => `Selene サポートがご注文 #${o} の返品リクエストを承認し、✦ ${n} トークンをウォレットに返金しました。`],
+      returnApprovedSeller: [(o) => `注文 #${o} の返品をサポートが承認しました`, (o, n) => `Selene サポートが注文 #${o} の返品リクエストを承認し、購入者に ✦ ${n} を返金しました。`],
+      returnRejectedBuyer: [(o) => `ご注文 #${o} の返品は承認されませんでした`, (o) => `Selene サポートがご注文 #${o} の返品リクエストを確認しましたが、承認されませんでした。問題が解決しない場合は、注文ページから異議を申し立てることができます。`],
+      returnRejectedSeller: [(o) => `注文 #${o} の返品をサポートが却下しました`, (o) => `Selene サポートが注文 #${o} の返品リクエストを却下しました。注文は通常どおり進みます。`],
+    },
   },
 };
 
@@ -252,6 +293,17 @@ TEMPLATES.accountExists = ({ lang, name }) => {
     subject: s.existsSubject,
     html: layout(lang, s.existsTitle, `<p>${s.existsBody(esc(name))}</p>`, { href: site(), label: s.signIn }),
     text: text([s.existsTitle, s.existsBody(name), site()]),
+  };
+};
+
+// แจ้งผลเมื่อแอดมินจัดการออเดอร์/คำขอคืนเอง — kind = คีย์ใน S[lang].adminOrder
+TEMPLATES.adminOrderUpdate = ({ lang, kind, orderShort, amount, rest }) => {
+  const s = S[L(lang)];
+  const [subject, body] = s.adminOrder[kind];
+  return {
+    subject: subject(orderShort),
+    html: layout(lang, subject(orderShort), `<p>${esc(body(orderShort, amount, rest))}</p>`, { href: site(), label: s.viewOrder }),
+    text: text([subject(orderShort), body(orderShort, amount, rest)]),
   };
 };
 

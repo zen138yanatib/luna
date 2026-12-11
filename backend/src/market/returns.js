@@ -27,7 +27,7 @@ import * as R from "../pg/repo.js";
 import * as M from "./models.js";
 import * as SHIP from "./shipping.js";
 import { calcMarketFee } from "../billing.js";
-import { MarketError, audit, restockOrder, PLATFORM_ACCOUNT } from "./service.js";
+import { MarketError, audit, restockOrder, PLATFORM_ACCOUNT, assertNoConflict } from "./service.js";
 
 const fail = (code, status = 400, extra) => {
   throw new MarketError(code, status, extra);
@@ -288,6 +288,48 @@ export async function sweepReturns(now = Date.now()) {
     }
   }
   return done;
+}
+
+// ---------------------------------------------------------------------
+// แอดมินตัดสินคำขอคืนเอง (ร้านไม่ตอบ / ตกลงกันไม่ได้ / ของหายระหว่างส่งกลับ)
+//   approve → คืนเงินทันทีตามยอดที่ขอ (ใช้ settle เดียวกับร้านกดยืนยัน — ledger/escrow ถูกต้องเหมือนกัน)
+//   reject  → ปิดคำขอ ออเดอร์กลับมานับเวลาปิดเอง (ผู้ซื้อยังเปิดข้อพิพาทได้)
+// ต้องมีเหตุผล · ห้ามตัดสินเรื่องของตัวเอง (assertNoConflict) · requestId ซ้ำ = คืนผลเดิม ไม่ทำซ้ำ
+// ---------------------------------------------------------------------
+export async function adminDecideReturn(admin, returnId, action, { reason, requestId } = {}) {
+  if (!["approve", "reject"].includes(action)) fail("bad_action", 404);
+  const why = M.cleanText(reason ?? "", { multiline: true }).slice(0, 500);
+  if (why.length < 3) fail("reason_required");
+  const rid = typeof requestId === "string" && requestId.length >= 8 && requestId.length <= 100 ? requestId : null;
+  return db.tx(async (t) => {
+    const ret = fromRow(await t.one(`select * from returns where id = $1 for update`, [returnId]));
+    if (!ret) fail("return_not_found", 404);
+    await assertNoConflict(t, admin, { shopId: ret.shopId, buyerEmail: ret.buyerEmail });
+    // กดซ้ำ/เน็ตหลุดแล้วส่งใหม่ด้วย requestId เดิม → คืนสถานะปัจจุบัน ไม่คืนเงินซ้ำ
+    if (rid && (await t.one(`select 1 from audit where target = $1 and detail->>'requestId' = $2`, [ret.id, rid]))) return { return: ret, replay: true };
+    if (!ACTIVE.includes(ret.status)) fail("return_closed", 409, { status: ret.status });
+    let out;
+    if (action === "approve") {
+      out = await settle(t, { ...ret, history: step(ret, "approved", admin.email, "admin_approved") }, admin.email);
+    } else {
+      await resumeOrder(t, ret.orderId);
+      out = await updateReturn(t, ret.id, { status: "rejected", dueAt: null, resolvedAt: M.nowISO(), history: step(ret, "rejected", admin.email, "admin_rejected") });
+    }
+    await audit(t, admin.email, `return.admin_${action}`, ret.id, { orderId: ret.orderId, reason: why, amount: ret.amount + ret.shippingRefund, ...(rid ? { requestId: rid } : {}) });
+    return { return: out, replay: false };
+  });
+}
+
+// แอดมินยกเลิกออเดอร์ที่มีคำขอคืนค้างอยู่ → ปิดคำขอนั้นก่อน (เงินคืนผ่านการยกเลิกแทน) — เรียกภายใน tx ที่ lock ออเดอร์แล้ว
+export async function closeActiveReturnByAdmin(t, orderId, actor, note) {
+  const ret = fromRow(await t.one(`select * from returns where order_id = $1 and status = any($2) for update`, [orderId, ACTIVE]));
+  if (!ret) return null;
+  return updateReturn(t, ret.id, { status: "cancelled", dueAt: null, resolvedAt: M.nowISO(), history: step(ret, "cancelled", actor, note) });
+}
+
+// ทุกคำขอคืนของออเดอร์ (มุมมองแอดมิน — ไม่ใช่แค่อันล่าสุด)
+export async function returnsOfOrder(orderId, c = db) {
+  return (await c.q(`select * from returns where order_id = $1 order by created_at desc`, [orderId])).map(fromRow);
 }
 
 export async function listShopReturns(shop, { status } = {}) {

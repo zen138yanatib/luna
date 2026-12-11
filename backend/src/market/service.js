@@ -130,7 +130,7 @@ const SHOP_ACTIONS = {
 // แอดมินห้ามตัดสินเรื่องที่ตัวเองมีส่วนได้เสีย (ร้านของตัวเอง / ออเดอร์ที่ตัวเองเป็นผู้ซื้อ)
 // — ต้องให้แอดมินคนอื่นทำ (หลักแบ่งแยกหน้าที่: กันอนุมัติถอนเงิน/ตัดสินข้อพิพาทให้ตัวเอง)
 // ระบบที่มีแอดมินคนเดียว (เจ้าของทำเองทั้งหมด) ไม่มีใครทำแทนได้ → อนุญาต แต่ยังบันทึก audit ตามปกติ
-async function assertNoConflict(t, admin, { shopId, buyerEmail } = {}) {
+export async function assertNoConflict(t, admin, { shopId, buyerEmail } = {}) {
   let conflict = !!buyerEmail && buyerEmail === admin.email;
   if (!conflict && shopId) {
     const s = await t.one(`select owner_email from shops where id = $1`, [shopId]);
@@ -623,7 +623,7 @@ function rolesFor(order, user, shop) {
 }
 
 // ปล่อยเงินให้ผู้ขาย: escrow → ยอดร้าน (หลังหักค่าคอม) + ค่าคอมเข้าแพลตฟอร์ม
-async function releaseEscrow(t, order) {
+export async function releaseEscrow(t, order) {
   if (![ESC.HELD, ESC.FROZEN].includes(order.escrow.status)) fail("escrow_not_held", 409);
   await R.addToShop(t, order.shopId, order.sellerNet);
   await ledger(t, { shopId: order.shopId, type: LT.RELEASE, tokens: order.sellerNet, orderId: order.id });
@@ -633,7 +633,7 @@ async function releaseEscrow(t, order) {
 }
 
 // คืนเงินผู้ซื้อ: escrow → กระเป๋าผู้ซื้อ และคืนสต็อก
-async function refundEscrow(t, order) {
+export async function refundEscrow(t, order) {
   if (![ESC.HELD, ESC.FROZEN].includes(order.escrow.status)) fail("escrow_not_held", 409);
   await R.addToWallet(t, order.buyerEmail, order.escrow.amount);
   await ledger(t, { email: order.buyerEmail, type: LT.REFUND, tokens: order.escrow.amount, orderId: order.id });
