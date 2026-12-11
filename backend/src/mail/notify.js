@@ -58,3 +58,29 @@ export function returnRequested(ret) {
     })()
   );
 }
+
+// แอดมินจัดการออเดอร์โดยตรง → แจ้งทั้งผู้ซื้อและร้าน (หลัง commit แล้วเท่านั้น)
+//   kind: "cancel" (amount = คืนผู้ซื้อ, rest = เข้าร้าน) · "release" (amount = เข้าร้าน)
+export function adminOrderUpdate(order, kind, { amount = 0, rest = 0 } = {}) {
+  fire(
+    (async () => {
+      const shop = await db.one(`select owner_email from shops where id = $1`, [order.shopId]);
+      const data = { orderShort: short(order.id), amount, rest };
+      await mailUser(order.buyerEmail, "adminOrderUpdate", { ...data, kind: `${kind}Buyer` });
+      if (shop) await mailUser(shop.owner_email, "adminOrderUpdate", { ...data, kind: `${kind}Seller` });
+    })()
+  );
+}
+
+// แอดมินตัดสินคำขอคืน (approve = คืนเงินแล้ว / reject)
+export function returnDecided(ret, action) {
+  fire(
+    (async () => {
+      const shop = await db.one(`select owner_email from shops where id = $1`, [ret.shopId]);
+      const kind = action === "approve" ? "returnApproved" : "returnRejected";
+      const data = { orderShort: short(ret.orderId), amount: ret.amount + ret.shippingRefund };
+      await mailUser(ret.buyerEmail, "adminOrderUpdate", { ...data, kind: `${kind}Buyer` });
+      if (shop) await mailUser(shop.owner_email, "adminOrderUpdate", { ...data, kind: `${kind}Seller` });
+    })()
+  );
+}

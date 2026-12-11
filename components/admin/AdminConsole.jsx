@@ -3,8 +3,8 @@
 /* =====================================================================
    คอนโซลผู้ดูแล (เปิดจากปุ่ม 🛡️ แอดมิน) — เต็มหน้าจอ
    งานประจำ: ภาพรวม · ผู้ใช้ · คำสั่งซื้อ · ตลาด
-   การเงิน:  ธุรกรรม · การชำระเงิน · ตรวจยอดเงิน
-   ติดตาม:   การใช้ AI · การเข้าสู่ระบบ · บันทึกการตรวจสอบ · สถานะระบบ
+   การเงิน:  ธุรกรรม · การชำระเงิน · ตรวจยอดเงิน · รายงานรายเดือน
+   ติดตาม:   การใช้ AI · สถิติการใช้งาน · การเข้าสู่ระบบ · บันทึกการตรวจสอบ · สถานะระบบ
    ตั้งค่า:   ตั้งค่าระบบ
    คลิกชื่อผู้ใช้/เลขออเดอร์ได้จากทุกแท็บ → เปิดลิ้นชักรายละเอียดด้านขวา
    เซิร์ฟเวอร์บังคับแอดมินใช้ 2FA (ADMIN_REQUIRE_MFA) แต่ยังไม่ได้เปิด → API ตอบ 403 mfa_setup_required
@@ -13,7 +13,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import AdminMarket from "@/components/market/AdminMarket";
-import { OrderDetail } from "@/components/market/OrdersView";
 import { shortId } from "@/components/market/ui";
 import { MARKET_TEXT } from "@/lib/marketText";
 import { adminApi } from "@/lib/adminApi";
@@ -22,13 +21,16 @@ import TransactionsPanel from "./TransactionsPanel";
 import UsersPanel, { UserDrawer } from "./UsersPanel";
 import { AiPanel, AuditPanel, PaymentsPanel, SecurityPanel } from "./MonitorPanels";
 import { SettingsPanel, SystemPanel } from "./SettingsPanels";
+import AdminOrder from "./AdminOrder";
+import FinancePanel from "./FinancePanel";
+import AnalyticsPanel from "./AnalyticsPanel";
 import { Drawer, useConsoleText } from "./shared";
 import { useDialogFocus, useLoad } from "./kit";
 
 const NAV = [
   ["operate", [["overview", "◎"], ["users", "👤"], ["orders", "🧾"], ["market", "🛍"]]],
-  ["money", [["tx", "⇄"], ["payments", "💳"], ["reconcile", "⚖"]]],
-  ["monitor", [["ai", "✦"], ["security", "🔐"], ["audit", "📜"], ["system", "🖥"]]],
+  ["money", [["tx", "⇄"], ["payments", "💳"], ["reconcile", "⚖"], ["finance", "📊"]]],
+  ["monitor", [["ai", "✦"], ["analytics", "📈"], ["security", "🔐"], ["audit", "📜"], ["system", "🖥"]]],
   ["configure", [["settings", "⚙"]]],
 ];
 
@@ -169,6 +171,8 @@ export default function AdminConsole({ onClose, onSetupMfa }) {
             {tab === "tx" && <TransactionsPanel preset={txPreset} onUser={setUserEmail} onOrder={setOrderId} />}
             {tab === "payments" && <PaymentsPanel onUser={setUserEmail} />}
             {tab === "reconcile" && <ReconcilePanel onUser={setUserEmail} />}
+            {tab === "finance" && <FinancePanel goTab={goTab} />}
+            {tab === "analytics" && <AnalyticsPanel goTab={goTab} />}
             {tab === "ai" && <AiPanel onUser={setUserEmail} goTab={goTab} />}
             {tab === "security" && <SecurityPanel onUser={setUserEmail} />}
             {tab === "audit" && <AuditPanel onUser={setUserEmail} />}
@@ -183,7 +187,7 @@ export default function AdminConsole({ onClose, onSetupMfa }) {
       {userEmail && <UserDrawer email={userEmail} onClose={() => setUserEmail(null)} onOrder={setOrderId} onAllTx={openTx} />}
       {orderId && (
         <Drawer onClose={() => setOrderId(null)} title={`${MARKET_TEXT[lang].orderNo} #${shortId(orderId)}`}>
-          <OrderDetail id={orderId} />
+          <AdminOrder key={orderId} id={orderId} onUser={(email) => (setOrderId(null), setUserEmail(email))} />
           <button type="button" onClick={() => openTx({ orderId })} className="self-end text-[.85rem] text-accent-deep hover:underline">
             {c.viewAllTx}
           </button>

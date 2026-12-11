@@ -9,6 +9,7 @@ import { BILLING_TEXT, formatMoney } from "@/lib/billing";
 import { useApp } from "@/context/AppContext";
 import { useWallet } from "@/context/WalletContext";
 import { useToast } from "./ui/Toast";
+import { track } from "@/lib/analytics";
 
 const POLL_MS = 3000;
 const POLL_MAX_MS = 15 * 60 * 1000; // เช็คสถานะนานสุด 15 นาที (QR หมดอายุไปนานแล้ว) — เกินนี้ให้ผู้ใช้กดเช็คเอง
@@ -55,6 +56,14 @@ export default function TopupPanel() {
   const [pollKey, setPollKey] = useState(0); // กด "ลองใหม่" → เริ่มเช็คอัตโนมัติรอบใหม่
   const inFlight = useRef(false);
   const alive = useRef(true);
+  // สถิติแบบรวมยอด: นับ "จ่ายสำเร็จ" ครั้งเดียวต่อรายการ (สถานะ paid มาได้จากหลายทาง: จ่ายทันที / poll / จำลอง)
+  const countedPaid = useRef(new Set());
+  useEffect(() => {
+    if (pay?.status === "paid" && !countedPaid.current.has(pay.id)) {
+      countedPaid.current.add(pay.id);
+      track("topup_paid");
+    }
+  }, [pay?.id, pay?.status]);
 
   useEffect(() => {
     alive.current = true;
@@ -133,6 +142,7 @@ export default function TopupPanel() {
     if (!alive.current) return;
     setBusy(false);
     if (!r.ok) return setErr(errText(r));
+    track("topup_started");
     setPay(r.data.payment);
     if (r.data.payment.status === "paid") refresh();
   }

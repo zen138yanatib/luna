@@ -18,6 +18,7 @@ import { useConfig } from "@/context/ConfigContext";
 import { api } from "@/lib/api";
 import { AUTH_TEXT, authErrorKey, emailRe, pwPolicyOk } from "@/lib/authText";
 import LangSwitch from "./LangSwitch";
+import { track } from "@/lib/analytics";
 
 const FIELD = "flex flex-col gap-[5px]";
 const LABEL = "pl-1 text-[.82rem] text-ink-soft";
@@ -134,6 +135,7 @@ export default function AuthGate() {
       return err(code === "terms_required" ? "termsRequired" : authErrorKey(status, data), field);
     }
 
+    track("signup");
     setRegName(""); setRegEmail(""); setRegPw(""); setRegConfirm(""); setAcceptTerms(false); setMarketingOptIn(false);
     // ต้องยืนยันอีเมลก่อน → ไปหน้า login แล้วโชว์ลิงก์ยืนยัน (โหมดสาธิต)
     setView("login");

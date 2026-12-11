@@ -29,10 +29,28 @@ function visit(node, fn) {
 }
 
 // ช่วง [start, end) ของ property zh/ja (รวม comma ตามหลัง) — เรียงจากท้ายไปหน้า พร้อมตัดได้ทันที
+// ยกเว้น zh/ja ที่อยู่ "ข้างใน" บล็อกภาษา (มีบรรพบุรุษเป็นคีย์ th/en/zh/ja) — นั่นคือเนื้อหา ไม่ใช่คำแปล
+// เช่น langNames: { th: "ไทย", zh: "จีน" } ในบล็อก th = ชื่อภาษาที่ผู้ใช้ไทยต้องเห็นเสมอ
+const BLOCK_KEYS = new Set(["th", "en", "zh", "ja"]);
 function langPropRanges(src, ast = parse(src)) {
   const out = [];
+  const nested = new Set(); // ObjectExpression ที่อยู่ใต้บล็อกภาษา
+  const mark = (n, inBlock) => {
+    if (!n || typeof n.type !== "string") return;
+    if (n.type === "ObjectExpression" && inBlock) nested.add(n);
+    if (n.type === "Property" && !n.computed) {
+      mark(n.value, inBlock || BLOCK_KEYS.has(keyName(n)));
+      return;
+    }
+    for (const k of Object.keys(n)) {
+      const v = n[k];
+      if (Array.isArray(v)) v.forEach((c) => mark(c, inBlock));
+      else if (v && typeof v.type === "string") mark(v, inBlock);
+    }
+  };
+  mark(ast, false);
   visit(ast, (n) => {
-    if (n.type !== "ObjectExpression") return;
+    if (n.type !== "ObjectExpression" || nested.has(n)) return;
     for (const p of n.properties) {
       if (!LANG_KEYS.has(keyName(p))) continue;
       let end = p.end;

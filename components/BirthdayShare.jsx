@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { renderBirthdayCard } from "@/lib/shareCard";
 import Modal from "./ui/Modal";
+import { track } from "@/lib/analytics";
 
 const TEXT = {
   th: {
@@ -107,6 +108,7 @@ export default function BirthdayShare({ lang, buildData }) {
   async function share() {
     try {
       await navigator.share({ files: [file], text: s.shareText.replace("{code}", code) });
+      track("share");
     } catch {
       /* ผู้ใช้กดยกเลิก — ไม่เป็นไร */
     }
@@ -168,6 +170,7 @@ export default function BirthdayShare({ lang, buildData }) {
               <a
                 href={url}
                 download={fileName}
+                onClick={() => track("share")}
                 className={`inline-flex min-h-[44px] items-center rounded-full px-6 py-2.5 font-display font-medium transition-transform hover:-translate-y-0.5 ${
                   canShare ? "border border-cream-deep bg-card-bg text-ink" : "bg-accent-grad text-white shadow-accent"
                 }`}

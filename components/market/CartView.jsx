@@ -13,6 +13,7 @@ import { errorText } from "@/lib/marketText";
 import { useMarket, useMarketText } from "@/context/MarketContext";
 import { useWallet } from "@/context/WalletContext";
 import { Button, Card, Empty, Field, Input, Loading, Notice, ProductImage, Select, Textarea, Tokens } from "./ui";
+import { track } from "@/lib/analytics";
 
 function problemText(m, item) {
   const p = m.problems[item.problem];
@@ -140,6 +141,7 @@ function CheckoutForm({ group, onDone }) {
     paying.current = false;
     setBusy(false);
     if (r.ok) {
+      if (!r.data.replay) track("order_placed");
       refreshWallet();
       refreshCart();
       onDone(r.data.order.id);

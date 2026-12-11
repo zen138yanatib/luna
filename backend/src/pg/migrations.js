@@ -434,6 +434,19 @@ create table mfa_challenges (
 create index mfa_challenges_email on mfa_challenges (email)`,
   },
   {
+    id: "011_analytics", // สถิติการใช้งานแบบรวมยอดรายวันเท่านั้น — ไม่มีอีเมล / IP / ลายนิ้วมือเครื่อง (ดู src/analytics.js)
+    sql: `
+create table analytics_daily (
+  day text not null check (day ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'),
+  event text not null,
+  lang text not null,
+  device text not null check (device in ('phone','tablet','desktop','other')),
+  count integer not null default 0 check (count >= 0),
+  primary key (day, event, lang, device)
+);
+create index analytics_daily_event on analytics_daily (event, day)`,
+  },
+  {
     id: "012_ops", // งานดูแลระบบ: error จากหน้าเว็บ + backend 5xx (รวมแถวด้วย fingerprint) · ตัวจับเวลากันอีเมลแจ้งเตือนท่วม
     sql: `
 create table ops_errors (

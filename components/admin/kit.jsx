@@ -126,13 +126,14 @@ export function Pager({ page, pages, total, onPage }) {
 
 // ---------------------------------------------------------------- กราฟแท่งรายวัน (1 ชุดข้อมูล/กราฟ — ไม่ใช้สองแกน)
 // แท่งบางปลายมน ยึดฐาน · ช่องว่างระหว่างแท่ง · hover/โฟกัสแสดงค่า · มีตารางสำหรับโปรแกรมอ่านหน้าจอ
-export function MiniBars({ title, values, start, format = num, total, height = 84 }) {
+// labels (ถ้ามี) = ป้ายของแต่ละแท่งแทนวันที่ เช่น กราฟรายเดือน
+export function MiniBars({ title, values, start, format = num, total, height = 84, labels }) {
   const { c, lang } = useConsoleText();
   const [hover, setHover] = useState(null);
   const id = useId();
   const max = Math.max(1, ...values);
   const DAY = 86400000;
-  const dayLabel = (i) => new Date(start + i * DAY).toLocaleDateString(localeOf(lang), { day: "numeric", month: "short" });
+  const dayLabel = (i) => (labels ? labels[i] : new Date(start + i * DAY).toLocaleDateString(localeOf(lang), { day: "numeric", month: "short" }));
   const sum = values.reduce((a, b) => a + b, 0);
   const last = values[values.length - 1] || 0;
   const shown = hover === null ? null : { i: hover, v: values[hover] };

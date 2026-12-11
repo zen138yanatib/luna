@@ -33,6 +33,7 @@ export function defaults() {
     signupsOpen: true,
     marketEnabled: true,
     maintenance: false,
+    analyticsEnabled: envOn("ANALYTICS_ENABLED", true), // สถิติการใช้งานแบบรวมยอด (ไม่ระบุตัวตน) — ปิดได้ทันที
     announcement: { active: false, tone: "info", th: "", en: "" },
   };
 }
@@ -47,6 +48,7 @@ const SCHEMA = {
   signupsOpen: (v) => (isBool(v) ? v : undefined),
   marketEnabled: (v) => (isBool(v) ? v : undefined),
   maintenance: (v) => (isBool(v) ? v : undefined),
+  analyticsEnabled: (v) => (isBool(v) ? v : undefined),
   aiDailyLimit: (v) => (Number.isInteger(v) && v >= 0 && v <= 10_000 ? v : undefined),
   aiModels: (v) => {
     if (!Array.isArray(v)) return undefined;
@@ -138,6 +140,7 @@ export function publicSettings(s) {
     signupsOpen: s.signupsOpen,
     marketEnabled: s.marketEnabled,
     maintenance: s.maintenance,
+    analyticsEnabled: s.analyticsEnabled,
     announcement: s.announcement.active ? s.announcement : null,
   };
 }

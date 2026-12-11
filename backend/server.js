@@ -43,6 +43,8 @@ import { sweepReturns } from "./src/market/returns.js";
 import { requestId, accessLog, log, normPath } from "./src/ops/log.js";
 import { noteServerError } from "./src/ops/errors.js";
 import { clientErrorBody, createClientErrorRouter, createOpsAdminRouter } from "./src/routes/ops.js";
+import { createAdminOpsRouter } from "./src/routes/adminOps.js";
+import { analyticsBody, createAnalyticsRouter } from "./src/analytics.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -81,6 +83,8 @@ app.use(
   })
 );
 app.use("/api/client-errors", clientErrorBody); // รายงาน error จากหน้าเว็บ: body ≤ 8 KB (ต้องมาก่อนตัวหลัก)
+// สถิติการใช้งาน: อ่าน body เองแบบจำกัด 4 KB (ต้องมาก่อน express.json — ดู src/analytics.js)
+app.use("/api/analytics", analyticsBody);
 app.use(express.json({ limit: "1mb" }));
 
 // API ตอบข้อมูลส่วนตัว — ห้ามแคชระหว่างทาง (proxy/เบราว์เซอร์ที่ใช้ร่วมกัน)
@@ -134,6 +138,9 @@ app.use("/api", createPrivacyRouter());
 app.use("/api", createWalletRouter());
 app.use("/api/payments", createPaymentsRouter());
 app.use("/api/client-errors", createClientErrorRouter());
+
+// ================= สถิติการใช้งานแบบรวมยอด (ไม่ระบุตัวตน — ไม่ต้องล็อกอิน) =================
+app.use("/api", createAnalyticsRouter());
 
 // ================= บันทึกสถิติการดูดวง =================
 // "ai" ไม่อยู่ในรายการ — สถิติ AI บันทึกโดยเซิร์ฟเวอร์เองตอนเรียก AI (ปลอมยอด/เผาโควตาไม่ได้)
@@ -289,6 +296,7 @@ serveUploads(app); // รูปสินค้า → /uploads/<ชื่อส�
 // ================= แอดมิน =================
 app.use("/api/admin/ops", auth, requireAdmin, createOpsAdminRouter()); // error ล่าสุดในหน้าสถานะระบบ
 app.use("/api/admin", auth, requireAdmin, createAdminRouter());
+app.use("/api/admin", auth, requireAdmin, createAdminOpsRouter()); // จัดการออเดอร์โดยตรง · รายงานการเงิน · สถิติการใช้งาน
 
 // ---------- ไม่พบ route ----------
 app.use("/api", (req, res) => res.status(404).json({ error: "not_found" }));

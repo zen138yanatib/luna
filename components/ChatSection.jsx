@@ -12,6 +12,7 @@ import { useAiModel, useConfig } from "@/context/ConfigContext";
 import { useWallet } from "@/context/WalletContext";
 import { isAbortError, streamChat } from "@/lib/api";
 import { CHAT_MAX_CHARS, CHAT_STORE, CHAT_TEXT, historyToSend } from "@/lib/chat";
+import { track } from "@/lib/analytics";
 
 function loadHistory() {
   try {
@@ -126,6 +127,7 @@ export default function ChatSection() {
 
     const ac = new AbortController();
     ctrl.current = ac;
+    track("ai_chat_sent");
     let reply = "";
     let stopped = false;
     let failed = false;

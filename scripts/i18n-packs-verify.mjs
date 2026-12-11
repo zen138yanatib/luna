@@ -39,12 +39,8 @@ try {
     loadedA[m] = await import(pathToFileURL(join(A, m + ".mjs")).href);
     loadedB[m] = await import(pathToFileURL(join(B, m + ".mjs")).href);
   }
-  // ก่อนเติม: ภาษาจีนต้องเป็นอังกฤษ (พิสูจน์ว่าถูกตัดจริง)
-  const before = JSON.stringify(loadedB.uiText.UI_TEXT.zh.title);
-  await rtB.ensureLang("zh");
-  await rtB.ensureLang("ja");
-
   const diffs = [];
+  const preDiffs = [];
   const SAMPLES = [[3], ["3"], [{ dow: "x", day: 1, month: "m", year: 2000, n: 2 }], []];
   const cmp = (a, b, path, seen = new Set()) => {
     if (diffs.length > 30) return;
@@ -67,12 +63,40 @@ try {
     const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
     for (const k of keys) cmp(a[k], b[k], `${path}.${k}`, seen);
   };
+  // 1) ผู้ใช้ไทย/อังกฤษ (ยังไม่โหลดแพ็ก): ทุกค่าที่ไม่ใช่คำแปล zh/ja ต้องเหมือนต้นฉบับทุกตัวอักษร
+  //    ข้ามเฉพาะคีย์ zh/ja ที่ไม่อยู่ใต้บล็อกภาษา (= ส่วนที่ถูกตัดโดยตั้งใจ)
+  const skipPre = (path) => {
+    const segs = path.split(".");
+    const last = segs[segs.length - 1];
+    return (last === "zh" || last === "ja") && !segs.slice(0, -1).some((x) => ["th", "en", "zh", "ja"].includes(x));
+  };
+  const cmpPre = (a, b, path, seen = new Set()) => {
+    if (skipPre(path) || preDiffs.length > 30) return;
+    if (a === null || b === null || typeof a !== "object" || typeof b !== "object") {
+      if (typeof a === "function" && typeof b === "function") return;
+      if (a !== b) preDiffs.push(`${path}: ${JSON.stringify(a)?.slice(0, 60)} ≠ ${JSON.stringify(b)?.slice(0, 60)}`);
+      return;
+    }
+    if (seen.has(a)) return;
+    seen.add(a);
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) cmpPre(a[k], b[k], `${path}.${k}`, seen);
+  };
+  for (const m of mods) for (const k of Object.keys(loadedA[m])) cmpPre(loadedA[m][k], loadedB[m][k], `${m}.${k}`);
+  const before = JSON.stringify(loadedB.uiText.UI_TEXT.zh.subtitle);
+
+  // 2) เติมแพ็กจีน/ญี่ปุ่นแล้ว: ทุกค่าทุกภาษาต้องเหมือนต้นฉบับ
+  await rtB.ensureLang("zh");
+  await rtB.ensureLang("ja");
   for (const m of mods) for (const k of Object.keys(loadedA[m])) cmp(loadedA[m][k], loadedB[m][k], `${m}.${k}`);
 
   const sizeA = mods.reduce((n, m) => n + readFileSync(join(A, m + ".mjs")).length, 0);
   const sizeB = mods.reduce((n, m) => n + readFileSync(join(B, m + ".mjs")).length, 0);
-  console.log(`zh title before packs: ${before} · after: ${JSON.stringify(loadedB.uiText.UI_TEXT.zh.title)}`);
+  console.log(`zh subtitle before packs: ${before.slice(0, 50)}… · after: ${JSON.stringify(loadedB.uiText.UI_TEXT.zh.subtitle).slice(0, 30)}…`);
   console.log(`text modules: ${(sizeA / 1024).toFixed(0)} kB → ${(sizeB / 1024).toFixed(0)} kB in the main bundle (before minify/gzip)`);
+  if (preDiffs.length) {
+    console.error(`✖ th/en users see ${preDiffs.length} changed values before packs:\n  ` + preDiffs.join("\n  "));
+    process.exitCode = 1;
+  }
   if (diffs.length) {
     console.error(`✖ ${diffs.length} differences:\n  ` + diffs.join("\n  "));
     process.exitCode = 1;

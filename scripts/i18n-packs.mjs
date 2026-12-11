@@ -80,7 +80,8 @@ export async function buildPacks(root = join(dirname(fileURLToPath(import.meta.u
         if (!(isPlain(v) || Array.isArray(v)) || seen.has(v)) return;
         seen.add(v);
         for (const k of Object.keys(v)) {
-          if (!Array.isArray(v) && AST.LANG_KEYS.has(k)) {
+          // กฎเดียวกับ loader: zh/ja ใต้บล็อกภาษา (มีคีย์ th/en/zh/ja อยู่ในเส้นทาง) = เนื้อหา ไม่ถูกตัด จึงไม่ต้องเก็บ
+          if (!Array.isArray(v) && AST.LANG_KEYS.has(k) && !path.some((x) => x === "th" || x === "en" || x === "zh" || x === "ja")) {
             try {
               packs[k][mod].push(`[${JSON.stringify([...path, k])},${ser(v[k], `${mod}:${[...path, k].join(".")}`)}]`);
             } catch (e) {
@@ -97,7 +98,7 @@ export async function buildPacks(root = join(dirname(fileURLToPath(import.meta.u
     for (const l of ["zh", "ja"]) {
       mkdirSync(join(outDir, l), { recursive: true });
       for (const mod of mods) {
-        writeFileSync(join(outDir, l, mod + ".js"), `// สร้างอัตโนมัติโดย scripts/i18n-packs.mjs — อย่าแก้ไฟล์นี้\nexport default [\n${packs[l][mod].join(",\n")}\n];\n`);
+        writeFileSync(join(outDir, l, mod + ".js"), `// สร้างอัตโนมัติโดย scripts/i18n-packs.mjs — อย่าแก้ไฟล์นี้\nconst pack = [\n${packs[l][mod].join(",\n")}\n];\nexport default pack;\n`);
       }
     }
     return mods;

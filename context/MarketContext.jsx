@@ -14,6 +14,7 @@ import { market } from "@/lib/marketApi";
 import { MARKET_TEXT } from "@/lib/marketText";
 import { useApp } from "./AppContext";
 import { useAuth } from "./AuthContext";
+import { track } from "@/lib/analytics";
 
 const MarketContext = createContext(null);
 
@@ -73,7 +74,14 @@ export function MarketProvider({ children }) {
     if (r.ok) setCart(r.data);
     return r;
   }, []);
-  const addToCart = useCallback((id, qty, variantId) => cartCall(market.addToCart(id, qty, variantId)), [cartCall]);
+  const addToCart = useCallback(
+    async (id, qty, variantId) => {
+      const r = await cartCall(market.addToCart(id, qty, variantId));
+      if (r.ok) track("add_to_cart");
+      return r;
+    },
+    [cartCall]
+  );
   const removeFromCart = useCallback((id, variantId) => cartCall(market.removeFromCart(id, variantId)), [cartCall]);
   const setCartItems = useCallback((items) => cartCall(market.setCart(items)), [cartCall]);
 

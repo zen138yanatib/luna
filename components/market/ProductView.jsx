@@ -9,6 +9,7 @@ import { errorText } from "@/lib/marketText";
 import { categoryLabel, useMarket, useMarketText } from "@/context/MarketContext";
 import { ProductCard } from "./Catalog";
 import { Button, Card, Empty, Field, Loading, Notice, ProductImage, Select, Stars, Textarea, Tokens, fmtDate } from "./ui";
+import { track } from "@/lib/analytics";
 
 function Reviews({ reviews }) {
   const { m, lang } = useMarketText();
@@ -93,8 +94,10 @@ export default function ProductView({ id }) {
     setMsg(null);
     market.product(id).then((r) => {
       if (!alive) return;
-      if (r.ok) setData(r.data);
-      else setErr(errorText(lang, r));
+      if (r.ok) {
+        setData(r.data);
+        track("market_product_view");
+      } else setErr(errorText(lang, r));
     });
     return () => {
       alive = false;

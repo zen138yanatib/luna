@@ -9,6 +9,7 @@
    ===================================================================== */
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { track } from "@/lib/analytics";
 import {
   SESSION_ENDED_EVENT,
   api,
@@ -70,6 +71,7 @@ export function AuthProvider({ children }) {
           body: { token: verifyToken },
         });
         clearUrl();
+        if (ok) track("email_verified");
         setBoot({
           view: "login",
           email: (ok && data && data.email) || "",
