@@ -5,6 +5,7 @@ import { siteUrl } from "@/lib/publicMarket";
 import "./globals.css";
 import "./styles/today.css";
 import "./styles/chat.css";
+import "./styles/sections.css";
 
 // ฟอนต์ sans สมัยใหม่: หัวข้อ = Inter Tight, เนื้อหา = Inter
 // ฟอนต์ละตินไม่มีอักขระไทย เบราว์เซอร์จึงตกไปใช้ Anuphan เองทีละอักขระ

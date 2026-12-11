@@ -1,18 +1,23 @@
 "use client";
 
-/* ปฏิทินเลือกวันเกิด — ปุ่มแสดงวันที่ + ป็อปอัปเลือกเดือน/ปี/วัน
+/* ปฏิทินเลือกวันเกิด — ปุ่มแสดงวันที่ + ป็อปอัปเลือกวัน (กดหัวเดือนเพื่อสลับไปเลือกปี → เดือน)
    คีย์บอร์ด: ←→ ทีละวัน · ↑↓ ทีละสัปดาห์ · Home/End ต้น/ท้ายสัปดาห์ · PageUp/PageDown เปลี่ยนเดือน
-   Enter/Space เลือก · Esc ปิดแล้วคืนโฟกัสให้ปุ่ม · วันในอนาคตเลือกไม่ได้ */
+   Enter/Space เลือก · Esc ปิด (ถ้าอยู่หน้าเลือกปี/เดือน = กลับไปหน้าวัน) · วันในอนาคตเลือกไม่ได้ */
 
 import { useEffect, useId, useRef, useState } from "react";
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { BIRTH_TEXT, MIN_YEAR } from "@/lib/birthday";
-import ThemedSelect from "./ThemedSelect";
 
-// ความสูงที่กันไว้ให้แถบปุ่ม (user chip / แอดมิน / ตั้งค่า / ภาษา) ที่ fixed อยู่มุมบนขวา
+// ความสูงที่กันไว้ให้แถบด้านบนที่ลอยอยู่ (ไม่เลื่อนจนหัวปฏิทินมุดใต้แถบ)
 const TOP_BAR_SAFE = 76;
 
 const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const cx = (...a) => a.filter(Boolean).join(" ");
+
+// ปุ่มลูกศรเดือนก่อน/ถัดไป
+const NAV_BTN =
+  "flex h-10 w-10 flex-none items-center justify-center rounded-full text-ink-soft transition-colors duration-150 enabled:hover:bg-hover enabled:hover:text-ink disabled:opacity-35";
 
 export default function BirthCalendar({ selected, onSelect, labelledBy, invalid }) {
   const { lang } = useApp();
@@ -20,6 +25,7 @@ export default function BirthCalendar({ selected, onSelect, labelledBy, invalid 
   const uid = useId().replace(/:/g, "");
 
   const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState("days"); // days | years | months
   const [view, setView] = useState({ y: 2000, m: 0 });
   const [focusDay, setFocusDay] = useState(1); // วันที่โฟกัสอยู่ในเดือนที่แสดง (roving tabindex)
   const wantFocus = useRef(false); // ต้องย้ายโฟกัสไปที่ปุ่มวันหลังวาดใหม่ไหม (เฉพาะตอนใช้คีย์บอร์ด/เพิ่งเปิด)
@@ -35,8 +41,8 @@ export default function BirthCalendar({ selected, onSelect, labelledBy, invalid 
     if (returnFocus) requestAnimationFrame(() => triggerRef.current?.focus());
   }
 
-  // ปิดป็อปอัปเมื่อกดที่อื่น — ใช้ pointerdown (ก่อน click) เพราะตอน click ตัวเลือกเดือน/ปีที่เพิ่งกด
-  // ถูก React ลบออกจากหน้าไปแล้ว ทำให้ดูเหมือนกดนอกปฏิทินแล้วปฏิทินปิดเองทั้งที่ยังเลือกวันไม่เสร็จ
+  // ปิดป็อปอัปเมื่อกดที่อื่น — ใช้ pointerdown (ก่อน click) เพราะตอน click ปุ่มปี/เดือนที่เพิ่งกด
+  // ถูก React ลบออกจากหน้าไปแล้ว ทำให้ดูเหมือนกดนอกปฏิทินแล้วปฏิทินปิดเอง
   useEffect(() => {
     if (!open) return;
     const onDown = (e) => {
@@ -46,17 +52,16 @@ export default function BirthCalendar({ selected, onSelect, labelledBy, invalid 
     return () => document.removeEventListener("pointerdown", onDown);
   }, [open]);
 
-  // ปฏิทินเด้งลงล่าง ถ้าเปิดตอนอยู่ใกล้ท้ายจอ แถวล่าง ๆ จะตกขอบจนกดไม่ได้
-  // เลื่อนขึ้นเท่าที่จำเป็น และไม่เลื่อนจนหัวปฏิทินมุดใต้แถบปุ่มที่ลอยอยู่มุมบน
+  // ปฏิทินเด้งลงล่าง ถ้าเปิดตอนอยู่ใกล้ท้ายจอ เลื่อนขึ้นเท่าที่จำเป็น
   useEffect(() => {
     if (!open) return;
     const id = requestAnimationFrame(() => {
       const el = popRef.current;
       if (!el) return;
       const r = el.getBoundingClientRect();
-      const overflow = r.bottom - window.innerHeight + 12; // ล้นขอบล่างเท่าไร
+      const overflow = r.bottom - window.innerHeight + 12;
       if (overflow <= 0) return;
-      const room = r.top - TOP_BAR_SAFE; // เลื่อนขึ้นได้มากสุดแค่ไหน
+      const room = r.top - TOP_BAR_SAFE;
       const by = Math.min(overflow, Math.max(0, room));
       if (by > 0) window.scrollBy({ top: by, behavior: "smooth" });
     });
@@ -65,10 +70,20 @@ export default function BirthCalendar({ selected, onSelect, labelledBy, invalid 
 
   // ย้ายโฟกัสไปที่วันที่ต้องการ (หลัง React วาดเดือนใหม่แล้ว)
   useEffect(() => {
-    if (!open || !wantFocus.current) return;
+    if (!open || mode !== "days" || !wantFocus.current) return;
     wantFocus.current = false;
     popRef.current?.querySelector(`[data-day="${focusDay}"]`)?.focus({ preventScroll: true });
-  }, [open, view, focusDay]);
+  }, [open, mode, view, focusDay]);
+
+  // หน้าเลือกปี/เดือน: โฟกัสค่าที่เลือกอยู่ และเลื่อนรายการปีให้เห็นปีปัจจุบัน
+  useEffect(() => {
+    if (!open || mode === "days") return;
+    const el = popRef.current?.querySelector(`[data-${mode === "years" ? "year" : "month"}="${mode === "years" ? view.y : view.m}"]`);
+    if (!el) return;
+    el.scrollIntoView?.({ block: "center" });
+    el.focus({ preventScroll: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, mode]);
 
   function toggle() {
     if (open) return close(false);
@@ -78,6 +93,7 @@ export default function BirthCalendar({ selected, onSelect, labelledBy, invalid 
     } else {
       setFocusDay(1);
     }
+    setMode("days");
     wantFocus.current = true;
     setOpen(true);
   }
@@ -146,18 +162,47 @@ export default function BirthCalendar({ selected, onSelect, labelledBy, invalid 
     fn();
   }
 
+  // ลูกศรในตารางปี/เดือน: เลื่อนโฟกัสตามคอลัมน์ของตาราง
+  function onPickKey(e, cols) {
+    const map = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols };
+    const step = map[e.key];
+    if (!step) return;
+    const items = [...e.currentTarget.querySelectorAll("button:not([disabled])")];
+    const i = items.indexOf(document.activeElement);
+    const next = items[Math.max(0, Math.min(items.length - 1, i + step))];
+    if (!next) return;
+    e.preventDefault();
+    next.focus();
+    next.scrollIntoView?.({ block: "nearest" });
+  }
+
   function onPopupKey(e) {
-    if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      close(true);
+    if (e.key !== "Escape") return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (mode !== "days") {
+      wantFocus.current = true;
+      setMode("days");
+      return;
     }
+    close(true);
+  }
+
+  function pickYear(y) {
+    showMonth(y, view.m);
+    setMode("months");
+  }
+  function pickMonth(m) {
+    showMonth(view.y, m);
+    wantFocus.current = true;
+    setMode("days");
   }
 
   const firstDow = new Date(view.y, view.m, 1).getDay(); // 0 = อาทิตย์
   const daysInMonth = new Date(view.y, view.m + 1, 0).getDate();
   const fullDate = (d, m, y) => `${d} ${t.months[m]} ${y}`;
   const label = selected ? fullDate(selected.day, selected.month - 1, selected.year) : t.pickPrompt;
+  const years = Array.from({ length: maxYear - MIN_YEAR + 1 }, (_, i) => maxYear - i);
 
   return (
     <div className="relative" ref={wrapRef}>
@@ -171,14 +216,21 @@ export default function BirthCalendar({ selected, onSelect, labelledBy, invalid 
         aria-controls={open ? `${uid}-pop` : undefined}
         aria-labelledby={labelledBy ? `${labelledBy} ${uid}-trigger` : undefined}
         aria-describedby={invalid ? "birth-need" : undefined}
-        className={`flex min-h-[48px] w-full cursor-pointer items-center justify-between gap-2.5 rounded-[14px] border bg-field px-3.5 py-3 text-left text-[.98rem] text-ink transition-colors duration-200 focus:border-accent ${
-          invalid ? "border-rev" : "border-cream-deep"
-        }`}
+        className={cx(
+          "group flex min-h-[52px] w-full items-center gap-3 rounded-[14px] bg-field px-3.5 text-left text-body text-ink shadow-e1 outline-none transition-[box-shadow,background-color] duration-200 hover:bg-hover",
+          invalid && "ring-2 ring-rev",
+          open && "ring-2 ring-[#0f9488]/60"
+        )}
       >
-        <span className={selected ? "" : "text-ink-soft"}>{label}</span>
-        <span aria-hidden="true" className="flex-none text-[1.05rem] opacity-85">
-          📅
+        <span aria-hidden="true" className="flex h-8 w-8 flex-none items-center justify-center rounded-[10px] bg-[#14b8a6]/15 text-[#0b7a70] dark:text-[#5eead4]">
+          <CalendarDays className="h-[18px] w-[18px]" strokeWidth={1.9} />
         </span>
+        <span className={cx("min-w-0 flex-1 truncate tabular-nums", !selected && "text-ink-soft")}>{label}</span>
+        <ChevronDown
+          aria-hidden="true"
+          strokeWidth={1.9}
+          className={cx("h-[18px] w-[18px] flex-none text-ink-soft transition-transform duration-200", open && "rotate-180")}
+        />
       </button>
 
       {open && (
@@ -189,97 +241,136 @@ export default function BirthCalendar({ selected, onSelect, labelledBy, invalid 
           aria-label={t.calDialog}
           aria-describedby={`${uid}-hint`}
           onKeyDown={onPopupKey}
-          className="absolute inset-x-0 top-[calc(100%+8px)] z-[15] animate-pop-in-fast rounded-[18px] border border-cream-deep bg-popover p-3 shadow-popover sm:p-3.5"
+          className="absolute left-0 right-0 top-[calc(100%+8px)] z-[15] origin-top rounded-[20px] bg-popover p-3 shadow-e3 motion-safe:animate-pop-in-fast sm:right-auto sm:w-[352px] sm:p-4"
         >
           <p id={`${uid}-hint`} className="sr-only-live">
             {t.calHint}
           </p>
-          <div className="mb-3 flex items-center gap-1">
-            <button
-              type="button"
-              onClick={prevMonth}
-              disabled={atStart}
-              aria-label={t.calPrev}
-              className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-cream text-[1.3rem] leading-none text-ink transition-colors duration-200 enabled:hover:bg-accent-fill enabled:hover:text-white disabled:opacity-40 dark:bg-field"
-            >
-              <span aria-hidden="true">‹</span>
-            </button>
-            <ThemedSelect
-              ariaLabel={t.calMonth}
-              value={view.m}
-              columns={3}
-              maxHeight={260}
-              panelWidth="19rem"
-              className="flex-[1.35]"
-              options={t.months
-                .map((m, i) => ({ value: i, label: m }))
-                .filter((o) => !isFutureMonth(view.y, o.value))}
-              onChange={(m) => showMonth(view.y, m)}
-            />
-            <ThemedSelect
-              ariaLabel={t.calYear}
-              value={view.y}
-              columns={4}
-              maxHeight={248}
-              panelWidth="15rem"
-              align="right"
-              className="flex-1"
-              options={Array.from({ length: maxYear - MIN_YEAR + 1 }, (_, i) => maxYear - i).map((y) => ({ value: y, label: String(y) }))}
-              onChange={(y) => showMonth(y, view.m)}
-            />
-            <button
-              type="button"
-              onClick={nextMonth}
-              disabled={atEnd}
-              aria-label={t.calNext}
-              className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-cream text-[1.3rem] leading-none text-ink transition-colors duration-200 enabled:hover:bg-accent-fill enabled:hover:text-white disabled:opacity-40 dark:bg-field"
-            >
-              <span aria-hidden="true">›</span>
-            </button>
-          </div>
 
-          <div className="grid grid-cols-7 gap-[3px]" aria-hidden="true">
-            {t.weekShort.map((w, i) => (
-              <span key={i} className="py-1 text-center text-[.72rem] text-ink-soft">
-                {w}
+          {/* หัว: เดือนก่อน · ปุ่มสลับเลือกเดือน/ปี · เดือนถัดไป */}
+          <div className="mb-2 flex items-center gap-1">
+            <button type="button" onClick={prevMonth} disabled={atStart || mode !== "days"} aria-label={t.calPrev} className={NAV_BTN}>
+              <ChevronLeft aria-hidden="true" className="h-5 w-5" strokeWidth={1.9} />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (mode === "days") setMode("years");
+                else {
+                  wantFocus.current = true;
+                  setMode("days");
+                }
+              }}
+              aria-expanded={mode !== "days"}
+              aria-label={`${t.calSwitch}: ${t.months[view.m]} ${view.y}`}
+              className="mx-auto inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3.5 font-display text-h3 text-ink transition-colors duration-150 hover:bg-hover"
+            >
+              <span className="tabular-nums">
+                {t.months[view.m]} {view.y}
               </span>
-            ))}
+              <ChevronDown
+                aria-hidden="true"
+                strokeWidth={2}
+                className={cx("h-4 w-4 text-ink-soft transition-transform duration-200", mode !== "days" && "rotate-180")}
+              />
+            </button>
+            <button type="button" onClick={nextMonth} disabled={atEnd || mode !== "days"} aria-label={t.calNext} className={NAV_BTN}>
+              <ChevronRight aria-hidden="true" className="h-5 w-5" strokeWidth={1.9} />
+            </button>
           </div>
 
-          <div className="grid grid-cols-7 gap-[3px]" onKeyDown={onGridKey}>
-            {Array.from({ length: firstDow }, (_, i) => (
-              <span key={`e-${i}`} className="aspect-square" aria-hidden="true" />
-            ))}
-            {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d) => {
-              const on = selected && selected.year === view.y && selected.month === view.m + 1 && selected.day === d;
-              const future = new Date(view.y, view.m, d) > today;
-              const isToday = !future && view.y === today.getFullYear() && view.m === today.getMonth() && d === today.getDate();
-              return (
+          {mode === "days" && (
+            <>
+              <div className="grid grid-cols-7 gap-1" aria-hidden="true">
+                {t.weekShort.map((w, i) => (
+                  <span key={i} className="py-1.5 text-center text-overline text-ink-soft">
+                    {w}
+                  </span>
+                ))}
+              </div>
+              <div className="grid grid-cols-7 gap-1" onKeyDown={onGridKey}>
+                {Array.from({ length: firstDow }, (_, i) => (
+                  <span key={`e-${i}`} aria-hidden="true" />
+                ))}
+                {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d) => {
+                  const on = selected && selected.year === view.y && selected.month === view.m + 1 && selected.day === d;
+                  const future = new Date(view.y, view.m, d) > today;
+                  const isToday = !future && view.y === today.getFullYear() && view.m === today.getMonth() && d === today.getDate();
+                  return (
+                    <button
+                      key={d}
+                      type="button"
+                      data-day={d}
+                      tabIndex={d === focusDay ? 0 : -1}
+                      disabled={future}
+                      aria-pressed={!!on}
+                      aria-current={isToday ? "date" : undefined}
+                      aria-label={`${t.dows[(firstDow + d - 1) % 7]} ${fullDate(d, view.m, view.y)}`}
+                      onFocus={() => setFocusDay(d)}
+                      onClick={() => {
+                        navigator.vibrate?.(10);
+                        onSelect({ day: d, month: view.m + 1, year: view.y });
+                        close(true);
+                      }}
+                      className={cx(
+                        "relative flex h-10 items-center justify-center rounded-full text-sm2 tabular-nums transition-[background-color,color,transform] duration-150 disabled:cursor-not-allowed disabled:opacity-30",
+                        on ? "bg-inverse font-semibold text-on-inverse shadow-e2" : "text-ink enabled:hover:bg-hover",
+                        isToday && !on && "font-semibold text-[#0b7a70] ring-1 ring-inset ring-[#0f9488]/55 dark:text-[#5eead4] dark:ring-[#5eead4]/55"
+                      )}
+                    >
+                      {d}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
+
+          {mode === "years" && (
+            <div
+              role="group"
+              aria-label={t.calYear}
+              onKeyDown={(e) => onPickKey(e, 4)}
+              className="themed-scroll grid max-h-[264px] grid-cols-4 gap-1 overflow-y-auto overscroll-contain pr-0.5"
+            >
+              {years.map((y) => (
                 <button
-                  key={d}
+                  key={y}
                   type="button"
-                  data-day={d}
-                  tabIndex={d === focusDay ? 0 : -1}
-                  disabled={future}
-                  aria-pressed={!!on}
-                  aria-current={isToday ? "date" : undefined}
-                  aria-label={`${t.dows[(firstDow + d - 1) % 7]} ${fullDate(d, view.m, view.y)}`}
-                  onFocus={() => setFocusDay(d)}
-                  onClick={() => {
-                    onSelect({ day: d, month: view.m + 1, year: view.y });
-                    close(true);
-                  }}
-                  className={`flex aspect-square min-h-[36px] items-center justify-center rounded-full text-[.9rem] [transition:background_.15s_ease,color_.15s_ease,transform_.15s_ease] disabled:cursor-not-allowed disabled:opacity-30 ${
-                    on
-                      ? "bg-accent-grad text-white shadow-accent"
-                      : `text-ink enabled:hover:scale-[1.08] enabled:hover:bg-accent-fill enabled:hover:text-white ${isToday ? "ring-1 ring-accent-deep/50" : ""}`
-                  }`}
+                  data-year={y}
+                  aria-pressed={y === view.y}
+                  onClick={() => pickYear(y)}
+                  className={cx(
+                    "min-h-[40px] rounded-full text-sm2 tabular-nums transition-colors duration-150",
+                    y === view.y ? "bg-inverse font-semibold text-on-inverse" : "text-ink hover:bg-hover"
+                  )}
                 >
-                  {d}
+                  {y}
                 </button>
-              );
-            })}
-          </div>
+              ))}
+            </div>
+          )}
+
+          {mode === "months" && (
+            <div role="group" aria-label={t.calMonth} onKeyDown={(e) => onPickKey(e, 3)} className="grid grid-cols-3 gap-1.5">
+              {t.months.map((name, m) => (
+                <button
+                  key={m}
+                  type="button"
+                  data-month={m}
+                  aria-pressed={m === view.m}
+                  disabled={isFutureMonth(view.y, m)}
+                  onClick={() => pickMonth(m)}
+                  className={cx(
+                    "min-h-[44px] rounded-[14px] px-1 text-sm2 transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-30",
+                    m === view.m ? "bg-inverse font-semibold text-on-inverse" : "text-ink enabled:hover:bg-hover"
+                  )}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

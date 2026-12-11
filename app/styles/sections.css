@@ -1,0 +1,9 @@
+/* หมวดวันเกิด / เบอร์โทร / บทสวด — อนิเมชันเฉพาะส่วน */
+
+/* แถบสัดส่วนคู่เลข (PhoneSection) — ค่อย ๆ ยืดจากซ้าย */
+@keyframes barGrow {
+  from {
+    transform: scaleX(0);
+    opacity: 0.4;
+  }
+}
