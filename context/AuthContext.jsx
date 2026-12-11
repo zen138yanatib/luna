@@ -4,11 +4,21 @@
    AuthContext — ล็อกอิน/ลงทะเบียน/ยืนยันอีเมล/รีเซ็ตรหัสผ่าน
    ---------------------------------------------------------------------
    • ตอนเปิดหน้า: ตรวจ ?reset= / ?verify= ใน URL ก่อน แล้วค่อยเช็ค session
-   • เก็บ token ผ่าน lib/api.js (localStorage ถ้า "จดจำฉันไว้", ไม่งั้น session)
+   • access token อยู่ในหน่วยความจำ · refresh token อยู่ใน cookie HttpOnly (backend ตั้งให้)
+     เปิดหน้าใหม่ → ขอ access token ใหม่จาก /api/auth/refresh ถ้าเคยล็อกอินไว้
    ===================================================================== */
 
-import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { api, clearTokens, getAccess, getRefresh, setTokens } from "@/lib/api";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import {
+  SESSION_ENDED_EVENT,
+  api,
+  clearTokens,
+  hasSessionHint,
+  logoutAllRequest,
+  logoutRequest,
+  setAccess,
+  tryRefresh,
+} from "@/lib/api";
 
 const AuthContext = createContext(null);
 
@@ -69,43 +79,78 @@ export function AuthProvider({ children }) {
         return;
       }
 
-      if (!getAccess() && !getRefresh()) {
+      if (!hasSessionHint()) {
+        clearTokens(); // ล้าง token แบบเก่าใน storage (ถ้ามี)
         setReady(true);
         return;
       }
-      const { ok, data } = await api("/api/auth/me", { auth: true });
-      if (ok && data && data.user) setUser(data.user);
+      const data = await tryRefresh();
+      if (data && data.user) setUser(data.user);
       else clearTokens();
       setReady(true);
     })();
   }, []);
 
-  // เก็บ token + ผู้ใช้หลังล็อกอินสำเร็จ
-  // "จดจำฉันไว้" = เก็บ token ที่ localStorage (อยู่ข้ามการปิดเบราว์เซอร์)
-  // ถ้าไม่ติ๊ก = เก็บที่ sessionStorage (หายเมื่อปิดแท็บ) — ไม่ได้จำอีเมลไว้เติมในช่อง
-  function finishAuth(data, remember) {
-    setTokens(data.accessToken, data.refreshToken, remember !== false);
+  // session จบกลางทาง (refresh ไม่ผ่าน / บัญชีถูกระงับ) → กลับไปหน้าล็อกอินพร้อมข้อความ
+  useEffect(() => {
+    const onEnded = (e) => {
+      const reason = e.detail?.reason;
+      setUser(null);
+      setBoot({
+        view: "login",
+        email: "",
+        msg: {
+          type: "error",
+          key: reason === "suspended" ? "accountSuspended" : "sessionExpired",
+          note: e.detail?.note || "",
+        },
+        resetToken: "",
+      });
+    };
+    window.addEventListener(SESSION_ENDED_EVENT, onEnded);
+    return () => window.removeEventListener(SESSION_ENDED_EVENT, onEnded);
+  }, []);
+
+  // เก็บ access token (ในหน่วยความจำ) + ผู้ใช้หลังล็อกอินสำเร็จ
+  // "จดจำฉันไว้" ส่งไปตอนล็อกอินแล้ว — backend ตั้ง cookie ให้อยู่ 30 วัน หรือหายเมื่อปิดเบราว์เซอร์
+  const finishAuth = useCallback((data) => {
+    setAccess(data.accessToken);
     setUser(data.user);
-  }
+  }, []);
 
-  async function logout() {
-    const rt = getRefresh();
-    if (rt) api("/api/auth/logout", { method: "POST", body: { refreshToken: rt } }); // fire-and-forget
-    clearTokens();
+  const logout = useCallback(async () => {
     setUser(null);
-  }
+    setBoot({ view: "login", email: "", msg: null, resetToken: "" });
+    await logoutRequest();
+  }, []);
 
-  const value = {
-    user,
-    ready,
-    boot,
-    isAdmin: !!(user && user.role === "admin"),
-    finishAuth,
-    logout,
-    api,
-    clearResetToken: () => setBoot((b) => ({ ...b, resetToken: "" })),
-    clearUrl,
-  };
+  // ออกจากระบบทุกอุปกรณ์ — สำเร็จแล้วปิด session ของเครื่องนี้ด้วย
+  const logoutAll = useCallback(async () => {
+    const r = await logoutAllRequest();
+    if (r.ok) {
+      setUser(null);
+      setBoot({ view: "login", email: "", msg: { type: "ok", key: "signedOutAll" }, resetToken: "" });
+    }
+    return r;
+  }, []);
+
+  const clearResetToken = useCallback(() => setBoot((b) => ({ ...b, resetToken: "" })), []);
+
+  const value = useMemo(
+    () => ({
+      user,
+      ready,
+      boot,
+      isAdmin: !!(user && user.role === "admin"),
+      finishAuth,
+      logout,
+      logoutAll,
+      api,
+      clearResetToken,
+      clearUrl,
+    }),
+    [user, ready, boot, finishAuth, logout, logoutAll, clearResetToken]
+  );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

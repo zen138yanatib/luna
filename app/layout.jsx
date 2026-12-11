@@ -1,35 +1,22 @@
-import {
-  EB_Garamond,
-  Noto_Serif_Thai,
-  Playfair_Display,
-  Trirong,
-} from "next/font/google";
+import { Anuphan, Inter, Inter_Tight } from "next/font/google";
 import "./globals.css";
 
-// ฟอนต์ละติน (หัวข้อ = Playfair, เนื้อหา = EB Garamond)
-const playfair = Playfair_Display({
+// ฟอนต์ sans สมัยใหม่: หัวข้อ = Inter Tight, เนื้อหา = Inter
+// ฟอนต์ละตินไม่มีอักขระไทย เบราว์เซอร์จึงตกไปใช้ Anuphan เองทีละอักขระ
+const display = Inter_Tight({
   subsets: ["latin"],
   display: "swap",
-  variable: "--font-playfair",
+  variable: "--font-display",
 });
-const garamond = EB_Garamond({
+const body = Inter({
   subsets: ["latin"],
-  style: ["normal", "italic"],
   display: "swap",
-  variable: "--font-garamond",
+  variable: "--font-body",
 });
-
-// ฟอนต์ไทย — ฟอนต์ละตินไม่มีอักขระไทย เบราว์เซอร์จึงตกมาใช้สองตัวนี้เองทีละอักขระ
-const trirong = Trirong({
+const thai = Anuphan({
   subsets: ["thai", "latin"],
-  weight: ["400", "500", "600"],
   display: "swap",
-  variable: "--font-trirong",
-});
-const notoThai = Noto_Serif_Thai({
-  subsets: ["thai"],
-  display: "swap",
-  variable: "--font-noto-thai",
+  variable: "--font-thai",
 });
 
 export const metadata = {
@@ -37,23 +24,48 @@ export const metadata = {
   description: "Moonlit fortunes — tarot, playing cards and birth-date readings.",
 };
 
+// ให้แถบเบราว์เซอร์บนมือถือเข้าธีม และรองรับจอที่มีรอยบาก
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f4ebff" },
+    { media: "(prefers-color-scheme: dark)", color: "#07041a" },
+  ],
+};
+
 // ตั้งธีมก่อนหน้าจอวาดครั้งแรก ไม่ให้เห็นธีมสว่างวาบตอนโหลดในโหมดมืด
+// (ตรรกะเดียวกับ lib/theme.js: ค่าเริ่มต้น = auto → มืดตอนกลางคืน + ตั้ง data-tod ตามช่วงเวลา)
 const THEME_SCRIPT = `
 try {
-  if (localStorage.getItem('tarot_theme') === 'dark') {
-    document.documentElement.classList.add('dark');
-  }
+  var d = new Date(), h = d.getHours() + d.getMinutes() / 60;
+  var tod = h >= 5 && h < 10 ? 'dawn' : h >= 10 && h < 16 ? 'day' : h >= 16 && h < 19 ? 'dusk' : 'night';
+  document.documentElement.dataset.tod = tod;
+  var p = localStorage.getItem('tarot_theme');
+  var dark = p === 'dark' || (p !== 'light' && tod === 'night');
+  if (dark) document.documentElement.classList.add('dark');
+  // ภาษา: ที่เคยเลือกไว้ → ไม่งั้นเดาจากเบราว์เซอร์ (ตรรกะเดียวกับ detectLang ใน lib/i18n.js)
   var l = localStorage.getItem('tarot_lang');
-  if (l === 'th' || l === 'en') document.documentElement.lang = l;
+  if (!/^(th|en|zh|ja)$/.test(l || '')) {
+    l = 'th';
+    var ls = navigator.languages || [navigator.language || ''];
+    for (var i = 0; i < ls.length; i++) {
+      var m = /^(th|en|zh|ja)/.exec(String(ls[i]).toLowerCase());
+      if (m) { l = m[1]; break; }
+    }
+  }
+  document.documentElement.dataset.lang = l;
+  document.documentElement.lang = l === 'zh' ? 'zh-Hans' : l;
 } catch (e) {}
 `;
 
 export default function RootLayout({ children }) {
   return (
     <html
-      lang="en"
+      lang="th"
       suppressHydrationWarning
-      className={`${playfair.variable} ${garamond.variable} ${trirong.variable} ${notoThai.variable}`}
+      className={`${display.variable} ${body.variable} ${thai.variable}`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
