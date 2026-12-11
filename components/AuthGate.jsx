@@ -2,6 +2,8 @@
 
 /* =====================================================================
    AuthGate — หน้ากั้นก่อนเข้าใช้งาน: เข้าสู่ระบบ / ลงทะเบียน / ลืมรหัสผ่าน / ตั้งรหัสใหม่
+   เปิด 2FA ไว้ → หลังรหัสผ่านถูก backend ตอบ { mfaRequired, mfaToken } (ยังไม่ออก token)
+   → ขั้นที่สอง (view "mfa"): รหัส 6 หลักจากแอป หรือรหัสกู้คืน → POST /api/auth/login/mfa
    ===================================================================== */
 
 import LegalModal from "./LegalModal";
@@ -9,6 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import AuthAura from "./AuthAura";
 import { Sky } from "./Background";
 import { PasswordHints, PasswordInput } from "./ui/PasswordInput";
+import OtpInput, { OTP_LENGTH } from "./ui/OtpInput";
 import { useApp } from "@/context/AppContext";
 import { baseUrl, useAuth } from "@/context/AuthContext";
 import { useConfig } from "@/context/ConfigContext";
@@ -36,7 +39,7 @@ export default function AuthGate() {
     return s;
   };
 
-  const [view, setView] = useState("login"); // login | register | forgot | reset
+  const [view, setView] = useState("login"); // login | register | forgot | reset | mfa
   const [msg, setMsg] = useState(null);
   const [resetToken, setResetToken] = useState("");
 
@@ -51,6 +54,12 @@ export default function AuthGate() {
   const [acceptTerms, setAcceptTerms] = useState(false); // PDPA: ต้องติ๊กเอง ห้ามติ๊กไว้ให้
   const [marketingOptIn, setMarketingOptIn] = useState(false);
   const [legalDoc, setLegalDoc] = useState(null); // "privacy" | "terms" | null
+
+  // ขั้นที่สองของการล็อกอิน (2FA) — mfaToken อายุ 5 นาที ใช้ได้ครั้งเดียว
+  const [mfaToken, setMfaToken] = useState("");
+  const [mfaCode, setMfaCode] = useState("");
+  const [useRecovery, setUseRecovery] = useState(false);
+  const [recoveryCode, setRecoveryCode] = useState("");
 
   const [forgotEmail, setForgotEmail] = useState("");
   const [resetPw, setResetPw] = useState("");
@@ -165,11 +174,55 @@ export default function AuthGate() {
       return err(authErrorKey(status, data), data?.error === "invalid_credentials" ? "loginPassword" : undefined);
     }
 
+    // เปิด 2FA ไว้ → ไปขั้นที่สอง (ยังไม่ได้ token)
+    if (data?.mfaRequired && data.mfaToken) {
+      setLoginPw("");
+      setMfaToken(data.mfaToken);
+      setMfaCode(""); setRecoveryCode(""); setUseRecovery(false);
+      setView("mfa");
+      setMsg(null);
+      return;
+    }
+    await welcome(data);
+  }
+
+  async function welcome(data) {
     setLoginEmail(""); setLoginPw("");
+    setMfaToken(""); setMfaCode(""); setRecoveryCode("");
     setMsg({ type: "ok", key: "welcome", vars: { name: data.user.name || data.user.email } });
     // ให้ทันอ่านคำต้อนรับก่อนม่านเปิด — ปุ่มยังล็อกไว้ระหว่างรอ
     await new Promise((r) => setTimeout(r, 400));
     finishAuth(data, remember);
+  }
+
+  // ---------- ขั้นที่สอง: รหัสจากแอป / รหัสกู้คืน ----------
+  function onMfa(e) {
+    e?.preventDefault();
+    return once(() => doMfa());
+  }
+  async function doMfa(codeArg) {
+    const code = codeArg ?? mfaCode;
+    const rc = recoveryCode.trim();
+    if (useRecovery ? !rc : code.length !== OTP_LENGTH) return err(useRecovery ? "fillAll" : "invalidCode", useRecovery ? "mfaRecovery" : "mfaCode");
+    const { ok, status, data } = await api("/api/auth/login/mfa", {
+      method: "POST",
+      body: useRecovery ? { mfaToken, recoveryCode: rc } : { mfaToken, code },
+    });
+    if (ok && data?.accessToken) return welcome(data);
+    const e = data?.error;
+    if (e === "invalid_code") {
+      if (useRecovery) setRecoveryCode("");
+      else setMfaCode("");
+      return err("invalidCode", useRecovery ? "mfaRecovery" : "mfaCode");
+    }
+    // หมดเวลา / ใช้ไปแล้ว / ลองผิดครบ / ถูกล็อก → กลับไปเริ่มที่รหัสผ่านใหม่
+    if (e === "mfa_expired" || e === "account_locked" || e === "account_suspended") {
+      setMfaToken("");
+      setView("login");
+      if (e === "account_suspended") return err("accountSuspended", undefined, { note: data.reason || "" });
+      return err(e === "mfa_expired" ? "mfaExpired" : "accountLocked");
+    }
+    return err(authErrorKey(status, data));
   }
 
   // อีเมลยังไม่ยืนยัน → ส่งลิงก์อีกครั้ง
@@ -242,7 +295,7 @@ export default function AuthGate() {
     setMsg({ type: "ok", key: "resetDone" });
   }
 
-  const isPanel = view === "forgot" || view === "reset";
+  const isPanel = view === "forgot" || view === "reset" || view === "mfa";
 
   return (
     <div className="fixed inset-0 z-50 flex animate-fade-in-md items-start justify-center overflow-y-auto bg-auth-bg px-4 py-6 sm:items-center">
@@ -333,6 +386,48 @@ export default function AuthGate() {
               className="-mt-1 min-h-[36px] self-end px-0.5 pt-0 text-[.82rem] text-ink-soft underline hover:text-accent-deep"
             >
               {tt("forgotLink")}
+            </button>
+          </form>
+        )}
+
+        {/* ---------- ขั้นที่สอง: ยืนยันตัวตนสองชั้น ---------- */}
+        {view === "mfa" && (
+          <form className="flex flex-col gap-3 text-left" onSubmit={onMfa} noValidate>
+            <p className="text-center font-display text-[1.15rem] text-ink">{tt("mfaHeading")}</p>
+            <p className="-mt-1 text-center text-[.86rem] leading-[1.45] text-ink-soft">{tt(useRecovery ? "mfaRecoverySub" : "mfaSub")}</p>
+            {useRecovery ? (
+              <div className={FIELD}>
+                <label className={LABEL} htmlFor="mfaRecovery">{tt("mfaRecoveryLabel")}</label>
+                <input
+                  id="mfaRecovery" name="recovery-code" type="text" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={24}
+                  placeholder={tt("phRecovery")} className={`${INPUT} text-center font-mono tracking-wider`} value={recoveryCode}
+                  onChange={(e) => setRecoveryCode(e.target.value)} autoFocus {...invalidProps("mfaRecovery")}
+                />
+              </div>
+            ) : (
+              <div className={FIELD}>
+                <label className={LABEL} htmlFor="mfaCode">{tt("mfaCode")}</label>
+                <OtpInput
+                  id="mfaCode" name="one-time-code" className={INPUT} value={mfaCode} onChange={setMfaCode} autoFocus
+                  onComplete={(v) => once(() => doMfa(v))} {...invalidProps("mfaCode")}
+                />
+              </div>
+            )}
+            <button type="submit" className={SUBMIT} disabled={busy} aria-busy={busy}>
+              {busy ? tt("mfaVerifying") : tt("mfaVerifyBtn")}
+            </button>
+            <button
+              type="button"
+              className="min-h-[40px] p-1.5 text-[.86rem] text-accent-deep underline underline-offset-2"
+              onClick={() => {
+                setUseRecovery((v) => !v);
+                setMsg(null);
+              }}
+            >
+              {tt(useRecovery ? "mfaUseApp" : "mfaUseRecovery")}
+            </button>
+            <button type="button" className={BACK} onClick={() => (setMfaToken(""), showView("login"))}>
+              {tt("backToLogin")}
             </button>
           </form>
         )}

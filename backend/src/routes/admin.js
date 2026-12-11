@@ -12,6 +12,7 @@
 //              POST /users/:email/verify         ยืนยันอีเมลให้
 //              POST /users/:email/send-reset     ส่งลิงก์ตั้งรหัสใหม่ทางอีเมล
 //              POST /users/:email/unlock         ปลดล็อกจากการกรอกรหัสผิด
+//              POST /users/:email/mfa-reset      { reason }   ล้าง 2FA ของผู้ใช้ (ทำมือถือหาย) + เตะออกทุกเครื่อง
 //  การเงิน      GET  /transactions · /transactions.csv · /wallet-check   (src/adminTx.js)
 //              GET  /payments ?status&q&page     รายการเติมเงินทั้งหมด
 //              POST /payments/:id/recheck        ถามสถานะจาก gateway ใหม่
@@ -42,6 +43,7 @@ import { dbKind } from "../pg/db.js";
 import { mailMode } from "../mail/mailer.js";
 import { MIGRATIONS } from "../pg/migrations.js";
 import { rateLimit } from "../market/ratelimit.js";
+import { mfaSummary, removeMfa } from "../mfaStore.js";
 
 const wrap = (fn) => (req, res, next) => fn(req, res).catch(next);
 const auditId = () => "aud_" + randomBytes(8).toString("hex");
@@ -215,7 +217,7 @@ export function createAdminRouter() {
     const d = await userDetail(req.params.email);
     if (!d) return res.status(404).json({ error: "no_user" });
     const email = d.user.email;
-    const [sessions, logins, consents, payments, lock, ai, addresses, audit] = await Promise.all([
+    const [sessions, logins, consents, payments, lock, ai, addresses, audit, mfa] = await Promise.all([
       sessionsOf(email),
       db.q(`select ok, reason, ip, ua, at from login_history where email = $1 order by at desc limit 30`, [email]),
       db.q(`select kind, version, granted, ip, at from consents where email = $1 order by at desc limit 30`, [email]),
@@ -227,6 +229,7 @@ export function createAdminRouter() {
       ),
       db.one(`select count(*)::int as n from addresses where email = $1`, [email]),
       db.q(`select * from audit where target = $1 or actor = $1 order by at desc limit 50`, [email]),
+      mfaSummary(db, email),
     ]);
     res.json({
       ...d,
@@ -238,6 +241,7 @@ export function createAdminRouter() {
       aiUsage: ai.map((x) => ({ model: x.model, feature: x.feature, count: x.n, last: Number(x.last) || null })),
       addresses: addresses.n,
       audit: audit.map((a) => R.fromRow("audit", a)),
+      mfa: { enabled: mfa.enabled, enabledAt: mfa.enabledAt, recoveryRemaining: mfa.recoveryRemaining },
     });
   }));
 
@@ -347,6 +351,23 @@ export function createAdminRouter() {
     if (!u) return;
     await clearAllFails(u.email);
     await R.audit(db, req.user.email, "user.unlock", u.email, {}, auditId());
+    res.json({ ok: true });
+  }));
+
+  // ผู้ใช้ทำอุปกรณ์ 2FA หาย + ไม่มีรหัสกู้คืน → แอดมินล้าง 2FA ให้ (ต้องมีเหตุผล — ควรยืนยันตัวตนผู้ใช้ทางอื่นก่อน)
+  // ล้างแล้วเตะออกทุกเครื่อง · ทำกับบัญชีตัวเองไม่ได้ (ปิดเองที่หน้าตั้งค่าด้วยรหัสผ่าน + รหัส 2FA)
+  r.post("/users/:email/mfa-reset", actLimit, wrap(async (req, res) => {
+    const u = await target(req, res);
+    if (!u) return;
+    const reason = clean(req.body?.reason, 300);
+    if (reason.length < 3) return res.status(400).json({ error: "reason_required" });
+    const done = await db.tx(async (t) => {
+      if (!(await removeMfa(t, u.email))) return false;
+      await revokeAllSessions(t, u.email);
+      await R.audit(t, req.user.email, "user.mfa_reset", u.email, { reason }, auditId());
+      return true;
+    });
+    if (!done) return res.status(409).json({ error: "mfa_not_enabled" });
     res.json({ ok: true });
   }));
 

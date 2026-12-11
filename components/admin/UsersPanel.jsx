@@ -1,7 +1,7 @@
 "use client";
 
 /* ผู้ใช้ทั้งหมด (แบ่งหน้า + ตัวกรอง) และลิ้นชักรายละเอียดผู้ใช้ 1 คน
-   ลิ้นชัก: จัดการบัญชี (ระงับ / สิทธิ์ / ออกทุกเครื่อง / ยืนยันอีเมล / ส่งลิงก์ / ปลดล็อก) · กระเป๋า · ประวัติต่าง ๆ */
+   ลิ้นชัก: จัดการบัญชี (ระงับ / สิทธิ์ / ออกทุกเครื่อง / ยืนยันอีเมล / ส่งลิงก์ / ปลดล็อก / ล้าง 2FA) · กระเป๋า · ประวัติต่าง ๆ */
 
 import { useCallback, useEffect, useState } from "react";
 import { adminApi } from "@/lib/adminApi";
@@ -164,6 +164,11 @@ function AccountActions({ d, reload }) {
       {u.status === "suspended" && <Notice type="error">{c.suspendedWhy(u.statusReason || "—")}</Notice>}
       {d.locked?.length > 0 && <Notice type="info">🔒 {c.lockedNote(d.locked.length)}</Notice>}
       {u.isAdminByConfig && <p className="text-[.8rem] text-ink-soft">{c.adminByConfig}</p>}
+      {d.mfa && (
+        <p className="text-[.8rem] text-ink-soft">
+          🔐 {d.mfa.enabled ? `${c.mfaOn} · ${c.mfaRecoveryLeft(d.mfa.recoveryRemaining)}` : c.mfaOff}
+        </p>
+      )}
 
       {!deleted && !isSelf && (
         <div className="flex flex-wrap items-start gap-2">
@@ -189,6 +194,12 @@ function AccountActions({ d, reload }) {
           <ConfirmButton confirmText={c.revokeConfirm} onConfirm={() => run("revoke-sessions", {}, (x) => c.revoked(x.revoked))} disabled={!d.sessions.length}>
             {c.revokeSessions}
           </ConfirmButton>
+          {/* ผู้ใช้ทำอุปกรณ์ 2FA หาย → ล้างให้ (ต้องมีเหตุผล · ผู้ใช้ถูกออกจากระบบทุกเครื่อง) */}
+          {d.mfa?.enabled && (
+            <ReasonAction label={c.mfaReset} confirmLabel={c.mfaResetConfirm} placeholder={c.mfaResetPh} variant="danger" onSubmit={(reason) => run("mfa-reset", { reason }, c.mfaResetDone)}>
+              <p className="text-[.82rem] text-ink-soft">{c.mfaResetHint}</p>
+            </ReasonAction>
+          )}
         </div>
       )}
       {!deleted && (
@@ -298,6 +309,7 @@ export function UserDrawer({ email, onClose, onOrder, onAllTx }) {
             <Badge status={d.user.role === "admin" ? "approved" : "draft"}>{c.roles[d.user.role] || d.user.role}</Badge>
             <Badge status={d.user.verified ? "completed" : "pending"}>{d.user.verified ? c.verified : c.unverified}</Badge>
             <UserStatus u={d.user} />
+            {d.mfa?.enabled && <Badge status="completed">{c.mfaOn}</Badge>}
             <span className="text-ink-soft">
               {d.user.provider} · {c.joined} {fmtWhen(d.user.createdAt, lang)} · {c.readings}: {d.readings}
             </span>

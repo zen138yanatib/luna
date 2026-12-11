@@ -2,20 +2,23 @@
 
 /* ความปลอดภัยของบัญชี (อยู่ในหน้าตั้งค่า)
    • เปลี่ยนรหัสผ่าน — POST /api/auth/change-password → ได้ access token ใหม่ (เครื่องอื่นถูกออกจากระบบ)
-   • ออกจากระบบทุกอุปกรณ์ — POST /api/auth/logout-all (รวมเครื่องนี้) */
+   • ยืนยันตัวตนสองชั้น (2FA) — components/MfaSettings.jsx
+   • ออกจากระบบทุกอุปกรณ์ — POST /api/auth/logout-all (รวมเครื่องนี้)
+   focus="mfa" = เปิดจากคอนโซลผู้ดูแล (แอดมินต้องตั้ง 2FA ก่อน) → กางส่วน 2FA ให้เลย */
 
 import { useRef, useState } from "react";
 import { useApp } from "@/context/AppContext";
 import { useAuth } from "@/context/AuthContext";
 import { api, setAccess } from "@/lib/api";
 import { AUTH_TEXT, authErrorKey, pwPolicyOk } from "@/lib/authText";
+import MfaSettings from "./MfaSettings";
 import { PasswordHints, PasswordInput } from "./ui/PasswordInput";
 import { useToast } from "./ui/Toast";
 
 const INPUT =
   "rounded-[12px] border border-cream-deep bg-field px-3 py-2.5 text-[.95rem] text-ink outline-none transition-colors placeholder:text-ink-soft focus:border-accent-deep aria-[invalid=true]:border-rev";
 
-export default function SecuritySettings() {
+export default function SecuritySettings({ focus = null }) {
   const { lang } = useApp();
   const { user, logoutAll } = useAuth();
   const toast = useToast();
@@ -149,6 +152,8 @@ export default function SecuritySettings() {
           </form>
         </details>
       )}
+
+      {hasPassword && <MfaSettings autoOpen={focus === "mfa"} />}
 
       <div className="mt-3 flex flex-col gap-1.5">
         <button
