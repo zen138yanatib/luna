@@ -5,6 +5,7 @@
 // รับ middleware auth / requireAdmin จาก server.js เพื่อใช้ตัวเดียวกันทั้งระบบ
 //
 //  สาธารณะ   GET  /meta  /products  /products/:id  /shops/:slug
+//  หน้าแชร์   GET  /public/shops/:slug  /public/products/:id  /public/sitemap  (ไม่ดู token, ดู public.js)
 //  ผู้ใช้     GET  /me  ·  POST /shops  ·  PUT /shops/me
 //            GET|PUT /cart  ·  POST /cart/items  ·  DELETE /cart/items/:productId
 //            POST /orders/checkout  ·  GET /orders  /orders/:id
@@ -23,6 +24,7 @@
 import { Router } from "express";
 import * as M from "./models.js";
 import * as svc from "./service.js";
+import * as PUB from "./public.js";
 import { MarketError } from "./service.js";
 import { loadOwnShop, requireSeller, requireShopOwner, requireOwnProduct } from "./middleware.js";
 import { saveImage, rawImageBody, checkUploadQuota, recordUpload, ownImageChecker, deleteUnusedOwned } from "./uploads.js";
@@ -80,6 +82,17 @@ export function createMarketRouter({ auth, requireAdmin }) {
       shipping: { methods: SHIP.SHIPPING_METHODS, rates: SHIP.RATES, defaultWeightG: SHIP.DEFAULT_WEIGHT_G, freeShippingMin: SHIP.FREE_SHIPPING_MIN },
     });
   });
+
+  // หน้าสาธารณะ (SEO / ลิงก์แชร์) — อ่านอย่างเดียว ไม่แตะ token · ให้ CDN/เบราว์เซอร์แคชสั้น ๆ ได้
+  // แคชเฉพาะคำตอบที่สำเร็จ (404 ของร้านที่เพิ่งถูกระงับต้องไม่ค้างในแคช)
+  const pub = (fn) => h(async (req, res) => {
+    const out = await fn(req);
+    res.set("Cache-Control", "public, max-age=60");
+    return out;
+  });
+  r.get("/public/shops/:slug", limits.publicRead, pub((req) => PUB.publicShopPage(req.params.slug)));
+  r.get("/public/products/:id", limits.publicRead, pub((req) => PUB.publicProductPage(req.params.id)));
+  r.get("/public/sitemap", limits.publicRead, pub(() => PUB.publicSitemap()));
 
   r.get("/products", h((req) => svc.searchProducts(req.query)));
   r.get("/products/:id", optionalAuth, h((req) => svc.getProductView(req.params.id, req.user)));
