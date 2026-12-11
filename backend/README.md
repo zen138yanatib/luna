@@ -104,6 +104,12 @@ curl http://localhost:8787/api/auth/me -H "Authorization: Bearer <TOKEN>"
 → gateway ยิง `POST /api/payments/webhook/omise` → backend ดึง charge จาก Omise ซ้ำเอง (ไม่เชื่อ body) → เติมโทเคนครั้งเดียวต่อรายการ (ล็อกแถว)
 QR ที่ค้างจะถูกเช็ค/หมดอายุอัตโนมัติทุก 1 นาที
 
+ยืนยันพร้อมกันหลายทาง (webhook / หน้าเว็บถามซ้ำ / แอดมินกด "เช็คกับ gateway" / งานตามเวลา) ปลอดภัย:
+ทุกทางผ่าน `applyCharge()` ที่เดียว — lock แถว + `update payments set status='paid' where id=$1 and status='pending' returning …`
+ใน transaction เดียวกับการเพิ่มยอดและแถว ledger → เครดิตได้ครั้งเดียวต่อรายการเสมอ
+รอจ่ายค้างได้ไม่เกิน 3 รายการต่อคน — นับและจองแถวใน tx เดียวกัน (lock แถวกระเป๋าของผู้ใช้) ก่อนเรียก gateway จึงกดพร้อมกันหลายแท็บก็ไม่หลุดเพดาน
+(ดูเทสต์ `test/payments-race.test.js`)
+
 > บัตรเครดิตในโหมด omise ยังไม่ได้ต่อ — ต้องใช้ Omise.js สร้าง token ฝั่งหน้าเว็บ (ห้ามส่งเลขบัตรผ่าน backend เรา)
 
 ## Marketplace (Lab 1–10)

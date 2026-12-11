@@ -21,11 +21,14 @@ const wrap = (fn) => (req, res, next) => fn(req, res).catch(next);
 // เครดิตคำสั่งเติมเงิน (ledger type topup, status pending) เข้ากระเป๋า — ใช้ได้ครั้งเดียว
 // เรียกจาก webhook ของ payment gateway หรือแอดมินยืนยันเอง
 export async function creditTopup(t, ledgerId) {
-  const row = await t.one(`select * from ledger where id = $1 and type = 'topup' for update`, [ledgerId]);
-  if (!row || row.status !== "pending") return null;
+  // เปลี่ยนสถานะแบบมีเงื่อนไขก่อน (ได้แถวคืน = เราเป็นคนเดียวที่เครดิต) แล้วค่อยเพิ่มยอดใน tx เดียวกัน
+  const row = await t.one(
+    `update ledger set status = 'paid', data = data || $2 where id = $1 and type = 'topup' and status = 'pending' returning *`,
+    [String(ledgerId), JSON.stringify({ paidAt: Date.now() })]
+  );
+  if (!row) return null;
   await R.addToWallet(t, row.email, row.tokens);
-  await t.q(`update ledger set status = 'paid', data = data || $2 where id = $1`, [ledgerId, JSON.stringify({ paidAt: Date.now() })]);
-  return R.ledgerFromRow({ ...row, status: "paid" });
+  return R.ledgerFromRow(row);
 }
 
 // ---------------------------------------------------------------------
