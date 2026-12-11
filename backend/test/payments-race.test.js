@@ -87,3 +87,55 @@ test("gateway ล่มตอนสร้างรายการ → ไม่�
   const n = (await db.one(`select count(*)::int as n from payments where email = $1 and status = 'pending'`, [u.email])).n;
   assert.equal(n, 0);
 });
+
+test("gateway สร้าง charge แล้วแต่ตอบไม่ทัน (timeout) → แถวถูกปิด · จ่ายจริงภายหลัง webhook กู้กลับมาเครดิตได้ครั้งเดียว", async () => {
+  const u = await makeUser(db, "orphan@x.com");
+  const p = provider();
+  const orig = p.createPromptPay;
+  let made = null;
+  p.createPromptPay = async (args) => {
+    made = await orig(args);
+    throw Object.assign(new Error("timeout"), { code: "payment_unreachable" });
+  };
+  try {
+    await assert.rejects(PAY.createTopup(u, { packageId: "regular", method: "promptpay" }));
+  } finally {
+    p.createPromptPay = orig;
+  }
+  const row = await db.one(`select * from payments where email = $1`, [u.email]);
+  assert.deepEqual([row.status, row.provider_ref], ["failed", null]);
+  await PAY.sweepPayments();
+
+  // ผู้ใช้สแกนจ่าย QR นั้นไปแล้ว → gateway ส่ง webhook มา (หลายครั้ง พร้อมกัน)
+  p.simulate(made.id, "paid");
+  const outs = await Promise.all(Array.from({ length: 5 }, () => PAY.handleWebhook({ data: { object: "charge", id: made.id } })));
+  assert.ok(outs.some((o) => o.recovered && o.status === "paid"));
+  assert.equal(await balance(db, u.email), 55, "เครดิตครั้งเดียว");
+  assert.equal((await topups(u.email)).length, 1);
+  assert.equal((await db.one(`select provider_ref from payments where id = $1`, [row.id])).provider_ref, made.id);
+
+  // charge อื่นที่อ้างเลขแถวเดิม (แถวผูกไปแล้ว) → ไม่สนใจ
+  const other = await orig.call(p, { amountSatang: row.amount_satang, metadata: { paymentId: row.id } });
+  p.simulate(other.id, "paid");
+  assert.equal((await PAY.handleWebhook({ data: { object: "charge", id: other.id } })).ignored, true);
+  assert.equal(await balance(db, u.email), 55);
+});
+
+test("webhook ของ charge ที่ยอดไม่ตรงกับแถว → ไม่ผูก ไม่เครดิต", async () => {
+  const u = await makeUser(db, "orphan2@x.com");
+  const p = provider();
+  const orig = p.createPromptPay;
+  p.createPromptPay = async () => {
+    throw Object.assign(new Error("down"), { code: "payment_unreachable" });
+  };
+  try {
+    await assert.rejects(PAY.createTopup(u, { packageId: "regular", method: "promptpay" }));
+  } finally {
+    p.createPromptPay = orig;
+  }
+  const row = await db.one(`select * from payments where email = $1`, [u.email]);
+  const forged = await orig.call(p, { amountSatang: 100, metadata: { paymentId: row.id } });
+  p.simulate(forged.id, "paid");
+  assert.equal((await PAY.handleWebhook({ data: { object: "charge", id: forged.id } })).ignored, true);
+  assert.equal(await balance(db, u.email), 0);
+});

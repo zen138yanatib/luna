@@ -165,9 +165,35 @@ export async function handleWebhook(body) {
   const chargeId = body?.data?.object === "charge" ? body.data.id : body?.data?.id;
   if (typeof chargeId !== "string" || chargeId.length > 100) return { ignored: true };
   const pay = fromRow(await db.one(`select * from payments where provider_ref = $1`, [chargeId]));
-  if (!pay) return { ignored: true };
+  if (!pay) return recoverOrphan(chargeId);
   const out = await refreshPayment(pay.id);
   return { ok: true, status: out.status };
+}
+
+// charge ที่ gateway สร้างสำเร็จ แต่ฝั่งเราไม่ได้คำตอบ (timeout / เน็ตหลุด / เซิร์ฟเวอร์ล่มระหว่างเรียก)
+// → แถวไม่มีเลข charge และถูกปิดเป็น failed ไปแล้ว — ถ้าผู้ใช้สแกนจ่าย QR นั้นจริง webhook จะหาแถวไม่เจอ = เงินหาย
+// ถามสถานะจาก gateway เอง (ไม่เชื่อ body) แล้วผูกกลับด้วย metadata.paymentId ที่เราใส่ไว้ตอนสร้าง
+// ต้องตรงทั้งเลขแถว + ยอดเงิน + แถวยังไม่เคยผูก charge อื่น — ผูกได้ครั้งเดียว (update แบบมีเงื่อนไข)
+async function recoverOrphan(chargeId) {
+  const p = provider();
+  if (!p) return { ignored: true };
+  let charge;
+  try {
+    charge = await p.retrieve(chargeId);
+  } catch {
+    return { ignored: true };
+  }
+  if (!charge?.paymentId || charge.id !== chargeId) return { ignored: true };
+  const linked = await db.one(
+    `update payments set provider_ref = $2, status = 'pending', failure = null, updated_at = now()
+      where id = $1 and provider_ref is null and status in ('pending', 'failed') and ($3::int is null or amount_satang = $3)
+      returning id, email`,
+    [charge.paymentId, charge.id, charge.amountSatang]
+  );
+  if (!linked) return { ignored: true };
+  await R.audit(db, linked.email, "payment.recovered", linked.id, { ref: charge.id }, newId("aud")).catch(() => {});
+  const out = await applyCharge(linked.id, charge);
+  return { ok: true, status: out.status, recovered: true };
 }
 
 // โหมดจำลองเท่านั้น

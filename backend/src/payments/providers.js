@@ -65,6 +65,8 @@ function omise() {
     authorizeUri: c.authorize_uri || null,
     expiresAt: c.expires_at || null,
     failure: c.failure_message || c.failure_code || null,
+    paymentId: typeof c.metadata?.paymentId === "string" ? c.metadata.paymentId : null, // ใช้กู้แถวที่ไม่ได้เลข charge
+    amountSatang: Number.isInteger(c.amount) ? c.amount : null,
   });
   return {
     name: "omise",
@@ -99,13 +101,14 @@ function mock() {
   };
   return {
     name: "mock",
-    async createPromptPay() {
-      return make({ qrUrl: MOCK_QR });
+    async createPromptPay({ amountSatang, metadata } = {}) {
+      return make({ qrUrl: MOCK_QR, paymentId: metadata?.paymentId || null, amountSatang: amountSatang ?? null });
     },
-    async createCard({ token }) {
+    async createCard({ token, amountSatang, metadata } = {}) {
+      const meta = { paymentId: metadata?.paymentId || null, amountSatang: amountSatang ?? null };
       // บัตรทดสอบ: tokn_mock_fail → ปฏิเสธ / อื่น ๆ → ผ่านทันที
-      if (token === "tokn_mock_fail") return make({ status: "failed", failure: "insufficient_fund" });
-      return make({ status: "successful", paid: true });
+      if (token === "tokn_mock_fail") return make({ status: "failed", failure: "insufficient_fund", ...meta });
+      return make({ status: "successful", paid: true, ...meta });
     },
     async retrieve(id) {
       const c = mockCharges.get(id);

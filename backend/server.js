@@ -34,7 +34,7 @@ import { createAdminRouter, recordJob } from "./src/routes/admin.js";
 import { sweepPayments } from "./src/payments/service.js";
 import { paymentConfig } from "./src/payments/providers.js";
 import { createMarketRouter } from "./src/market/routes.js";
-import { rateLimit } from "./src/market/ratelimit.js";
+import { rateLimit, internalCaller } from "./src/market/ratelimit.js";
 import { pickModel, reserveAiUse, releaseAiUse, streamText, MAX_OUTPUT } from "./src/ai.js";
 import { getSettings, publicSettings } from "./src/settings.js";
 import { serveUploads, backfillUploads, sweepUploads } from "./src/market/uploads.js";
@@ -94,7 +94,9 @@ app.use("/api", (req, res, next) => {
 });
 
 // เพดานรวมต่อ IP กันยิงถล่ม (ตัวจำกัดเฉพาะจุดเข้มกว่านี้อยู่ที่แต่ละ route)
-app.use("/api", rateLimit({ name: "api-ip", windowMs: 60 * 1000, max: 600, key: (req) => req.ip }));
+const apiIpLimit = rateLimit({ name: "api-ip", windowMs: 60 * 1000, max: 600, key: (req) => req.ip });
+// คำขอจาก server ของ Next (X-Internal-Key ถูกต้อง) ไม่นับรวมกับ IP ผู้ใช้ — มีถังของตัวเองใน limits.publicRead
+app.use("/api", (req, res, next) => (internalCaller(req) ? next() : apiIpLimit(req, res, next)));
 
 // ================= health / ค่าตั้งสาธารณะ =================
 // health ตอบแค่ว่ายังมีชีวิต — รายละเอียดระบบ (ฐานข้อมูล, key, อีเมล) ดูได้ที่ /api/admin/system เท่านั้น

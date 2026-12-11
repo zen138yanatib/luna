@@ -1,7 +1,7 @@
 // =====================================================================
 // ops/alerts.js — แจ้งเตือนแอดมินทางอีเมลเมื่อเกิดเหตุผิดปกติ
 // ---------------------------------------------------------------------
-// ประเภท: refresh_reuse · login_burst · large_payout · admin_role · error_spike
+// ประเภท: refresh_reuse · login_burst · large_payout · admin_role · mfa_reset · error_spike
 // ผู้รับ: ALERT_EMAILS (คั่นด้วยจุลภาค) · ไม่ตั้ง = แอดมินทุกคนที่ใช้งานอยู่ · ALERT_EMAILS=off = ปิดการแจ้งเตือน
 // กันอีเมลท่วม: แต่ละประเภทส่งได้ไม่เกิน 1 ฉบับต่อ ALERT_THROTTLE_MIN นาที (ค่าเริ่มต้น 15)
 //   ตัวจับเวลาอยู่ในตาราง ops_alerts → backend หลายเครื่องก็ไม่ส่งซ้ำกัน
@@ -115,6 +115,11 @@ export function payoutRequested(payout, user) {
   if (!threshold || !payout || payout.amount < threshold) return false;
   fire(alert("large_payout", { shop: payout.shopId, amount: payout.amount, threshold, user: maskEmail(user?.email) }));
   return true;
+}
+
+// แอดมินล้าง 2FA ของใคร (โดยเฉพาะแอดมินอีกคน) = จุดที่คนยึดบัญชีแอดมินได้จะใช้ปลดล็อกบัญชีอื่น → แจ้งทุกครั้ง
+export function mfaReset({ actor, target, reason }) {
+  fire(alert("mfa_reset", { actor: maskEmail(actor), target: maskEmail(target), reason: String(reason || "").slice(0, 200) }));
 }
 
 export function roleChanged({ actor, target, from, to, via }) {

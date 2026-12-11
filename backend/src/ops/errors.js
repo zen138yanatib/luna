@@ -3,7 +3,7 @@
 // ---------------------------------------------------------------------
 // • ตาราง ops_errors (migration 012_ops) — error เดียวกันรวมเป็นแถวเดียวด้วย fingerprint + นับจำนวนครั้ง
 // • ข้อความ/stack ผ่าน scrubText() ทุกครั้ง (อีเมล token key ถูกปิดบัง) และตัดความยาว
-// • เก็บไม่เกิน MAX_ROWS แถว / ไม่เกิน 30 วัน — เก็บกวาดเองเป็นครั้งคราว
+// • เก็บไม่เกิน MAX_ROWS แถวต่อแหล่ง (client / server) / ไม่เกิน 30 วัน — เก็บกวาดเองเป็นครั้งคราว
 // • ตั้ง SENTRY_DSN → ส่งต่อไป Sentry ด้วย HTTP POST ธรรมดา (envelope API — ไม่ต้องลง SDK)
 //   error เดียวกันส่งซ้ำไม่เกิน 1 ครั้ง / 10 นาที (กันโควตา Sentry หมด)
 // =====================================================================
@@ -78,12 +78,15 @@ export async function recordError(e, now = Date.now()) {
   return { fingerprint: fp, count, isNew: count === 1 };
 }
 
+// โควตาแยกต่อแหล่ง — รายงานจากเบราว์เซอร์ (ใครก็ส่งได้) ท่วมเท่าไรก็ไม่ไล่ error ฝั่งเซิร์ฟเวอร์ทิ้ง
 export async function prune(now = Date.now()) {
   await db.q(`delete from ops_errors where last_at < $1`, [now - KEEP_MS]);
-  await db.q(
-    `delete from ops_errors where fingerprint in (select fingerprint from ops_errors order by last_at desc offset $1)`,
-    [MAX_ROWS]
-  );
+  for (const source of ["client", "server"]) {
+    await db.q(
+      `delete from ops_errors where fingerprint in (select fingerprint from ops_errors where source = $2 order by last_at desc offset $1)`,
+      [MAX_ROWS, source]
+    );
+  }
 }
 
 export async function listErrors({ source, limit = 50 } = {}) {
@@ -199,10 +202,20 @@ export function buildEnvelope(e, d, now = Date.now()) {
 
 const lastSent = new Map(); // fingerprint → เวลา ส่งล่าสุด
 const SENTRY_EVERY_MS = 10 * 60 * 1000;
+// งบส่งรายงานจากเบราว์เซอร์ไป Sentry: ไม่เกิน CLIENT_SENTRY_PER_HOUR เหตุการณ์/ชม. (ทั้งระบบ)
+// กันคนยิงข้อความสุ่มไม่ซ้ำผ่าน /api/client-errors จนโควตา Sentry หมด — error ฝั่งเซิร์ฟเวอร์ไม่ถูกจำกัด
+const CLIENT_SENTRY_PER_HOUR = Math.max(1, parseInt(process.env.SENTRY_CLIENT_PER_HOUR || "60", 10) || 60);
+let clientBudget = { hour: 0, used: 0 };
 export function forwardToSentry(e, now = Date.now()) {
   const d = parseDsn();
   if (!d) return null;
   if (now - (lastSent.get(e.fingerprint) || 0) < SENTRY_EVERY_MS) return null;
+  if (e.source === "client") {
+    const hour = Math.floor(now / 3600000);
+    if (clientBudget.hour !== hour) clientBudget = { hour, used: 0 };
+    if (clientBudget.used >= CLIENT_SENTRY_PER_HOUR) return null;
+    clientBudget.used++;
+  }
   lastSent.set(e.fingerprint, now);
   if (lastSent.size > 5000) lastSent.clear();
   const { body, eventId } = buildEnvelope(e, d, now);

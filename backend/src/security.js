@@ -118,8 +118,12 @@ export function checkConfig() {
     // ตัวปิด rate limit มีไว้สำหรับรันเทสต์ — ปิดใน production = เดารหัสผ่าน/ยิง AI ได้ไม่จำกัด
     if ((process.env.MARKET_RATE_LIMIT || "").toLowerCase() === "off") errors.push("MARKET_RATE_LIMIT=off in production — this disables login/AI/market rate limits.");
     const tp = parseTrustProxy();
+    const ik = process.env.INTERNAL_API_KEY || "";
+    if (ik && ik.length < 16) errors.push("INTERNAL_API_KEY is too short — use at least 16 random characters (openssl rand -hex 32).");
+    if (!ik) warnings.push("INTERNAL_API_KEY is not set — public shop/product pages rendered by the Next server share one rate-limit bucket with that server's IP.");
     if (tp === false) warnings.push("TRUST_PROXY is not set — if the API runs behind a proxy (Nginx/Cloudflare), set TRUST_PROXY=1 or rate limits will lump all users together.");
-    if (tp === true) warnings.push("TRUST_PROXY=true trusts any X-Forwarded-For header, so clients can fake their IP to dodge rate limits. Use the number of proxy hops (e.g. 1) instead.");
+    // true = เชื่อ X-Forwarded-For ทุกค่า → ใครก็ปลอม IP หลบ rate limit / ปั่นตัวนับล็อกของคนอื่นได้ → ไม่ยอมเปิดใน production
+    if (tp === true) errors.push("TRUST_PROXY=true trusts any X-Forwarded-For header, so clients can fake their IP to dodge rate limits and lockouts. Use the number of proxy hops (e.g. TRUST_PROXY=1) instead.");
   } else if (!isLoopbackHost(listenHost()) && (process.env.ALLOW_DEV_ON_NETWORK || "").toLowerCase() !== "on") {
     // โหมดพัฒนาเปิดรับจากเครือข่าย = ใครในวงเดียวกันก็ล็อกอิน admin/admin หรือขอลิงก์รีเซ็ตรหัสของคนอื่นได้
     errors.push(`HOST=${listenHost()} exposes a development-mode server to the network (seeded admin/admin, reset links returned by the API). Set NODE_ENV=production, or ALLOW_DEV_ON_NETWORK=on if you really mean it.`);

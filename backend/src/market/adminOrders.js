@@ -114,10 +114,15 @@ export async function adminOrderDetail(orderId) {
 // ---------------------------------------------------------------------
 // ยกเลิก + คืนเงิน (เต็มจำนวน = ไม่ส่ง refund หรือ refund = ยอด escrow)
 // ---------------------------------------------------------------------
+const lockReturnsOf = (t, orderId) => t.q(`select id from returns where order_id = $1 order by id for update`, [String(orderId)]);
+
 export async function adminCancelOrder(admin, orderId, { reason, refund, requestId } = {}) {
   const why = reasonOf(reason);
   const rid = requestIdOf(requestId);
   return db.tx(async (t) => {
+    // ล็อกคำขอคืนของออเดอร์นี้ "ก่อน" ออเดอร์ — ลำดับเดียวกับทางคืนสินค้า (returns.js ล็อก return → order)
+    // ถ้าสลับกัน สองคำขอที่ทำพร้อมกันจะรอกันเอง (deadlock) แล้วฐานข้อมูลยกเลิกไปหนึ่งคำขอ
+    await lockReturnsOf(t, orderId);
     const order = (await R.getOrder(t, String(orderId), { lock: true })) || fail("order_not_found", 404);
     await assertNoConflict(t, admin, { shopId: order.shopId, buyerEmail: order.buyerEmail });
     if (await seen(t, order.id, rid)) return { order, refund: order.refundedAmount || 0, replay: true };

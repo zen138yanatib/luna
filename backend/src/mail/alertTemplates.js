@@ -28,6 +28,10 @@ const A = {
         title: "มีคำขอถอนเงินยอดสูง",
         body: (d) => `ร้าน ${d.shop} ขอถอน ✦ ${d.amount} (เกณฑ์แจ้งเตือน ✦ ${d.threshold}) โดย ${d.user} กรุณาตรวจสอบก่อนอนุมัติ`,
       },
+      mfa_reset: {
+        title: "มีการล้าง 2FA ของผู้ใช้",
+        body: (d) => `แอดมิน ${d.actor} ล้างการยืนยันตัวตนสองชั้นของ ${d.target} (เหตุผล: ${d.reason}) — ถ้าไม่ได้ตั้งใจ ให้ระงับบัญชีแอดมินนั้นและตรวจบันทึกการตรวจสอบทันที`,
+      },
       admin_role: {
         title: "มีการเปลี่ยนสิทธิ์แอดมิน",
         body: (d) => `${d.target}: ${d.from} → ${d.to} โดย ${d.actor}${d.via ? ` (${d.via})` : ""}`,
@@ -55,6 +59,10 @@ const A = {
       large_payout: {
         title: "Large payout requested",
         body: (d) => `Shop ${d.shop} requested a payout of ✦ ${d.amount} (alert threshold ✦ ${d.threshold}) by ${d.user}. Please review before approving.`,
+      },
+      mfa_reset: {
+        title: "Two-step verification removed from an account",
+        body: (d) => `Admin ${d.actor} removed two-step verification from ${d.target} (reason: ${d.reason}). If this was not expected, suspend that admin and check the audit log now.`,
       },
       admin_role: {
         title: "Admin role changed",
@@ -84,6 +92,10 @@ const A = {
         title: "收到大额提现申请",
         body: (d) => `店铺 ${d.shop} 申请提现 ✦ ${d.amount}（警报阈值 ✦ ${d.threshold}），申请人 ${d.user}。请在批准前核查。`,
       },
+      mfa_reset: {
+        title: "已移除用户的两步验证",
+        body: (d) => `管理员 ${d.actor} 移除了 ${d.target} 的两步验证（原因：${d.reason}）。如非预期，请立即停用该管理员并检查审计日志。`,
+      },
       admin_role: {
         title: "管理员权限已变更",
         body: (d) => `${d.target}：${d.from} → ${d.to}，操作人 ${d.actor}${d.via ? `（${d.via}）` : ""}`,
@@ -111,6 +123,10 @@ const A = {
       large_payout: {
         title: "高額の出金リクエスト",
         body: (d) => `ショップ ${d.shop} が ✦ ${d.amount} の出金をリクエストしました（アラート基準 ✦ ${d.threshold}、申請者 ${d.user}）。承認前に確認してください。`,
+      },
+      mfa_reset: {
+        title: "ユーザーの2段階認証が解除されました",
+        body: (d) => `管理者 ${d.actor} が ${d.target} の2段階認証を解除しました（理由：${d.reason}）。心当たりがない場合は、その管理者を停止し、監査ログを確認してください。`,
       },
       admin_role: {
         title: "管理者権限が変更されました",

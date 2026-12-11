@@ -44,7 +44,7 @@ import { mailMode } from "../mail/mailer.js";
 import { MIGRATIONS } from "../pg/migrations.js";
 import { rateLimit } from "../market/ratelimit.js";
 import { mfaSummary, removeMfa } from "../mfaStore.js";
-import { roleChanged } from "../ops/alerts.js";
+import { roleChanged, mfaReset } from "../ops/alerts.js";
 
 const wrap = (fn) => (req, res, next) => fn(req, res).catch(next);
 const auditId = () => "aud_" + randomBytes(8).toString("hex");
@@ -223,7 +223,12 @@ export function createAdminRouter() {
       db.q(`select ok, reason, ip, ua, at from login_history where email = $1 order by at desc limit 30`, [email]),
       db.q(`select kind, version, granted, ip, at from consents where email = $1 order by at desc limit 30`, [email]),
       db.q(`select * from payments where email = $1 order by created_at desc limit 50`, [email]),
-      db.q(`select email as key, count, lock_until from login_fails where email like $1 and lock_until > $2`, [email.replace(/[\\%_]/g, (m) => "\\" + m) + "|%", Date.now()]),
+      // ล็อกต่อ IP ("อีเมล|IP") + ล็อกการเดารหัส 2FA ต่อบัญชี ("mfa:อีเมล")
+      db.q(`select email as key, count, lock_until from login_fails where (email like $1 or email = $3) and lock_until > $2`, [
+        email.replace(/[\\%_]/g, (m) => "\\" + m) + "|%",
+        Date.now(),
+        `mfa:${email}`,
+      ]),
       db.q(
         `select model, feature, count(*)::int as n, max(ts) as last from events where email = $1 and type = 'ai' group by model, feature order by n desc`,
         [email]
@@ -370,6 +375,7 @@ export function createAdminRouter() {
       return true;
     });
     if (!done) return res.status(409).json({ error: "mfa_not_enabled" });
+    mfaReset({ actor: req.user.email, target: u.email, reason });
     res.json({ ok: true });
   }));
 

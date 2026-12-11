@@ -306,8 +306,13 @@ async function boot(env) {
   return { proc, call, output: () => output };
 }
 
-test("HTTP: X-Request-Id ทุกคำตอบ · รับ id จาก proxy ถ้ารูปแบบปลอดภัย", async () => {
-  const s = await boot({ SEED_ADMIN: "off", MARKET_RATE_LIMIT: "off" });
+test("HTTP: X-Request-Id ทุกคำตอบ · รับ id จาก proxy ถ้ารูปแบบปลอดภัย · ไม่มี proxy = ไม่รับ id จากผู้ใช้", async () => {
+  const direct = await boot({ SEED_ADMIN: "off", MARKET_RATE_LIMIT: "off" });
+  const d = await direct.call("GET", "/api/health", { headers: { "X-Request-Id": "edge-req-12345678" } });
+  assert.match(d.headers.get("x-request-id"), /^[0-9a-f-]{36}$/, "ไม่ได้ตั้ง TRUST_PROXY → สุ่มเอง");
+  direct.proc.kill();
+
+  const s = await boot({ SEED_ADMIN: "off", MARKET_RATE_LIMIT: "off", TRUST_PROXY: "1" });
   const a = await s.call("GET", "/api/health");
   assert.match(a.headers.get("x-request-id"), /^[0-9a-f-]{36}$/);
   const b = await s.call("GET", "/api/health", { headers: { "X-Request-Id": "edge-req-12345678" } });

@@ -106,8 +106,9 @@ export function installConsole() {
 
 // ---------- request id ----------
 const SAFE_ID = /^[A-Za-z0-9._:-]{8,80}$/;
+// รับ id จากภายนอกเฉพาะเมื่อมี proxy ที่เชื่อถือคั่นหน้า (TRUST_PROXY) — ไม่งั้นผู้ใช้ส่ง id ซ้ำ/ปลอมมาปน log ได้
 export function requestId(req, res, next) {
-  const incoming = req.headers["x-request-id"];
+  const incoming = req.app?.get?.("trust proxy") ? req.headers["x-request-id"] : undefined;
   req.id = typeof incoming === "string" && SAFE_ID.test(incoming) ? incoming : randomUUID();
   res.setHeader("X-Request-Id", req.id);
   next();

@@ -339,7 +339,9 @@ async function publicReviews(c, reviews) {
   return reviews.map((r) => publicReview(r, names));
 }
 
-const viewerCanSeeHidden = (viewer, shop) => !!viewer && (viewer.role === "admin" || shop?.ownerEmail === viewer.email);
+// สิทธิ์แอดมินในตลาด — ต้องผ่าน 2FA แล้วถ้าระบบบังคับ (adminMfaPending ตั้งโดย market/routes.js)
+const isActiveAdmin = (u) => u?.role === "admin" && !u.adminMfaPending;
+const viewerCanSeeHidden = (viewer, shop) => !!viewer && (isActiveAdmin(viewer) || shop?.ownerEmail === viewer.email);
 
 export async function getProductView(productId, viewer = null) {
   const p = await productById(productId);
@@ -618,7 +620,7 @@ function rolesFor(order, user, shop) {
   if (!user) return roles;
   if (order.buyerEmail === user.email) roles.add("buyer");
   if (shop?.ownerEmail === user.email) roles.add("seller");
-  if (user.role === "admin") roles.add("admin");
+  if (isActiveAdmin(user)) roles.add("admin");
   return roles;
 }
 

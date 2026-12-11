@@ -38,6 +38,8 @@ import * as RET from "./returns.js";
 import * as NOTIFY from "../mail/notify.js";
 import { chargeAction, refundCharge } from "../routes/wallet.js";
 import { randomBytes } from "node:crypto";
+import { adminRequireMfa } from "../mfa.js";
+import { mfaEnabled } from "../mfaStore.js";
 import { verifyPassword } from "../auth.js";
 import * as R from "../pg/repo.js";
 import * as db from "../pg/db.js";
@@ -59,8 +61,18 @@ const h = (fn) => async (req, res) => {
 const statusQ = (req) => (typeof req.query.status === "string" ? req.query.status : undefined);
 const ownerShop = (s) => M.publicShop(s, { owner: true });
 
-export function createMarketRouter({ auth, requireAdmin }) {
+export function createMarketRouter({ auth: baseAuth, requireAdmin }) {
   const r = Router();
+  // แอดมินที่ยังไม่ตั้ง 2FA (เมื่อบังคับ ADMIN_REQUIRE_MFA) ใช้สิทธิ์แอดมินในตลาดไม่ได้ — เห็นเหมือนผู้ใช้ทั่วไป
+  // (ไม่งั้นคนที่ขโมยรหัสผ่านแอดมินได้จะอ่านออเดอร์ทุกใบ/อีเมลผู้ซื้อผ่านเส้นทางผู้ใช้ แม้ /api/admin จะกันไว้)
+  const auth = (req, res, next) =>
+    baseAuth(req, res, (err) => {
+      if (err || req.user?.role !== "admin" || !adminRequireMfa()) return next(err);
+      mfaEnabled(db, req.user.email).then((on) => {
+        if (!on) req.user = { ...req.user, adminMfaPending: true };
+        next();
+      }, next);
+    });
   // มี token ก็ตรวจ (ให้เจ้าของเห็นสินค้าที่ซ่อนอยู่) ไม่มีก็ผ่านแบบผู้เยี่ยมชม
   const optionalAuth = (req, res, next) => (req.headers.authorization ? auth(req, res, next) : next());
 

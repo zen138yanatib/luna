@@ -108,6 +108,13 @@ test("config: production ห้าม mock payment / ปิด rate limit · โ
     process.env.MARKET_RATE_LIMIT = "off";
     assert.match(errs(), /MARKET_RATE_LIMIT/);
     delete process.env.MARKET_RATE_LIMIT;
+    process.env.TRUST_PROXY = "true";
+    assert.match(errs(), /TRUST_PROXY=true/, "เชื่อ X-Forwarded-For ทุกค่า = ปลอม IP ได้ → ไม่ยอมเปิด");
+    process.env.TRUST_PROXY = "1";
+    assert.equal(errs(), "");
+    process.env.INTERNAL_API_KEY = "short";
+    assert.match(errs(), /INTERNAL_API_KEY is too short/);
+    delete process.env.INTERNAL_API_KEY;
     assert.equal(S.listenHost(), "0.0.0.0");
 
     process.env.NODE_ENV = "development";
@@ -196,4 +203,23 @@ test("จำกัดจำนวนครั้ง: ขอรีเซ็ตร
   assert.ok(locked.data.retryAfter >= 50 && locked.data.retryAfter <= 60);
   assert.ok(Number(locked.headers.get("retry-after")) > 0);
   s.proc.kill();
+});
+
+test("X-Internal-Key: ตรงทุกตัวอักษรเท่านั้น · คีย์สั้นกว่า 16 ตัว = ปิดใช้ · ไม่ตั้ง = ไม่มีใครเป็นคำขอภายใน", async () => {
+  const { internalCaller } = await import("../src/market/ratelimit.js");
+  const req = (v) => ({ get: (h) => (h.toLowerCase() === "x-internal-key" ? v : undefined) });
+  const saved = process.env.INTERNAL_API_KEY;
+  try {
+    delete process.env.INTERNAL_API_KEY;
+    assert.equal(internalCaller(req("")), false);
+    process.env.INTERNAL_API_KEY = "k".repeat(32);
+    assert.equal(internalCaller(req("k".repeat(32))), true);
+    assert.equal(internalCaller(req("k".repeat(31) + "x")), false);
+    assert.equal(internalCaller(req("k".repeat(31))), false);
+    assert.equal(internalCaller(req(undefined)), false);
+    process.env.INTERNAL_API_KEY = "short";
+    assert.equal(internalCaller(req("short")), false, "คีย์อ่อนเกิน = ไม่ใช้");
+  } finally {
+    saved === undefined ? delete process.env.INTERNAL_API_KEY : (process.env.INTERNAL_API_KEY = saved);
+  }
 });

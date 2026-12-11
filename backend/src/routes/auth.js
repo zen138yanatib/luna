@@ -201,8 +201,35 @@ async function recordFail(key) {
   if (Math.random() < 0.02) db.q(`delete from login_fails where last_at < $1 and lock_until < $2`, [t - FAIL_MEMORY_MS, t]).catch(() => {});
 }
 const clearFails = (key) => db.q(`delete from login_fails where email = $1`, [key]);
-// แอดมินปลดล็อกให้ — ล้างทุก IP ของอีเมลนั้น
-export const clearAllFails = (email) => db.q(`delete from login_fails where email like $1`, [email.replace(/[\\%_]/g, (m) => "\\" + m) + "|%"]);
+// แอดมินปลดล็อกให้ — ล้างทุก IP ของอีเมลนั้น + ตัวนับ 2FA
+export const clearAllFails = (email) =>
+  db.q(`delete from login_fails where email like $1 or email = $2`, [email.replace(/[\\%_]/g, (m) => "\\" + m) + "|%", mfaFailKey(email)]);
+
+// ---------- ตัวนับการเดารหัส 2FA (ต่อบัญชี รวมทุก IP) — นับ "ก่อน" ตรวจรหัส ในคำสั่งเดียว ----------
+// ถ้าอ่าน-แล้ว-เขียนแยกกัน คำขอที่ยิงพร้อมกันหลายร้อยครั้งจะผ่านด่านตรวจล็อกไปก่อนที่ใครจะบันทึกว่าผิด
+// (ฐานข้อมูลจริงมีหลาย connection) → จองสิทธิ์เดา 1 ครั้งแบบ atomic: เกินโควตาแล้วล็อกทันที ทุกคำขอที่ตามมาถูกปฏิเสธ
+// ถูกต้อง → ล้างตัวนับ · ผิด → ตัวนับคงไว้ (นับไปแล้วตอนจอง)
+async function reserveMfaAttempt(email) {
+  const key = mfaFailKey(email);
+  const t = now();
+  const row = await db.one(
+    `insert into login_fails (email, count, locks, lock_until, last_at) values ($1, 1, 0, 0, $2)
+     on conflict (email) do update set
+       count = case when login_fails.last_at < $2 - $3 then 1 else login_fails.count + 1 end,
+       locks = case when login_fails.last_at < $2 - $3 and login_fails.lock_until < $2 then 0 else login_fails.locks end,
+       last_at = $2
+     returning count, locks, lock_until`,
+    [key, t, FAIL_MEMORY_MS]
+  );
+  if (Number(row.lock_until) > t) return Math.ceil((Number(row.lock_until) - t) / 1000);
+  if (Number(row.count) > MAX_FAILS) {
+    // คำขอแรกที่เกินโควตาเป็นคนตั้งเวลาล็อก (เงื่อนไข count > MAX ทำให้มีแค่คำขอเดียวที่อัปเดตสำเร็จ)
+    const lockMs = Math.min(LOCK_MAX_MS, LOCK_BASE_MS * 2 ** Number(row.locks));
+    await db.q(`update login_fails set lock_until = $2, locks = locks + 1, count = 0 where email = $1 and count > $3`, [key, t + lockMs, MAX_FAILS]);
+    return Math.ceil(lockMs / 1000);
+  }
+  return 0;
+}
 
 // ประวัติการเข้าสู่ระบบ (ให้แอดมินตรวจเหตุผิดปกติ / ผู้ใช้ถูกเดารหัส)
 async function logLogin(email, ok, reason, req) {
@@ -230,8 +257,9 @@ const authLimits = {
 };
 // กรอกรหัส 2FA ผิด: นับเข้าตัวล็อกเดิม (อีเมล+IP) และอีกตัวที่นับรวมทุก IP ของบัญชีนั้น
 // (ไปถึงขั้นนี้ได้ต้องรู้รหัสผ่านแล้ว — ตัวนับรวมกันคนที่มีรหัสผ่านไล่เดารหัส 6 หลักจากหลาย IP)
-// key ขึ้นต้นด้วย "อีเมล|" เหมือนกัน → แอดมินกด "ปลดล็อก" (clearAllFails) ล้างให้ด้วย
-const mfaFailKey = (email) => `${email}|mfa`;
+// แอดมินกด "ปลดล็อก" (clearAllFails) ล้างตัวนับนี้ให้ด้วย
+// key คนละรูปแบบกับ "อีเมล|IP" — ปลอม X-Forwarded-For เป็น "mfa" ก็ชนตัวนับนี้ไม่ได้
+const mfaFailKey = (email) => `mfa:${email}`;
 
 // แอดมินตามรายชื่อใน ADMIN_EMAILS ได้สิทธิ์ตอนล็อกอิน — เฉพาะบัญชีที่ "ยืนยันอีเมลแล้ว" เท่านั้น
 // (ใครก็สมัครด้วยอีเมลในรายชื่อได้ แต่คนที่เปิดกล่องจดหมายนั้นได้จริงเท่านั้นที่ยืนยันได้)
@@ -395,7 +423,7 @@ export function createAuthRouter() {
       return res.status(400).json({ error: "mfa_expired" });
     }
     const key = failKey(user.email, req);
-    const wait = Math.max(await lockedFor(key), await lockedFor(mfaFailKey(user.email)));
+    const wait = Math.max(await lockedFor(key), await reserveMfaAttempt(user.email));
     if (wait) {
       await logLogin(user.email, false, "locked", req);
       res.set("Retry-After", String(wait));
@@ -404,8 +432,7 @@ export function createAuthRouter() {
     const recoveryCode = str(req.body?.recoveryCode, 40);
     const ok = recoveryCode ? await MFA.useRecovery(db, user.email, recoveryCode) : (await MFA.useTotp(db, user.email, str(req.body?.code, 20))) !== null;
     if (!ok) {
-      await recordFail(key);
-      await recordFail(mfaFailKey(user.email));
+      await recordFail(key); // ตัวนับต่อบัญชีถูกนับไปแล้วตอนจองสิทธิ์ (reserveMfaAttempt)
       await logLogin(user.email, false, recoveryCode ? "bad_recovery_code" : "bad_mfa_code", req);
       return res.status(400).json({ error: "invalid_code", attemptsLeft: ch.attemptsLeft });
     }

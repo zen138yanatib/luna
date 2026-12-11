@@ -288,6 +288,24 @@ test("รหัสผิดนับเข้าการล็อกบัญ�
   assert.equal((await S.call("POST", "/api/auth/login/mfa", { body: { mfaToken: ch2, code: await app.next() } })).status, 200);
 });
 
+test("เดารหัสพร้อมกันหลายคำขอ (หลาย mfaToken): ตัวนับต่อบัญชีจองก่อนตรวจรหัส → เกิน 5 ครั้งล็อกทันที แม้รหัสถูก", async () => {
+  const { app } = await enroll(S, await S.newUser("burst@x.com"));
+  const tokens = [];
+  for (let i = 0; i < 3; i++) tokens.push((await S.login("burst@x.com")).data.mfaToken);
+  assert.ok(tokens.every(Boolean));
+  const burst = await Promise.all(
+    tokens.flatMap((mfaToken) => Array.from({ length: 4 }, () => S.call("POST", "/api/auth/login/mfa", { body: { mfaToken, code: "000000" } })))
+  );
+  assert.ok(burst.some((r) => r.status === 423), "บางคำขอในชุดต้องถูกล็อกไปแล้ว");
+  assert.ok(burst.filter((r) => r.status === 400).length <= 5, "ได้ลองรหัสจริงไม่เกิน 5 ครั้ง");
+  const fresh = (await S.login("burst@x.com")).data;
+  const r = fresh.mfaToken ? await S.call("POST", "/api/auth/login/mfa", { body: { mfaToken: fresh.mfaToken, code: await app.next() } }) : { status: 423 };
+  assert.equal(r.status, 423, "ล็อกทั้งบัญชี รหัสถูกก็ยังไม่ผ่าน");
+  assert.equal((await S.call("POST", "/api/admin/users/burst@x.com/unlock", { token: adminToken })).status, 200);
+  const again = (await S.login("burst@x.com")).data.mfaToken;
+  assert.equal((await S.call("POST", "/api/auth/login/mfa", { body: { mfaToken: again, code: await app.next() } })).status, 200, "แอดมินปลดล็อกแล้วใช้ได้");
+});
+
 test("รหัสกู้คืน: ล็อกอินแทนรหัสจากแอปได้ · ใช้ได้ครั้งเดียว · สร้างชุดใหม่ต้องใช้รหัสผ่าน + รหัสจากแอป · ชุดเก่าใช้ไม่ได้", async () => {
   const { app, codes } = await enroll(S, await S.newUser("recover@x.com"));
   const ch = (await S.login("recover@x.com")).data.mfaToken;
@@ -367,8 +385,14 @@ test("ADMIN_REQUIRE_MFA=on: แอดมินที่ยังไม่เป�
   const userToken = await s.newUser("plain@x.com");
   assert.equal((await s.call("GET", "/api/admin/overview", { token: userToken })).data.error, "forbidden");
 
+  // เส้นทางผู้ใช้ของตลาดก็ต้องไม่ให้สิทธิ์แอดมิน (เห็นร้านที่ยังไม่อนุมัติ) จนกว่าจะเปิด 2FA
+  const pendingShop = (await s.call("POST", "/api/market/shops", { token: userToken, body: { name: "Pending Moon", category: "crystal" } })).data.shop;
+  assert.ok(pendingShop?.slug);
+  assert.equal((await s.call("GET", `/api/market/shops/${pendingShop.slug}`, { token: t0 })).status, 404, "แอดมินที่ยังไม่มี 2FA เห็นแบบผู้ใช้ทั่วไป");
+
   const { app, token } = await enroll(s, t0, "admin");
   assert.equal((await s.call("GET", "/api/admin/overview", { token })).status, 200);
+  assert.equal((await s.call("GET", `/api/market/shops/${pendingShop.slug}`, { token })).status, 200, "เปิด 2FA แล้วได้สิทธิ์แอดมินคืน");
   // ล็อกอินใหม่ต้องผ่านสองขั้น
   const step1 = await s.login("admin", "admin");
   assert.equal(step1.data.mfaRequired, true);

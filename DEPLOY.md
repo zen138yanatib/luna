@@ -40,8 +40,12 @@ Internet ──443──► caddy ──/api/*, /uploads/*──► backend:8787
 ```bash
 cp .env.example .env
 openssl rand -hex 24        # → ใส่เป็น POSTGRES_PASSWORD (ใช้แค่ a-f0-9 จะได้ไม่ต้อง escape ใน URL)
-nano .env                   # DOMAIN, ACME_EMAIL, POSTGRES_PASSWORD, APP_VERSION
+openssl rand -hex 32        # → ใส่เป็น INTERNAL_API_KEY
+nano .env                   # DOMAIN, ACME_EMAIL, POSTGRES_PASSWORD, INTERNAL_API_KEY, APP_VERSION
 ```
+
+- `INTERNAL_API_KEY` — คีย์ระหว่าง frontend ↔ backend: หน้าร้าน/สินค้าสาธารณะ (เรนเดอร์ที่ server) ได้โควตา rate limit
+  ของตัวเอง ไม่ถูกคนยิงหน้าสุ่ม ๆ ดันจนทุกคนเปิดไม่ได้ (หน้าเว็บจำกัดผู้เยี่ยมชมแต่ละ IP ไว้อีกชั้น `PUBLIC_PAGE_RATE_MAX` = 120/นาที)
 
 - `DOMAIN` — ไม่มี `https://` และไม่มี `/` ท้าย เช่น `selene.example.com`
 - `APP_VERSION` — แนะนำ `git rev-parse --short HEAD` (แสดงในรายงาน error และเป็น release ของ Sentry)

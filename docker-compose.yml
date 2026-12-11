@@ -50,6 +50,7 @@ services:
       TRUST_PROXY: "1" # มี Caddy คั่นหน้า 1 ชั้น
       APP_VERSION: ${APP_VERSION:-dev}
       LOG_FORMAT: json
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?set INTERNAL_API_KEY in .env} # ให้หน้าสาธารณะ (SSR) มีโควตาแยกจากผู้ใช้
     volumes:
       - uploads:/app/uploads
       - backend-data:/app/data # outbox อีเมล (กรณียังไม่ตั้ง SMTP)
@@ -68,6 +69,9 @@ services:
     image: selene-frontend:${APP_VERSION:-latest}
     restart: unless-stopped
     init: true
+    environment:
+      API_INTERNAL_BASE: http://backend:8787 # หน้าสาธารณะ (SSR) เรียก backend ตรงในเครือข่ายภายใน
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY}
     depends_on:
       backend:
         condition: service_healthy
