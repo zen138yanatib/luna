@@ -1,0 +1,90 @@
+<!doctype html>
+<!-- หน้าสำรองตอนออฟไลน์ (sw.js ส่งให้เมื่อเปิดหน้าที่ไม่ได้เก็บไว้) — ไฟล์เดียวจบ ไม่พึ่งอะไรจากเน็ต -->
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#07041a" />
+    <meta name="robots" content="noindex" />
+    <title>Selene · offline</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <style>
+      :root { color-scheme: dark; }
+      html, body { margin: 0; min-height: 100%; }
+      body {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+        box-sizing: border-box;
+        background:
+          radial-gradient(55% 45% at 15% 10%, rgba(139, 92, 246, 0.24) 0%, transparent 70%),
+          radial-gradient(50% 45% at 85% 20%, rgba(236, 72, 153, 0.18) 0%, transparent 70%),
+          radial-gradient(60% 50% at 60% 95%, rgba(168, 85, 247, 0.2) 0%, transparent 70%),
+          #07041a;
+        color: #f3f0ff;
+        font-family: system-ui, -apple-system, "Segoe UI", "Leelawadee UI", "Noto Sans Thai", "PingFang SC", "Hiragino Sans", sans-serif;
+        text-align: center;
+      }
+      .card {
+        max-width: 420px;
+        padding: 36px 28px;
+        border-radius: 24px;
+        background: linear-gradient(160deg, rgba(52, 30, 100, 0.64) 0%, rgba(20, 12, 46, 0.76) 100%);
+        box-shadow: 0 30px 80px rgba(0, 0, 10, 0.7), inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+      }
+      .moon {
+        width: 72px; height: 72px; margin: 0 auto 18px; border-radius: 50%;
+        display: flex; align-items: center; justify-content: center;
+        background: radial-gradient(circle at 30% 25%, #3b2470, #120b2e);
+        box-shadow: 0 8px 24px rgba(139, 92, 246, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+        color: #ffe28a; font-size: 2.2rem;
+      }
+      h1 { margin: 0 0 8px; font-size: 1.45rem; letter-spacing: -0.01em; }
+      p { margin: 0 0 22px; color: #aab0d9; line-height: 1.6; }
+      button {
+        min-height: 46px; padding: 0 26px; border: 0; border-radius: 999px; cursor: pointer;
+        font: inherit; font-weight: 600; color: #fff;
+        background: linear-gradient(120deg, #e65a32 0%, #d63a6c 48%, #7c4ddf 100%);
+        box-shadow: 0 10px 26px rgba(236, 79, 128, 0.4);
+      }
+      .line { display: block; width: 160px; height: 1px; margin: 26px auto 0; opacity: 0.7;
+        background: linear-gradient(90deg, transparent, #ff7a59, #ec4f80, #8b5cf6, #38bdf8, transparent); }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="moon" aria-hidden="true">☾</div>
+      <h1 id="t">ตอนนี้ออฟไลน์อยู่</h1>
+      <p id="b">หน้านี้ต้องใช้อินเทอร์เน็ต — ต่อเน็ตแล้วลองใหม่ หรือเปิด Selene จากหน้าแรกเพื่อใช้ส่วนที่เคยโหลดไว้ เช่น บทสวด</p>
+      <button id="r" type="button">ลองใหม่</button>
+      <span class="line" aria-hidden="true"></span>
+    </main>
+    <script>
+      // ภาษาเดียวกับที่ผู้ใช้เลือกในแอป (tarot_lang) → ไม่งั้นตามเบราว์เซอร์
+      (function () {
+        var T = {
+          en: ["You're offline", "This page needs the internet. Reconnect and try again, or open Selene's home screen to use what's already loaded, like prayers.", "Try again"],
+          zh: ["当前处于离线状态", "此页面需要联网。请连接网络后重试，或打开 Selene 首页使用已加载的内容，例如祈祷文。", "重试"],
+          ja: ["オフラインです", "このページにはインターネット接続が必要です。接続して再試行するか、Selene のホームを開いて読み込み済みの機能（お祈りなど）をご利用ください。", "再試行"]
+        };
+        var l = "";
+        try { l = localStorage.getItem("tarot_lang") || ""; } catch (e) {}
+        if (!/^(th|en|zh|ja)$/.test(l)) {
+          var m = /^(th|en|zh|ja)/.exec(String((navigator.languages || [navigator.language || ""])[0]).toLowerCase());
+          l = m ? m[1] : "th";
+        }
+        if (T[l]) {
+          document.documentElement.lang = l === "zh" ? "zh-Hans" : l;
+          document.getElementById("t").textContent = T[l][0];
+          document.getElementById("b").textContent = T[l][1];
+          document.getElementById("r").textContent = T[l][2];
+          document.title = "Selene · " + T[l][0];
+        }
+        document.getElementById("r").addEventListener("click", function () { location.reload(); });
+        window.addEventListener("online", function () { location.reload(); });
+      })();
+    </script>
+  </body>
+</html>
