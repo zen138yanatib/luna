@@ -8,13 +8,13 @@
 
 ```powershell
 # เทอร์มินัลที่ 1 — เปิดแอปไว้ที่ http://localhost:3000
-cd "D:\Users\zen\project test 1"
+cd "D:\Users\zen\selene"
 npm run dev
 ```
 
 ```powershell
 # เทอร์มินัลที่ 2 — แคปรูป
-cd "D:\Users\zen\project test 1\screenshots"
+cd "D:\Users\zen\selene\screenshots"
 npm install
 node capture.mjs
 ```

@@ -37,19 +37,19 @@
 
 ```powershell
 # 1.1 ติดตั้ง dependency ของ frontend
-cd "D:\Users\zen\project test 1"
+cd "D:\Users\zen\selene"
 npm install
 ```
 
 ```powershell
 # 1.2 ติดตั้ง dependency ของ backend
-cd "D:\Users\zen\project test 1\backend"
+cd "D:\Users\zen\selene\backend"
 npm install
 ```
 
 ```powershell
 # 1.3 สร้างไฟล์ตั้งค่าของ backend จากตัวอย่าง
-cd "D:\Users\zen\project test 1\backend"
+cd "D:\Users\zen\selene\backend"
 Copy-Item .env.example .env
 ```
 
@@ -74,7 +74,7 @@ ANTHROPIC_API_KEY=sk-ant-...
 ### เทอร์มินัลที่ 1 — Backend
 
 ```powershell
-cd "D:\Users\zen\project test 1\backend"
+cd "D:\Users\zen\selene\backend"
 npm run dev
 ```
 
@@ -88,7 +88,7 @@ npm run dev
 ### เทอร์มินัลที่ 2 — Frontend
 
 ```powershell
-cd "D:\Users\zen\project test 1"
+cd "D:\Users\zen\selene"
 npm run dev
 ```
 
@@ -187,7 +187,7 @@ NEXT_PUBLIC_API_BASE=https://api.example.com
 ต้องเปิด `npm run dev` ค้างไว้ก่อน แล้วรันในอีกเทอร์มินัล
 
 ```powershell
-cd "D:\Users\zen\project test 1\screenshots"
+cd "D:\Users\zen\selene\screenshots"
 npm install
 node capture.mjs
 ```

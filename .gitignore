@@ -13,6 +13,13 @@ next-env.d.ts
 
 # local database (JSON store)
 backend/data/db.json
+backend/data/db.json.imported-*
+backend/data/pg/
+backend/data/db.json.tmp
+backend/data/*.corrupt-*
+
+# รูปสินค้าที่ผู้ขายอัปโหลด (ข้อมูลผู้ใช้ ไม่ใช่โค้ด)
+backend/uploads/
 
 # logs
 *.log

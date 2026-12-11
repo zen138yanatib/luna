@@ -63,11 +63,11 @@ const READING =
 const L = {
   th: {
     poker: /ไพ่ป๊อก/, birthday: /วันเกิด/, shuffle: /สับไพ่/,
-    ai: /ให้ AI ทำนาย/, admin: /แอดมิน/, datePrompt: /เลือกวันเกิดของคุณ/, reveal: /ดูดวงของฉัน/,
+    ai: /ให้ AI ทำนาย/, admin: /แอดมิน/, datePrompt: /เลือกวันเกิดของคุณ/, reveal: /ดูดวงของฉัน/, june: "มิถุนายน",
   },
   en: {
     poker: /Playing Cards/, birthday: /Birth Date/, shuffle: /Shuffle Cards/,
-    ai: /Interpret with AI/, admin: /Admin/, datePrompt: /Select your date/, reveal: /Reveal my reading/,
+    ai: /Interpret with AI/, admin: /Admin/, datePrompt: /Select your date/, reveal: /Reveal my reading/, june: "June",
   },
 }[LANG];
 
@@ -78,13 +78,16 @@ async function shot(browser, theme, outDir, s) {
   await ctx.addInitScript(([theme, lang, loggedIn]) => {
     localStorage.setItem("tarot_theme", theme);
     localStorage.setItem("tarot_lang", lang);
-    if (loggedIn) {
-      localStorage.setItem("selene_access", "demo-token");
-      localStorage.setItem("selene_refresh", "demo-refresh");
-    }
+    // ล็อกอินแล้ว = มีป้าย session → หน้าเว็บจะขอ token จาก /api/auth/refresh (จำลองไว้ด้านล่าง)
+    if (loggedIn) localStorage.setItem("selene_session", "1");
   }, [theme, LANG, s.loggedIn]);
 
   // จำลอง API ทั้งหมด (ไม่ต้องมี backend จริง)
+  await ctx.route("**/api/auth/refresh", (r) =>
+    s.loggedIn
+      ? r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ accessToken: "demo-token", user: ADMIN_USER }) })
+      : r.fulfill({ status: 401, contentType: "application/json", body: '{"error":"invalid_refresh"}' })
+  );
   await ctx.route("**/api/auth/me", (r) =>
     s.loggedIn
       ? r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ user: ADMIN_USER }) })
@@ -128,8 +131,11 @@ async function birthday(p) {
   await p.waitForTimeout(300);
   await p.getByRole("button", { name: L.datePrompt }).click();
   await p.waitForTimeout(300);
-  await p.getByLabel("Year", { exact: true }).selectOption("2000");
-  await p.getByLabel("Month", { exact: true }).selectOption("5"); // มิถุนายน (0-based)
+  // ตัวเลือกเดือน/ปีเป็นแบบเข้าธีม (ไม่ใช่ <select>) — กดเปิดแล้วเลือกตัวเลือก
+  await p.getByRole("combobox", { name: "Year" }).click();
+  await p.getByRole("option", { name: "2000", exact: true }).click();
+  await p.getByRole("combobox", { name: "Month" }).click();
+  await p.getByRole("option", { name: L.june, exact: true }).click();
   await p.getByRole("button", { name: "15", exact: true }).click();
   await p.getByRole("button", { name: L.reveal }).click();
   await p.waitForTimeout(700);
