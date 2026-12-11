@@ -4,10 +4,11 @@
    ภาพรวม/ยอดเงิน · อนุมัติ-ระงับร้าน · ตัดสินข้อพิพาท · จัดการรายงาน · โอนเงินถอน · audit log */
 
 import { useCallback, useEffect, useState } from "react";
+import { Inbox } from "lucide-react";
 import { market } from "@/lib/marketApi";
 import { errorText } from "@/lib/marketText";
 import { categoryLabel, useMarket, useMarketText } from "@/context/MarketContext";
-import { Badge, Button, Card, Empty, Input, Loading, Notice, Tabs, Tokens, fmtDate, shortId } from "./ui";
+import { Badge, Button, Card, Empty, Input, Loading, Notice, Stat, Tabs, Tokens, fmtDate, shortId } from "./ui";
 
 // แถวที่มีช่องเหตุผล + ปุ่มการกระทำหลายปุ่ม
 function Decide({ actions, onAct, needNote = [] }) {
@@ -84,15 +85,6 @@ function useList(fetcher, deps) {
   return { rows, err, load, setErr };
 }
 
-function Stat({ label, value, tone = "text-ink" }) {
-  return (
-    <div className="flex-1 basis-[130px] rounded-2xl border border-cream-deep bg-card-bg p-3 text-center">
-      <span className={`block font-display text-[1.5rem] ${tone}`}>{value}</span>
-      <span className="text-[.8rem] text-ink-soft">{label}</span>
-    </div>
-  );
-}
-
 function Stats() {
   const { m } = useMarketText();
   const { rows: s, err } = useList(() => market.admin.stats(), []);
@@ -111,17 +103,17 @@ function Stats() {
         <Stat label={m.pendingPayouts} value={s.pendingPayouts} />
       </div>
       <Card className="p-4">
-        <p className="mb-3 text-left text-[.85rem] text-ink-soft">{m.gmv} · 14d</p>
+        <p className="mb-3 text-left text-sm2 text-ink-soft">{m.gmv} · 14d</p>
         <div className="flex h-[140px] items-end gap-1.5">
           {s.daily.map((d) => (
             <div key={d.date} className="flex flex-1 flex-col items-center justify-end gap-1" title={`${d.date}: ${d.gmv} (${d.orders})`}>
-              <div className="w-full rounded-t-[6px] bg-bar-poker" style={{ height: `${Math.max(2, (d.gmv / max) * 110)}px` }} />
-              <span className="text-[.62rem] text-ink-soft">{d.date.slice(8)}</span>
+              <div className="w-full rounded-t-[6px]" style={{ height: `${Math.max(2, (d.gmv / max) * 110)}px`, background: "linear-gradient(180deg,#38bdf8,#4f46e5)" }} />
+              <span className="text-[.66rem] text-ink-soft">{d.date.slice(8)}</span>
             </div>
           ))}
         </div>
       </Card>
-      <Card className="grid grid-cols-2 gap-x-4 gap-y-1 p-4 text-left text-[.85rem] sm:grid-cols-3">
+      <Card className="grid grid-cols-2 gap-x-4 gap-y-1 p-4 text-left text-sm2 sm:grid-cols-3">
         {Object.entries(s.orders).map(([k, v]) => (
           <span key={k} className="text-ink-soft">
             {m.status[k] || k}: <span className="text-ink">{v}</span>
@@ -151,19 +143,19 @@ function Shops({ onChange }) {
       {!rows ? (
         <Loading text={m.loading} />
       ) : !rows.shops.length ? (
-        <Empty>{m.nothingHere}</Empty>
+        <Empty icon={Inbox}>{m.nothingHere}</Empty>
       ) : (
         rows.shops.map((s) => (
           <Card key={s.id} className="flex flex-col gap-2 p-4 text-left">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-display text-ink">{s.name}</span>
               <Badge status={s.status}>{s.status}</Badge>
-              <span className="text-[.8rem] text-ink-soft">
+              <span className="text-caption text-ink-soft">
                 {categoryLabel(meta, s.category, lang)} · {s.ownerEmail} · {fmtDate(s.createdAt, lang)} · {s.productCount} items
               </span>
             </div>
-            {s.description && <p className="whitespace-pre-line text-[.9rem] text-ink">{s.description}</p>}
-            {s.statusReason && <p className="text-[.85rem] text-rev">{s.statusReason}</p>}
+            {s.description && <p className="whitespace-pre-line text-sm2 text-ink">{s.description}</p>}
+            {s.statusReason && <p className="text-sm2 text-rev">{s.statusReason}</p>}
             {s.status === "pending" && (
               <Decide needNote={["reject"]} onAct={(a, n) => act(s.id, a, n)} actions={[["approve", m.approve, "primary"], ["reject", m.reject, "danger"]]} />
             )}
@@ -190,27 +182,27 @@ function Disputes({ onChange }) {
       <HistTabs value={status} onChange={setStatus} options={["open", "resolved_refund", "resolved_release"]} />
       <Notice type="error">{err}</Notice>
       {!rows && <Loading text={m.loading} />}
-      {rows && !rows.disputes.length && <Empty>{m.nothingHere}</Empty>}
+      {rows && !rows.disputes.length && <Empty icon={Inbox}>{m.nothingHere}</Empty>}
       {rows?.disputes.map((d) => (
         <Card key={d.id} className="flex flex-col gap-2 p-4 text-left">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-display text-ink">#{shortId(d.orderId)}</span>
             <Badge status="disputed">{m.disputeReasons[d.reason] || d.reason}</Badge>
             {d.order && (
-              <span className="text-[.82rem] text-ink-soft">
+              <span className="text-sm2 text-ink-soft">
                 {d.order.shop?.name} · {d.order.buyerEmail} · <Tokens n={d.order.subtotal} />
               </span>
             )}
           </div>
-          <p className="whitespace-pre-line text-[.9rem] text-ink">{d.detail}</p>
+          <p className="whitespace-pre-line text-sm2 text-ink">{d.detail}</p>
           {d.sellerResponse && (
-            <p className="whitespace-pre-line rounded-[12px] bg-surface-soft p-2 text-[.88rem] text-ink">
+            <p className="whitespace-pre-line rounded-[16px] bg-raised/70 p-2 text-sm2 text-ink">
               <span className="text-ink-soft">{m.sellerResponse}: </span>
               {d.sellerResponse}
             </p>
           )}
           {d.order && (
-            <p className="text-[.8rem] text-ink-soft">
+            <p className="text-caption text-ink-soft">
               {d.order.history.map((h) => `${m.status[h.status]} ${fmtDate(h.at, lang)}`).join(" → ")}
               {d.order.trackingNo && ` · ${m.trackingNo}: ${d.order.trackingNo}`}
             </p>
@@ -241,19 +233,19 @@ function Reports({ onChange }) {
       <HistTabs value={status} onChange={setStatus} options={["open", "actioned", "dismissed"]} />
       <Notice type="error">{err}</Notice>
       {!rows && <Loading text={m.loading} />}
-      {rows && !rows.reports.length && <Empty>{m.nothingHere}</Empty>}
+      {rows && !rows.reports.length && <Empty icon={Inbox}>{m.nothingHere}</Empty>}
       {rows?.reports.map((r) => (
         <Card key={r.id} className="flex flex-col gap-2 p-4 text-left">
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => go("product", r.productId)} className="font-display text-ink hover:text-accent-deep">
+            <button type="button" onClick={() => go("product", r.productId)} className="font-display text-ink hover:underline">
               {r.product?.title || r.productId}
             </button>
             <Badge status="open">{m.reportReasons[r.reason] || r.reason}</Badge>
-            <span className="text-[.8rem] text-ink-soft">
+            <span className="text-caption text-ink-soft">
               {r.shop?.name} · {r.reporterEmail} · {fmtDate(r.createdAt, lang)}
             </span>
           </div>
-          {r.detail && <p className="text-[.9rem] text-ink">{r.detail}</p>}
+          {r.detail && <p className="text-sm2 text-ink">{r.detail}</p>}
           {r.status === "open" ? (
             <Decide onAct={(a, n) => act(r.id, a, n)} actions={[["dismiss", m.dismiss], ["remove", m.removeListing, "danger"]]} />
           ) : (
@@ -279,17 +271,17 @@ function Payouts({ onChange }) {
       <HistTabs value={status} onChange={setStatus} options={["requested", "paid", "rejected"]} />
       <Notice type="error">{err}</Notice>
       {!rows && <Loading text={m.loading} />}
-      {rows && !rows.payouts.length && <Empty>{m.nothingHere}</Empty>}
+      {rows && !rows.payouts.length && <Empty icon={Inbox}>{m.nothingHere}</Empty>}
       {rows?.payouts.map((p) => (
         <Card key={p.id} className="flex flex-col gap-2 p-4 text-left">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-display text-ink">{p.shop?.name}</span>
-            <Tokens n={p.amount} className="font-display text-[1.2rem] text-ink" />
+            <Tokens n={p.amount} className="font-display text-h2 text-ink" />
           </div>
-          <p className="text-[.88rem] text-ink">
+          <p className="text-sm2 text-ink">
             {p.payoutInfo?.bankName} · {p.payoutInfo?.accountName} · <span className="font-mono">{p.payoutInfo?.accountNo}</span>
           </p>
-          <p className="text-[.8rem] text-ink-soft">
+          <p className="text-caption text-ink-soft">
             {p.requestedBy} · {fmtDate(p.createdAt, lang)}
           </p>
           {p.status === "requested" ? (
@@ -308,16 +300,16 @@ function Audit() {
   const { rows, err } = useList(() => market.admin.audit(), []);
   if (err) return <Notice type="error">{err}</Notice>;
   if (!rows) return <Loading text={m.loading} />;
-  if (!rows.audit.length) return <Empty>{m.nothingHere}</Empty>;
+  if (!rows.audit.length) return <Empty icon={Inbox}>{m.nothingHere}</Empty>;
   return (
     <Card className="overflow-x-auto p-2">
-      <table className="w-full text-left text-[.82rem]">
+      <table className="w-full text-left text-sm2">
         <tbody>
           {rows.audit.map((a) => (
-            <tr key={a.id} className="border-b border-cream-deep last:border-0">
+            <tr key={a.id} className="border-b border-line last:border-0">
               <td className="whitespace-nowrap px-2 py-1.5 text-ink-soft">{fmtDate(a.at, lang)}</td>
               <td className="px-2 py-1.5 text-ink">{a.actor}</td>
-              <td className="px-2 py-1.5 font-mono text-accent-deep">{a.action}</td>
+              <td className="px-2 py-1.5 font-mono text-[#7c4ddf] dark:text-[#c4b5fd]">{a.action}</td>
               <td className="px-2 py-1.5 font-mono text-ink-soft">{a.target}</td>
               <td className="px-2 py-1.5 text-ink-soft">
                 {Object.entries(a.detail || {})
@@ -338,7 +330,7 @@ function Resolution({ by, note, at }) {
   const { lang } = useMarketText();
   if (!by && !note) return null;
   return (
-    <p className="rounded-[12px] bg-surface-soft px-3 py-2 text-[.84rem] text-ink-soft">
+    <p className="rounded-[16px] bg-raised/70 px-3 py-2 text-sm2 text-ink-soft">
       {by && <span className="text-ink">{by}</span>}
       {at && <> · {fmtDate(at, lang)}</>}
       {note && <span className="block italic">“{note}”</span>}

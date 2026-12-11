@@ -8,7 +8,8 @@ import { market } from "@/lib/marketApi";
 import { errorText } from "@/lib/marketText";
 import { useMarket, useMarketText } from "@/context/MarketContext";
 import { useWallet } from "@/context/WalletContext";
-import { Badge, Button, Card, ConfirmButton, Empty, Field, Input, Loading, Notice, Select, Textarea, Tokens, fmtDate, shortId } from "./ui";
+import { ChevronRight, Copy, ExternalLink, Package, Receipt, Star, Truck } from "lucide-react";
+import { Badge, Button, Card, ConfirmButton, Empty, Field, Input, Loading, Notice, Select, Textarea, Tokens, fmtDate, shortId, useUiText } from "./ui";
 
 export function OrderRow({ o, onOpen }) {
   const { m, lang } = useMarketText();
@@ -16,11 +17,14 @@ export function OrderRow({ o, onOpen }) {
     <button
       type="button"
       onClick={onOpen}
-      className="flex w-full items-center gap-3 rounded-[16px] border border-cream-deep bg-card-bg p-3 text-left shadow-chip transition-transform hover:-translate-y-px"
+      className="group flex w-full items-center gap-3.5 rounded-[20px] bg-card-bg p-3.5 text-left shadow-e1 outline-none backdrop-blur-xl transition-[box-shadow,transform] duration-200 hover:shadow-e2 motion-safe:hover:-translate-y-px"
     >
+      <span aria-hidden="true" className="flex h-12 w-12 flex-none items-center justify-center rounded-[16px] bg-hover text-ink-soft">
+        <Package className="h-5 w-5" strokeWidth={1.8} />
+      </span>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-display text-ink">#{shortId(o.id)}</span>
+          <span className="font-medium tabular-nums text-ink">#{shortId(o.id)}</span>
           <Badge status={o.status}>{m.status[o.status]}</Badge>
           {o.return && ["requested", "approved", "shipped_back"].includes(o.return.status) && (
             <Badge status="disputed">
@@ -28,12 +32,13 @@ export function OrderRow({ o, onOpen }) {
             </Badge>
           )}
         </div>
-        <p className="truncate text-[.85rem] text-ink-soft">
-          {o.shop?.name} · {o.items.map((i) => `${i.title} ×${i.qty}`).join(", ")}
+        <p className="mt-0.5 truncate text-sm2 text-ink">
+          {o.shop?.name} <span className="text-ink-soft">· {o.items.map((i) => `${i.title} ×${i.qty}`).join(", ")}</span>
         </p>
-        <p className="text-[.78rem] text-ink-soft">{fmtDate(o.createdAt, lang)}</p>
+        <p className="text-caption text-ink-soft">{fmtDate(o.createdAt, lang)}</p>
       </div>
-      <Tokens n={o.total ?? o.subtotal} className="font-display text-ink" />
+      <Tokens n={o.total ?? o.subtotal} className="font-semibold text-ink" />
+      <ChevronRight aria-hidden="true" className="h-4 w-4 flex-none text-ink-soft transition-transform group-hover:translate-x-0.5" strokeWidth={2} />
     </button>
   );
 }
@@ -41,6 +46,7 @@ export function OrderRow({ o, onOpen }) {
 export default function OrdersView() {
   const { go } = useMarket();
   const { m, lang } = useMarketText();
+  const u = useUiText();
   const [orders, setOrders] = useState(null);
   const [err, setErr] = useState("");
 
@@ -59,9 +65,22 @@ export default function OrdersView() {
 
   if (err) return <Notice type="error">{err}</Notice>;
   if (!orders) return <Loading text={m.loading} />;
-  if (!orders.length) return <Empty>{m.noOrders}</Empty>;
+  if (!orders.length)
+    return (
+      <Empty
+        icon={Receipt}
+        title={u.emptyTitle}
+        action={
+          <Button onClick={() => go("browse")} className="mt-1">
+            {u.browse}
+          </Button>
+        }
+      >
+        {m.noOrders}
+      </Empty>
+    );
   return (
-    <div className="flex flex-col gap-2.5">
+    <div className="mx-auto flex w-full max-w-[760px] flex-col gap-2.5">
       {orders.map((o) => (
         <OrderRow key={o.id} o={o} onOpen={() => go("order", o.id)} />
       ))}
@@ -71,7 +90,7 @@ export default function OrdersView() {
 
 function StarPicker({ value, onChange }) {
   return (
-    <div className="flex gap-1" role="radiogroup">
+    <div className="-ml-2 flex" role="radiogroup">
       {[1, 2, 3, 4, 5].map((n) => (
         <button
           key={n}
@@ -80,9 +99,9 @@ function StarPicker({ value, onChange }) {
           aria-checked={value === n}
           aria-label={`${n}`}
           onClick={() => onChange(n)}
-          className={`text-[1.7rem] leading-none transition-transform hover:scale-110 ${n <= value ? "text-gold" : "text-cream-deep"}`}
+          className="flex h-11 w-11 items-center justify-center rounded-full outline-none transition-transform hover:scale-110"
         >
-          ★
+          <Star aria-hidden="true" className={`h-7 w-7 ${n <= value ? "fill-gold text-gold" : "text-line-strong"}`} strokeWidth={1.6} />
         </button>
       ))}
     </div>
@@ -100,8 +119,8 @@ function ReviewForm({ order, onDone }) {
     else setErr(errorText(lang, r));
   }
   return (
-    <Card className="flex flex-col gap-2 p-4">
-      <h4 className="font-display text-ink">{m.actions.review}</h4>
+    <Card className="flex flex-col gap-3 p-5">
+      <h3 className="font-display text-h3 text-ink">{m.actions.review}</h3>
       <StarPicker value={rating} onChange={setRating} />
       <Textarea placeholder={m.comment} maxLength={1000} value={comment} onChange={(e) => setComment(e.target.value)} />
       <Notice type="error">{err}</Notice>
@@ -124,8 +143,8 @@ function DisputeForm({ order, onDone, onCancel }) {
     else setErr(errorText(lang, r));
   }
   return (
-    <Card className="flex flex-col gap-2 p-4">
-      <h4 className="font-display text-ink">{m.disputeTitle}</h4>
+    <Card className="flex flex-col gap-3 p-5">
+      <h3 className="font-display text-h3 text-ink">{m.disputeTitle}</h3>
       <Select value={reason} onChange={(e) => setReason(e.target.value)}>
         <option value="">—</option>
         {(meta?.disputeReasons || []).map((k) => (
@@ -163,17 +182,17 @@ function DisputeBox({ order, onChanged }) {
   }
 
   return (
-    <Card className="flex flex-col gap-2 border-rev p-4">
+    <Card className="flex flex-col gap-2 p-5 ring-1 ring-rev/40">
       <div className="flex items-center gap-2">
-        <h4 className="font-display text-ink">{m.disputeTitle}</h4>
+        <h3 className="font-display text-h3 text-ink">{m.disputeTitle}</h3>
         <Badge status={d.status === "open" ? "disputed" : "completed"}>{m.disputeReasons[d.reason] || d.reason}</Badge>
       </div>
       {d.status === "open" && <Notice>{m.disputeOpen}</Notice>}
-      <p className="whitespace-pre-line text-[.92rem] text-ink">{d.detail}</p>
+      <p className="whitespace-pre-line text-sm2 text-ink">{d.detail}</p>
       {d.sellerResponse && (
-        <div className="rounded-[12px] bg-surface-soft p-3">
-          <p className="text-[.8rem] text-ink-soft">{m.sellerResponse}</p>
-          <p className="whitespace-pre-line text-[.92rem] text-ink">{d.sellerResponse}</p>
+        <div className="rounded-[16px] bg-raised/70 p-3">
+          <p className="text-caption text-ink-soft">{m.sellerResponse}</p>
+          <p className="whitespace-pre-line text-sm2 text-ink">{d.sellerResponse}</p>
         </div>
       )}
       {isSeller && d.status === "open" && !d.sellerResponse && (
@@ -186,7 +205,7 @@ function DisputeBox({ order, onChanged }) {
         </>
       )}
       {d.resolution && (
-        <p className="text-[.88rem] text-ink-soft">
+        <p className="text-sm2 text-ink-soft">
           {m.resolution}: {d.resolution} ({fmtDate(d.resolvedAt, lang)})
         </p>
       )}
@@ -209,15 +228,19 @@ function TrackingBox({ tracking }) {
     }
   }
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-[12px] bg-surface-soft p-3 text-[.9rem]">
-      <span className="text-ink-soft">🚚 {tracking.carrierName || m.carrier}</span>
+    <div className="flex flex-wrap items-center gap-2 rounded-[16px] bg-raised/70 p-3 text-sm2">
+      <span className="flex items-center gap-1.5 text-ink-soft">
+        <Truck aria-hidden="true" className="h-4 w-4" strokeWidth={1.9} />
+        {tracking.carrierName || m.carrier}
+      </span>
       <span className="font-mono text-ink">{tracking.trackingNo}</span>
-      <button type="button" onClick={copy} className="rounded-full border border-cream-deep px-2.5 py-0.5 text-[.78rem] text-ink-soft hover:text-ink">
+      <Button size="sm" variant="soft" icon={Copy} onClick={copy}>
         {copied ? m.copied : m.copy}
-      </button>
+      </Button>
       {tracking.trackingPage && (
-        <a href={tracking.trackingPage} target="_blank" rel="noopener noreferrer" className="text-[.82rem] text-accent-deep underline-offset-2 hover:underline">
-          {m.trackOn(tracking.carrierName)} ↗
+        <a href={tracking.trackingPage} target="_blank" rel="noopener noreferrer" className="text-sm2 text-[#7c4ddf] dark:text-[#c4b5fd] underline-offset-2 hover:underline">
+          {m.trackOn(tracking.carrierName)}
+          <ExternalLink aria-hidden="true" className="ml-1 inline h-3.5 w-3.5 align-[-2px]" strokeWidth={2} />
         </a>
       )}
     </div>
@@ -272,21 +295,21 @@ function ReturnForm({ order, onDone, onCancel }) {
   }
 
   return (
-    <Card className="flex flex-col gap-3 p-4">
-      <h4 className="font-display text-ink">{m.returnTitle}</h4>
+    <Card className="flex flex-col gap-3 p-5">
+      <h3 className="font-display text-h3 text-ink">{m.returnTitle}</h3>
       <div className="flex flex-col gap-1.5">
         {types.map((t) => (
-          <label key={t} className="flex items-center gap-2 text-[.9rem] text-ink">
-            <input type="radio" name="rtype" className="accent-[#ec4f80]" checked={type === t} onChange={() => setType(t)} />
+          <label key={t} className="flex items-center gap-2 text-sm2 text-ink">
+            <input type="radio" name="rtype" className="accent-[#4f46e5]" checked={type === t} onChange={() => setType(t)} />
             {m.returnTypes[t]}
           </label>
         ))}
       </div>
       <div>
-        <p className="mb-1 text-[.85rem] text-ink-soft">{m.returnPick}</p>
-        <ul className="flex flex-col divide-y divide-cream-deep rounded-[12px] border border-cream-deep bg-card-bg px-3">
+        <p className="mb-1 text-sm2 text-ink-soft">{m.returnPick}</p>
+        <ul className="flex flex-col divide-y divide-line rounded-[16px] border border-line bg-card-bg px-3">
           {order.items.map((i) => (
-            <li key={i.id} className="flex items-center justify-between gap-3 py-2 text-[.9rem]">
+            <li key={i.id} className="flex items-center justify-between gap-3 py-2 text-sm2">
               <span className="min-w-0 text-ink">
                 {i.title}
                 {i.variantName && <span className="text-ink-soft"> · {i.variantName}</span>}
@@ -313,7 +336,7 @@ function ReturnForm({ order, onDone, onCancel }) {
       <Textarea placeholder={m.disputeDetail} maxLength={2000} value={detail} onChange={(e) => setDetail(e.target.value)} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-display text-ink">{m.returnAmount(refund)}</span>
-        <span className="text-[.78rem] text-ink-soft">{m.returnShipNote}</span>
+        <span className="text-caption text-ink-soft">{m.returnShipNote}</span>
       </div>
       <Notice type="error">{err}</Notice>
       <div className="flex justify-end gap-2">
@@ -349,13 +372,13 @@ function ReturnBox({ order, onChanged }) {
 
   const tone = ret.status === "refunded" ? "completed" : ret.status === "rejected" ? "rejected" : ret.status === "cancelled" ? "cancelled" : "pending";
   return (
-    <Card className="flex flex-col gap-2 p-4">
+    <Card className="flex flex-col gap-3 p-5">
       <div className="flex flex-wrap items-center gap-2">
-        <h4 className="font-display text-ink">{m.returnTitle}</h4>
+        <h3 className="font-display text-h3 text-ink">{m.returnTitle}</h3>
         <Badge status={tone}>{m.returnStatus[ret.status]}</Badge>
-        <span className="text-[.82rem] text-ink-soft">{m.returnTypes[ret.type]}</span>
+        <span className="text-sm2 text-ink-soft">{m.returnTypes[ret.type]}</span>
       </div>
-      <ul className="text-[.88rem] text-ink">
+      <ul className="text-sm2 text-ink">
         {ret.items.map((l) => (
           <li key={l.orderItemId}>
             {l.title}
@@ -363,13 +386,13 @@ function ReturnBox({ order, onChanged }) {
           </li>
         ))}
       </ul>
-      <p className="text-[.88rem] text-ink-soft">
+      <p className="text-sm2 text-ink-soft">
         {m.returnReasons[ret.reason] || ret.reason} — <span className="whitespace-pre-line text-ink">{ret.detail}</span>
       </p>
       <p className="font-display text-ink">{m.returnAmount(ret.amount + ret.shippingRefund)}</p>
-      {ret.sellerNote && <p className="rounded-[12px] bg-surface-soft p-2 text-[.86rem] text-ink">{ret.sellerNote}</p>}
+      {ret.sellerNote && <p className="rounded-[16px] bg-raised/70 p-2 text-sm2 text-ink">{ret.sellerNote}</p>}
       {ret.tracking && <TrackingBox tracking={ret.tracking} />}
-      {ret.dueAt && <p className="text-[.8rem] text-ink-soft">{m.returnDue(fmtDate(ret.dueAt, lang))}</p>}
+      {ret.dueAt && <p className="text-caption text-ink-soft">{m.returnDue(fmtDate(ret.dueAt, lang))}</p>}
       {ret.status === "rejected" && order.roles.includes("buyer") && <Notice>{m.returnRejectedHint}</Notice>}
 
       {ret.actions.includes("ship") && <CarrierFields value={ship} onChange={setShip} />}
@@ -452,20 +475,20 @@ export function OrderDetail({ id }) {
   const buttons = order.actions.filter((a) => !["dispute", "review", "return"].includes(a));
 
   return (
-    <div className="flex flex-col gap-4 text-left">
-      <Card className="flex flex-col gap-3 p-4">
+    <div className="mx-auto flex w-full max-w-[760px] flex-col gap-4 text-left">
+      <Card className="flex flex-col gap-4 p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-display text-[1.3rem] text-ink">
+          <h2 className="font-display text-h2 tabular-nums text-ink">
             {m.orderNo} #{shortId(order.id)}
           </h2>
           <Badge status={order.status}>{m.status[order.status]}</Badge>
         </div>
-        <p className="text-[.85rem] text-ink-soft">
+        <p className="text-sm2 text-ink-soft">
           {order.shop?.name} · {fmtDate(order.createdAt, lang)}
           {(isSeller || isAdmin) && ` · ${m.buyer}: ${isAdmin && order.buyerEmail ? order.buyerEmail : order.buyer}`}
         </p>
 
-        <ul className="flex flex-col divide-y divide-cream-deep">
+        <ul className="flex flex-col divide-y divide-line">
           {order.items.map((it) => (
             <li key={it.id} className="flex items-center justify-between gap-3 py-2">
               <span className="text-ink">
@@ -477,7 +500,7 @@ export function OrderDetail({ id }) {
           ))}
         </ul>
 
-        <div className="flex flex-col gap-1 border-t border-cream-deep pt-2 text-[.92rem]">
+        <div className="flex flex-col gap-1 border-t border-line pt-2 text-sm2">
           {order.needsShipping && (
             <div className="flex justify-between text-ink-soft">
               <span>
@@ -489,7 +512,7 @@ export function OrderDetail({ id }) {
           )}
           <div className="flex justify-between">
             <span className="text-ink-soft">{m.grandTotal}</span>
-            <Tokens n={order.total ?? order.subtotal} className="font-display text-[1.1rem] text-ink" />
+            <Tokens n={order.total ?? order.subtotal} className="font-display text-h2 text-ink" />
           </div>
           {order.refundedAmount > 0 && (
             <div className="flex justify-between text-ok">
@@ -516,8 +539,8 @@ export function OrderDetail({ id }) {
         </div>
 
         {order.shipping && (isSeller || isBuyer || isAdmin) && (
-          <div className="rounded-[12px] bg-surface-soft p-3 text-[.9rem]">
-            <p className="text-[.8rem] text-ink-soft">{m.shipping}</p>
+          <div className="rounded-[16px] bg-raised/70 p-3 text-sm2">
+            <p className="text-caption text-ink-soft">{m.shipping}</p>
             <p className="text-ink">
               {order.shipping.name} · {order.shipping.phone}
             </p>
@@ -527,7 +550,7 @@ export function OrderDetail({ id }) {
           </div>
         )}
         <TrackingBox tracking={order.tracking} />
-        {order.note && <p className="whitespace-pre-line text-[.9rem] italic text-ink-soft">“{order.note}”</p>}
+        {order.note && <p className="whitespace-pre-line text-sm2 italic text-ink-soft">“{order.note}”</p>}
         {order.autoCancelAt && <Notice>{m.autoCancel(fmtDate(order.autoCancelAt, lang))}</Notice>}
         {order.autoCompleteAt && isBuyer && <Notice>{m.autoComplete(fmtDate(order.autoCompleteAt, lang))}</Notice>}
 
@@ -588,23 +611,27 @@ export function OrderDetail({ id }) {
       <DisputeBox order={order} onChanged={load} />
       {order.actions.includes("review") && <ReviewForm order={order} onDone={load} />}
       {order.review && (
-        <Card className="p-4">
-          <p className="text-[.85rem] text-ink-soft">{m.yourReview}</p>
-          <p className="text-gold">{"★".repeat(order.review.rating)}</p>
+        <Card className="p-5">
+          <p className="text-sm2 text-ink-soft">{m.yourReview}</p>
+          <p className="my-1 flex gap-0.5" role="img" aria-label={`${order.review.rating} / 5`}>
+            {Array.from({ length: 5 }, (_, i) => (
+              <Star key={i} aria-hidden="true" className={`h-4 w-4 ${i < order.review.rating ? "fill-gold text-gold" : "text-line-strong"}`} strokeWidth={1.8} />
+            ))}
+          </p>
           {order.review.comment && <p className="text-ink">{order.review.comment}</p>}
         </Card>
       )}
 
       <section>
-        <h3 className="mb-2 font-display text-ink">{m.history}</h3>
-        <ol className="flex flex-col gap-2 border-l-2 border-cream-deep pl-4">
+        <h3 className="mb-3 font-display text-h3 text-ink">{m.history}</h3>
+        <ol className="ml-1.5 flex flex-col gap-3 border-l-2 border-line pl-5">
           {order.history.map((h, i) => (
-            <li key={i} className="relative text-[.88rem]">
-              <span className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full bg-gold" aria-hidden="true" />
+            <li key={i} className="relative text-sm2">
+              <span className={`absolute -left-[27px] top-1 h-3 w-3 rounded-full ${i === order.history.length - 1 ? "bg-[#4f46e5]" : "bg-line-strong"}`} aria-hidden="true" />
               <span className="text-ink">{m.status[h.status]}</span>
               <span className="text-ink-soft"> · {fmtDate(h.at, lang)}</span>
               {h.note && <span className="block text-ink-soft">{noteText(h.note)}</span>}
-              {isAdmin && h.by && <span className="block text-[.75rem] text-ink-soft">by {h.by}</span>}
+              {isAdmin && h.by && <span className="block text-caption text-ink-soft">by {h.by}</span>}
             </li>
           ))}
         </ol>
@@ -636,7 +663,7 @@ export function ShopOrders() {
 
   return (
     <div className="flex flex-col gap-3">
-      <Select className="sm:w-60" value={status} onChange={(e) => setStatus(e.target.value)}>
+      <Select className="sm:w-60" aria-label={m.filterAll} value={status} onChange={(e) => setStatus(e.target.value)}>
         <option value="">{m.filterAll}</option>
         {Object.entries(m.status).map(([k, v]) => (
           <option key={k} value={k}>
@@ -650,7 +677,7 @@ export function ShopOrders() {
       ) : orders.length ? (
         orders.map((o) => <OrderRow key={o.id} o={o} onOpen={() => go("order", o.id)} />)
       ) : (
-        <Empty>{m.noOrders}</Empty>
+        <Empty icon={Receipt}>{m.noOrders}</Empty>
       )}
     </div>
   );

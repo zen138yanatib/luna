@@ -11,6 +11,7 @@ import { useApp } from "@/context/AppContext";
 import { useAiModel } from "@/context/ConfigContext";
 import { categoryLabel, useMarket, useMarketText } from "@/context/MarketContext";
 import { ShopOrders } from "./OrdersView";
+import { CircleDollarSign, Clock, Hourglass, Package, PackageOpen, Pencil, Plus, TriangleAlert, Truck, Wallet, CircleCheck, ImagePlus, Sparkles, X } from "lucide-react";
 import {
   Badge,
   Button,
@@ -23,11 +24,13 @@ import {
   Notice,
   ProductImage,
   Select,
+  Stat,
   Tabs,
   Textarea,
   Tokens,
   fmtDate,
 } from "./ui";
+import { IconButton } from "../ui/kit";
 
 function CategorySelect({ value, onChange }) {
   const { meta } = useMarket();
@@ -64,8 +67,8 @@ function ApplyForm({ shop }) {
 
   return (
     <Card className="mx-auto flex w-full max-w-[520px] flex-col gap-3 p-5 text-left">
-      <h2 className="font-display text-[1.4rem] text-ink">{m.becomeSeller}</h2>
-      <p className="text-[.92rem] text-ink-soft">{m.becomeSellerHint}</p>
+      <h2 className="font-display text-h2 text-ink">{m.becomeSeller}</h2>
+      <p className="text-sm2 text-ink-soft">{m.becomeSellerHint}</p>
       {shop?.status === "rejected" && (
         <Notice type="error">
           {m.shopStatus.rejected}
@@ -100,10 +103,10 @@ function VariantsEditor({ rows, onChange, isProduct }) {
   const { m } = useMarketText();
   const set = (i, k) => (e) => onChange(rows.map((r, j) => (j === i ? { ...r, [k]: e.target.value } : r)));
   return (
-    <div className="flex flex-col gap-2 rounded-[14px] border border-cream-deep bg-surface-soft p-3 sm:col-span-2">
+    <div className="flex flex-col gap-2 rounded-[14px] border border-line bg-raised/70 p-3 sm:col-span-2">
       <div>
         <span className="font-display text-[.98rem] text-ink">{m.variantsTitle}</span>
-        <p className="text-[.78rem] text-ink-soft">{m.variantsHint}</p>
+        <p className="text-caption text-ink-soft">{m.variantsHint}</p>
       </div>
       {rows.map((r, i) => (
         <div key={r.id || `new-${i}`} className="grid grid-cols-2 items-end gap-2 sm:grid-cols-[2fr_1fr_1fr_1fr_auto]">
@@ -159,18 +162,14 @@ function AiWriter({ form, onWritten }) {
   if (!open)
     return (
       <div className="sm:col-span-2">
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="rounded-full border border-gold bg-card-bg px-3.5 py-1.5 text-[.86rem] text-ink transition-colors hover:bg-hover"
-        >
-          {m.aiWrite}
-        </button>
+        <Button size="sm" icon={Sparkles} onClick={() => setOpen(true)}>
+          {m.aiWrite.replace(/^[^\p{L}]+/u, "")}
+        </Button>
       </div>
     );
 
   return (
-    <div className="flex flex-col gap-2 rounded-[14px] border border-gold/60 bg-surface-soft p-3 sm:col-span-2">
+    <div className="flex flex-col gap-2 rounded-[14px] border border-gold/60 bg-raised/70 p-3 sm:col-span-2">
       <Field label={m.aiNotes} hint={m.aiNotesHint}>
         <Textarea rows={2} value={notes} maxLength={1000} onChange={(e) => setNotes(e.target.value)} />
       </Field>
@@ -249,7 +248,7 @@ function ProductForm({ product, onDone, onCancel, maxImages = 8 }) {
   return (
     <Card className="p-4 text-left">
       <form onSubmit={save} className="grid gap-3 sm:grid-cols-2">
-        <h3 className="font-display text-[1.15rem] text-ink sm:col-span-2">{product ? m.editProduct : m.newProduct.replace("+ ", "")}</h3>
+        <h3 className="font-display text-h2 text-ink sm:col-span-2">{product ? m.editProduct : m.newProduct.replace("+ ", "")}</h3>
         {removed && (
           <div className="sm:col-span-2">
             <Notice type="error">{m.pStatus.removed}</Notice>
@@ -289,23 +288,24 @@ function ProductForm({ product, onDone, onCancel, maxImages = 8 }) {
         </Field>
 
         <div className="flex flex-col gap-1 sm:col-span-2">
-          <span className="text-[.85rem] text-ink-soft">{m.images}</span>
+          <span className="text-sm2 text-ink-soft">{m.images}</span>
           <div className="flex flex-wrap gap-2">
             {f.images.map((src, i) => (
               <div key={src} className="relative">
-                <ProductImage src={src} alt="" className="h-20 w-20 rounded-[10px] border border-cream-deep" />
+                <ProductImage src={src} alt="" className="h-20 w-20 rounded-[14px] border border-line" />
                 <button
                   type="button"
                   aria-label={m.remove}
                   onClick={() => setF({ ...f, images: f.images.filter((_, j) => j !== i) })}
-                  className="absolute -right-1.5 -top-1.5 h-6 w-6 rounded-full bg-card-bg text-[.8rem] text-ink shadow-chip"
+                  className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full bg-raised text-ink shadow-e2 outline-none hover:text-rev"
                 >
-                  ✕
+                  <X aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.2} />
                 </button>
               </div>
             ))}
             {f.images.length < maxImages && (
-              <label className="flex h-20 w-20 cursor-pointer items-center justify-center rounded-[10px] border-2 border-dashed border-cream-deep text-center text-[.8rem] text-ink-soft hover:border-accent-deep">
+              <label className="flex h-20 w-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-[14px] border-2 border-dashed border-line-strong text-center text-caption text-ink-soft transition-colors focus-within:border-[#4f46e5] hover:bg-hover">
+                <ImagePlus aria-hidden="true" className="h-5 w-5" strokeWidth={1.8} />
                 {uploading ? m.uploading : m.addPhoto}
                 <input type="file" accept="image/png,image/jpeg,image/webp" multiple className="sr-only" onChange={addPhotos} disabled={uploading} />
               </label>
@@ -386,30 +386,30 @@ function Products() {
 
   return (
     <div className="flex flex-col gap-3">
-      <Button variant="primary" className="self-start" onClick={() => setEditing("new")}>
-        {m.newProduct}
+      <Button variant="primary" icon={Plus} className="self-start" onClick={() => setEditing("new")}>
+        {m.newProduct.replace(/^\+\s*/, "")}
       </Button>
       <Notice type="error">{err}</Notice>
       {!list ? (
         <Loading text={m.loading} />
       ) : !list.length ? (
-        <Empty>{m.noProducts}</Empty>
+        <Empty icon={Package}>{m.noProducts}</Empty>
       ) : (
         <ul className="flex flex-col gap-2">
           {list.map((p) => (
             <li key={p.id}>
               <Card className="flex items-center gap-3 p-3 text-left">
-                <ProductImage src={p.images[0]} alt="" className="h-14 w-14 flex-none rounded-[10px]" />
+                <ProductImage src={p.images[0]} alt="" className="h-14 w-14 flex-none rounded-[14px]" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-ink">{p.title}</p>
-                  <div className="flex flex-wrap items-center gap-2 text-[.8rem] text-ink-soft">
+                  <div className="flex flex-wrap items-center gap-2 text-caption text-ink-soft">
                     <Badge status={p.status}>{m.pStatus[p.status]}</Badge>
                     <Tokens n={p.price} />
                     <span>{p.stock === null ? "∞" : m.inStock(p.stock)}</span>
                     {p.soldCount > 0 && <span>{m.sold(p.soldCount)}</span>}
                   </div>
                 </div>
-                <Button onClick={() => setEditing(p)}>✎</Button>
+                <IconButton icon={Pencil} label={m.editProduct} variant="secondary" onClick={() => setEditing(p)} />
                 {p.soldCount === 0 && (
                   <ConfirmButton variant="danger" confirmText={m.confirmAction} onConfirm={() => remove(p)}>
                     {m.delete}
@@ -425,31 +425,22 @@ function Products() {
 }
 
 // ---------------------------------------------------------------- Lab 8
-function Stat({ label, value, tone = "text-ink" }) {
-  return (
-    <div className="flex-1 basis-[130px] rounded-2xl border border-cream-deep bg-card-bg p-3 text-center">
-      <span className={`block font-display text-[1.5rem] ${tone}`}>{value}</span>
-      <span className="text-[.8rem] text-ink-soft">{label}</span>
-    </div>
-  );
-}
-
 function Overview({ summary, goTab }) {
   const { m } = useMarketText();
   const c = summary.counts;
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-2.5">
-        <Stat label={m.shopBalance} value={<Tokens n={summary.shop.balance} />} tone="text-ok" />
-        <Stat label={m.pendingEscrow} value={<Tokens n={summary.pendingEscrow} />} />
-        <Stat label={m.totalEarned} value={<Tokens n={summary.totalEarned} />} />
+        <Stat icon={Wallet} label={m.shopBalance} value={<Tokens n={summary.shop.balance} />} tone="text-ok" />
+        <Stat icon={Clock} label={m.pendingEscrow} value={<Tokens n={summary.pendingEscrow} />} />
+        <Stat icon={CircleDollarSign} label={m.totalEarned} value={<Tokens n={summary.totalEarned} />} />
       </div>
-      <button type="button" onClick={() => goTab("orders")} className="flex flex-wrap gap-2.5 text-left">
-        <Stat label={m.toAccept} value={c.toAccept} tone={c.toAccept ? "text-accent-deep" : "text-ink"} />
-        <Stat label={m.inProgress} value={c.inProgress} />
-        <Stat label={m.awaitingBuyer} value={c.awaitingBuyer} />
-        <Stat label={m.disputed} value={c.disputed} tone={c.disputed ? "text-rev" : "text-ink"} />
-        <Stat label={m.completed} value={c.completed} />
+      <button type="button" onClick={() => goTab("orders")} className="flex flex-wrap gap-2.5 rounded-[22px] text-left outline-none">
+        <Stat icon={PackageOpen} label={m.toAccept} value={c.toAccept} tone={c.toAccept ? "text-[#7c4ddf] dark:text-[#c4b5fd]" : "text-ink"} />
+        <Stat icon={Truck} label={m.inProgress} value={c.inProgress} />
+        <Stat icon={Package} label={m.awaitingBuyer} value={c.awaitingBuyer} />
+        <Stat icon={TriangleAlert} label={m.disputed} value={c.disputed} tone={c.disputed ? "text-rev" : "text-ink"} />
+        <Stat icon={CircleCheck} label={m.completed} value={c.completed} />
       </button>
       <Notice>{m.commission(summary.commissionRate)}</Notice>
     </div>
@@ -474,9 +465,9 @@ function Payouts({ summary, reload }) {
 
   return (
     <div className="flex flex-col gap-3 text-left">
-      <Card className="flex flex-col gap-2 p-4">
+      <Card className="flex flex-col gap-3 p-5">
         <p className="text-ink-soft">
-          {m.shopBalance}: <Tokens n={summary.shop.balance} className="font-display text-[1.2rem] text-ok" />
+          {m.shopBalance}: <Tokens n={summary.shop.balance} className="font-display text-h2 text-ok" />
         </p>
         <div className="flex flex-wrap items-end gap-2">
           <Field label={m.amount} hint={m.payoutMin(min)} className="w-40">
@@ -489,20 +480,20 @@ function Payouts({ summary, reload }) {
         <Notice type="error">{err}</Notice>
       </Card>
       {summary.payouts.length ? (
-        <ul className="flex flex-col divide-y divide-cream-deep rounded-[16px] border border-cream-deep bg-card-bg px-4">
+        <ul className="flex flex-col divide-y divide-line rounded-[20px] bg-card-bg px-4 shadow-e1">
           {summary.payouts.map((p) => (
             <li key={p.id} className="flex items-center justify-between gap-3 py-2.5">
               <div>
-                <Badge status={p.status}>{m.payoutStatus[p.status]}</Badge>
-                <span className="ml-2 text-[.8rem] text-ink-soft">{fmtDate(p.createdAt, lang)}</span>
-                {p.note && <p className="text-[.8rem] text-ink-soft">{p.note}</p>}
+                <Badge kind="payout" status={p.status}>{m.payoutStatus[p.status]}</Badge>
+                <span className="ml-2 text-caption text-ink-soft">{fmtDate(p.createdAt, lang)}</span>
+                {p.note && <p className="text-caption text-ink-soft">{p.note}</p>}
               </div>
               <Tokens n={p.amount} className="text-ink" />
             </li>
           ))}
         </ul>
       ) : (
-        <Empty>{m.noPayouts}</Empty>
+        <Empty icon={Wallet}>{m.noPayouts}</Empty>
       )}
     </div>
   );
@@ -527,7 +518,7 @@ function Settings({ shop, onSaved }) {
 
   return (
     <div className="grid gap-3 text-left md:grid-cols-2">
-      <Card className="flex flex-col gap-3 p-4">
+      <Card className="flex flex-col gap-3 p-5">
         <Field label={m.shopName}>
           <Input value={f.name} maxLength={60} onChange={(e) => setF({ ...f, name: e.target.value })} />
         </Field>
@@ -541,8 +532,8 @@ function Settings({ shop, onSaved }) {
           {m.save}
         </Button>
       </Card>
-      <Card className="flex flex-col gap-3 p-4">
-        <h4 className="font-display text-ink">{m.payoutInfo}</h4>
+      <Card className="flex flex-col gap-3 p-5">
+        <h3 className="font-display text-h3 text-ink">{m.payoutInfo}</h3>
         <Field label={m.bankName}>
           <Input value={bank.bankName} maxLength={60} onChange={(e) => setBank({ ...bank, bankName: e.target.value })} />
         </Field>
@@ -597,8 +588,10 @@ export default function SellerDashboard() {
   if (shop.status === "pending")
     return (
       <Card className="mx-auto flex max-w-[520px] flex-col items-center gap-2 p-6">
-        <span className="text-[2rem]" aria-hidden="true">⏳</span>
-        <h2 className="font-display text-[1.3rem] text-ink">{shop.name}</h2>
+        <span aria-hidden="true" className="flex h-14 w-14 items-center justify-center rounded-full bg-gold/20 text-[#b45309] dark:text-gold">
+          <Hourglass className="h-7 w-7" strokeWidth={1.8} />
+        </span>
+        <h2 className="font-display text-h2 text-ink">{shop.name}</h2>
         <p className="text-ink-soft">{m.shopStatus.pending}</p>
       </Card>
     );
@@ -606,7 +599,7 @@ export default function SellerDashboard() {
   return (
     <div className="flex flex-col gap-4 text-left">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="font-display text-[1.4rem] text-ink">{shop.name}</h2>
+        <h2 className="font-display text-h2 text-ink">{shop.name}</h2>
         <Badge status={shop.status}>{shop.status === "approved" ? m.shopStatus.approved : m.shopStatus.suspended}</Badge>
       </div>
       {shop.status === "suspended" && shop.statusReason && (
