@@ -5,7 +5,10 @@
    ทำนายเสร็จแล้วส่งต่อคำทำนายไปให้ "ผู้ช่วยเลือกของมงคล" ในตลาดได้ในคลิกเดียว */
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Copy, RotateCw, ShoppingBag, Sparkles } from "lucide-react";
 import { reducedMotion } from "./fx/motion";
+import { colorOf } from "./shell/navItems";
+import { Button, Card } from "./ui/kit";
 import TokenShort from "./ui/TokenShort";
 import { useToast } from "./ui/Toast";
 import { useApp } from "@/context/AppContext";
@@ -13,6 +16,7 @@ import { useAiModel, useConfig } from "@/context/ConfigContext";
 import { useMarket } from "@/context/MarketContext";
 import { useWallet } from "@/context/WalletContext";
 import { BILLING_TEXT } from "@/lib/billing";
+import { CARDS_TEXT } from "@/lib/cardsText";
 import { isAbortError, streamReading } from "@/lib/api";
 import { MARKET_TEXT, errorText } from "@/lib/marketText";
 import { SPREAD_LABELS } from "@/lib/tarotDeck";
@@ -93,7 +97,7 @@ export function TypeReveal({ text, lang, live, error, onCaughtUp }) {
   const settled = base > 0 ? words.slice(0, base).join("") : "";
   const tail = words.slice(base, shownCount);
   return (
-    <p className={`whitespace-pre-wrap text-[1.05rem] leading-[1.85] ${error ? "text-rev" : "text-ink"}`}>
+    <p className={`whitespace-pre-wrap text-[1.05rem] leading-[1.85] ${error ? "text-[#b3204f] dark:text-[#ffb3c8]" : "text-ink"}`}>
       {settled}
       {tail.map((w, i) =>
         /^\s+$/.test(w) ? (
@@ -142,14 +146,15 @@ export function aiErrorText(lang, err) {
   return errorText(lang, { status: err?.status ?? 0, data: { error: err?.code || "unknown" } });
 }
 
-export default function AiSection({ picks, deck }) {
+export default function AiSection({ picks, deck, extra = null }) {
   const { lang, t, setDeck } = useApp();
-  const { refresh } = useWallet();
+  const { refresh, wallet } = useWallet();
   const { config } = useConfig();
   const { model: aiModel, label: modelLabel } = useAiModel();
   const { go, setAdvisorSeed } = useMarket();
   const toast = useToast();
   const mt = MARKET_TEXT[lang];
+  const c = CARDS_TEXT[lang];
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [status, setStatus] = useState("idle"); // idle | thinking | streaming | done | error
@@ -160,6 +165,12 @@ export default function AiSection({ picks, deck }) {
   const aiOff = config.aiEnabled === false;
   const inFlight = useRef(false);
   const ctrl = useRef(null);
+  const panelRef = useRef(null);
+
+  // เปิดกล่องคำทำนายแล้วเลื่อนให้เห็น
+  useEffect(() => {
+    if (open) panelRef.current?.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "nearest" });
+  }, [open]);
 
   // ออกจากหน้า / เริ่มรอบใหม่ → ยกเลิกคำขอที่ค้าง (server หยุดเรียก AI และคืนโทเคนถ้ายังไม่ได้ส่งอะไรมา)
   useEffect(() => () => ctrl.current?.abort(), []);
@@ -228,19 +239,30 @@ export default function AiSection({ picks, deck }) {
     go("advisor");
   }
 
+  const cost = wallet?.enabled ? wallet?.costs?.ai : 0;
+  const tint = colorOf(deck);
+
   return (
-    <section className="relative z-[1] mx-auto max-w-reading px-5 pb-5">
-      <button
-        type="button"
-        onClick={interpret}
-        disabled={busy || aiOff}
-        aria-describedby={aiOff ? "ai-off-note" : undefined}
-        className="relative mx-auto block min-h-[48px] overflow-hidden rounded-full border-2 border-transparent px-[30px] py-3 font-display text-[1.1rem] font-medium text-ink shadow-accent [background:linear-gradient(var(--sky-base),var(--sky-base))_padding-box,linear-gradient(120deg,#f472b6,#c084fc,#8b5cf6)_border-box] [transition:transform_.15s_ease,box-shadow_.2s_ease] enabled:hover:-translate-y-0.5 enabled:hover:shadow-accent-btn-hover disabled:cursor-not-allowed disabled:opacity-60"
-      >
-        {busy ? t.aiThinking + " …" : status === "done" ? t.aiReadAgain : t.aiButton}
-      </button>
+    <div className="relative z-[1] mt-6">
+      {/* ปุ่ม AI (ปุ่มรองแบบเข้ม — ปุ่มไล่สีมีปุ่มเดียวคือ "สับไพ่") + ปุ่มอื่นที่ส่งมา (เช่น สับใหม่) */}
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        <Button
+          variant="inverse"
+          size="lg"
+          icon={status === "done" ? RotateCw : Sparkles}
+          loading={busy}
+          onClick={interpret}
+          disabled={busy || aiOff}
+          aria-describedby={aiOff ? "ai-off-note" : undefined}
+          data-ai-button=""
+        >
+          {busy ? c.aiThinking + "…" : status === "done" ? c.aiAgain : c.aiButton}
+        </Button>
+        {extra}
+      </div>
+      {cost > 0 && !aiOff && <p className="mt-2 text-center text-caption tabular-nums text-ink-soft">{c.aiCost(cost)}</p>}
       {aiOff && (
-        <p id="ai-off-note" className="mt-2.5 text-[.88rem] text-ink-soft">
+        <p id="ai-off-note" className="mt-2.5 text-center text-sm2 text-ink-soft">
           {t.aiUnavailable}
         </p>
       )}
@@ -251,24 +273,28 @@ export default function AiSection({ picks, deck }) {
       </p>
 
       {open && (
-        <div className="mx-auto mt-[18px] animate-pop-in-slow overflow-hidden rounded-[22px] border border-cream-deep bg-surface-soft text-left shadow-card">
-          <div className="flex items-center justify-between gap-2.5 border-b border-cream-deep px-[22px] py-3">
-            <h3 className="flex items-center gap-2 font-display text-[1.1rem] text-accent-deep">
-              <span className={`bg-accent-grad bg-clip-text text-[1.3rem] text-transparent [-webkit-background-clip:text] ${busy ? "animate-pulse-soft" : ""}`} aria-hidden="true">
-                ☾
+        <Card ref={panelRef} pad="" className="mx-auto mt-5 scroll-mb-24 max-w-[760px] animate-pop-in-slow overflow-hidden text-left">
+          <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5 sm:px-7">
+            <h3 className="flex items-center gap-2.5 font-display text-h3 text-ink">
+              <span
+                aria-hidden="true"
+                className={`flex h-8 w-8 flex-none items-center justify-center rounded-[10px] ${busy ? "animate-pulse-soft" : ""}`}
+                style={{ background: tint.grad, color: tint.ink }}
+              >
+                <Sparkles className="h-4 w-4" strokeWidth={1.9} />
               </span>
-              {t.aiBoxTitle}
+              {c.aiTitle}
             </h3>
-            <span className="rounded-full bg-gold/15 px-2.5 py-[2px] text-[.74rem] text-ink-soft">
+            <span className="rounded-full border border-line px-2.5 py-0.5 text-caption text-ink-soft">
               {mt.aiBy} {modelLabel}
             </span>
           </div>
 
-          <div className="px-[22px] py-5" aria-busy={busy}>
+          <div className="px-5 py-5 sm:px-7 sm:py-6" aria-busy={busy}>
             {status === "thinking" ? (
-              <Thinking label={t.aiThinking} />
+              <Thinking label={c.aiThinking} />
             ) : (
-              <div aria-hidden={status === "streaming" ? "true" : undefined}>
+              <div aria-hidden={status === "streaming" ? "true" : undefined} className="max-w-[65ch]">
                 <TypeReveal text={text} lang={lang} live={status === "streaming"} error={status === "error"} onCaughtUp={setCaughtUp} />
               </div>
             )}
@@ -276,22 +302,17 @@ export default function AiSection({ picks, deck }) {
           </div>
 
           {status === "done" && caughtUp && (
-            <div className="flex animate-fade-in-lg flex-wrap items-center justify-between gap-2 border-t border-cream-deep bg-card-bg px-[22px] py-3">
-              <button type="button" onClick={copy} className="min-h-[40px] rounded-full px-3 py-1.5 text-[.86rem] text-ink-soft transition-colors hover:bg-cream hover:text-ink">
-                <span aria-hidden="true">📋 </span>
-                {mt.copy}
-              </button>
-              <button
-                type="button"
-                onClick={shopForReading}
-                className="min-h-[40px] rounded-full bg-accent-grad px-4 py-2 text-[.9rem] text-white shadow-accent transition-transform hover:-translate-y-px"
-              >
+            <div className="flex animate-fade-in-lg flex-wrap items-center justify-between gap-2 border-t border-line px-5 py-3 sm:px-7">
+              <Button variant="ghost" size="sm" icon={Copy} onClick={copy}>
+                {c.copy}
+              </Button>
+              <Button variant="secondary" size="sm" icon={ShoppingBag} onClick={shopForReading}>
                 {mt.readingShop}
-              </button>
+              </Button>
             </div>
           )}
-        </div>
+        </Card>
       )}
-    </section>
+    </div>
   );
 }
