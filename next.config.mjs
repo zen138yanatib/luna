@@ -32,6 +32,9 @@ const csp = [
   `img-src 'self' data: blob: https: ${apiOrigin}`,
   `connect-src 'self' ${apiOrigin}${isDev ? " ws: wss:" : ""}`,
   "media-src 'self'",
+  // PWA: service worker (public/sw.js) + manifest (app/manifest.js) มาจากเว็บตัวเองเท่านั้น
+  "worker-src 'self'",
+  "manifest-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

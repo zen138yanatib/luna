@@ -105,4 +105,7 @@ export const limits = {
   checkout: rateLimit({ name: "checkout", windowMs: MIN, max: 10 }),
   report: rateLimit({ name: "report", windowMs: 60 * MIN, max: 10 }),
   ai: rateLimit({ name: "ai", windowMs: MIN, max: 8 }),
+  // หน้าสาธารณะ (SEO/แชร์ลิงก์) — นับต่อ IP เสมอ · เพดานกว้างเพราะ server ของหน้าเว็บ (Next.js) ยิงจาก IP เดียว
+  // ปรับได้ด้วย MARKET_PUBLIC_RATE_MAX
+  publicRead: rateLimit({ name: "public", windowMs: MIN, max: Math.max(1, Number(process.env.MARKET_PUBLIC_RATE_MAX) || 300), key: (req) => req.ip }),
 };
