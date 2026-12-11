@@ -39,13 +39,16 @@ curl http://localhost:8787/api/auth/me -H "Authorization: Bearer <TOKEN>"
 | `SEED_ADMIN=on` ต้องมี `SEED_ADMIN_PASSWORD` ยาว ≥ 12 และไม่ใช่รหัสตั้งต้น (production ปิด seed เป็นค่าเริ่มต้น) | **ไม่เปิดเซิร์ฟเวอร์** |
 | `CORS_ORIGIN` (หรือ `FRONTEND_URL`) ระบุโดเมนหน้าเว็บ และไม่ใช่ `*` | **ไม่เปิดเซิร์ฟเวอร์** |
 | `PAYMENT_PROVIDER=mock` (เติมเงินปลอมได้ฟรี) หรือ `MARKET_RATE_LIMIT=off` | **ไม่เปิดเซิร์ฟเวอร์** |
-| `SMTP_URL`, `TRUST_PROXY=true` | เตือนใน log |
+| `MFA_ENC_KEY` ตั้งแล้วแต่ไม่ใช่ 32 ไบต์ (hex 64 ตัว / base64) | **ไม่เปิดเซิร์ฟเวอร์** |
+| `SMTP_URL`, `TRUST_PROXY=true`, ไม่ได้ตั้ง `MFA_ENC_KEY`, `ADMIN_REQUIRE_MFA=off` | เตือนใน log |
 | (โหมดพัฒนา) `HOST` ที่ไม่ใช่ loopback โดยไม่มี `ALLOW_DEV_ON_NETWORK=on` | **ไม่เปิดเซิร์ฟเวอร์** |
 
 สิ่งที่เปลี่ยนเองใน production:
 - token ยืนยันอีเมล / รีเซ็ตรหัสผ่าน **ไม่ถูกส่งกลับใน API** อีก (ส่งทางอีเมลเท่านั้น) — กันการรีเซ็ตรหัสบัญชีคนอื่น
 - คนแรกที่สมัครไม่ได้เป็นแอดมินอัตโนมัติ
 - แอดมินต้องตรงกับ **อีเมลเต็ม** ใน `ADMIN_EMAILS` (ทุกโหมด — ชื่อที่แสดง/ส่วนหน้า @ ไม่นับ)
+  และได้สิทธิ์ตอนล็อกอิน **หลังยืนยันอีเมลแล้วเท่านั้น** — สมัครด้วยอีเมลในรายชื่อจะได้บัญชี user ธรรมดาจนกว่าเจ้าของอีเมลตัวจริงจะกดยืนยัน
+- แอดมินต้องเปิดยืนยันตัวตนสองชั้น (2FA) ก่อนใช้ API แอดมิน (`ADMIN_REQUIRE_MFA` — ดูหัวข้อ 2FA ด้านล่าง)
 
 จำกัดจำนวนครั้งของหน้าเข้าสู่ระบบ (ทุกโหมด, ปิดได้ด้วย `MARKET_RATE_LIMIT=off` เฉพาะตอนเทสต์ — production ไม่ยอมเปิดถ้าปิดไว้):
 
@@ -56,9 +59,37 @@ curl http://localhost:8787/api/auth/me -H "Authorization: Bearer <TOKEN>"
 | `/request-reset`, `/resend-verify` | 10 ครั้ง / 15 นาที / IP และ 3 ครั้ง / ชั่วโมง / อีเมล |
 | `/verify`, `/reset` | 30 ครั้ง / 15 นาที / IP |
 | `/refresh` | 60 ครั้ง / นาที / IP |
+| `/login/mfa` | 30 ครั้ง / 15 นาที / IP · ผิด 5 ครั้งต่อ `mfaToken` ต้องเริ่มใหม่ · รหัสผิดนับเข้าการล็อกบัญชีด้านบนด้วย |
+| `/mfa/*` (ตั้งค่า 2FA) | 10 ครั้ง / 15 นาที / ผู้ใช้ |
 
 ตัวนับ rate limit และการล็อกบัญชีเก็บในฐานข้อมูล (ตาราง `rate_limits`, `login_fails`) — รีสตาร์ตแล้วไม่หาย และใช้ร่วมกันได้หลายเครื่อง
 ถ้าวางหลัง proxy (Nginx/Cloudflare) ต้องตั้ง `TRUST_PROXY=1` ไม่งั้นทุกคนจะถูกนับเป็น IP ของ proxy เดียวกัน
+
+### ยืนยันตัวตนสองชั้น (2FA / TOTP)
+
+รหัส 6 หลักจากแอป authenticator (Google Authenticator, 1Password, Authy ฯลฯ) ตาม RFC 6238 — HMAC-SHA1, เปลี่ยนทุก 30 วินาที,
+ยอมรับช่วงก่อน/หลัง 1 ช่วง · โค้ดที่ `src/mfa.js` (คำนวณ), `src/mfaStore.js` (ฐานข้อมูล), `src/routes/mfa.js` (ตั้งค่า) ใช้แค่ `node:crypto`
+
+| Endpoint (`/api/auth`) | หน้าที่ |
+|---|---|
+| `GET /mfa` | สถานะ `{ enabled, pending, enabledAt, recoveryRemaining, adminRequired }` |
+| `POST /mfa/setup {password}` | เริ่มตั้งค่า → `{ secret, otpauthUri }` (secret base32 ให้พิมพ์เอง หรือเปิดลิงก์ otpauth:// ในแอป) |
+| `POST /mfa/enable {code}` | ยืนยันด้วยรหัสจากแอป → เปิดใช้ + **รหัสกู้คืน 10 ชุด (แสดงครั้งเดียว)** + เครื่องอื่นออกจากระบบ (เครื่องนี้ได้ token ใหม่) |
+| `POST /mfa/recovery-codes {password, code}` | สร้างรหัสกู้คืนชุดใหม่ (ชุดเดิมใช้ไม่ได้) — ต้องใช้รหัสจากแอป |
+| `POST /mfa/disable {password, code}` | ปิด 2FA (code = รหัสจากแอป หรือรหัสกู้คืน) |
+| `POST /login` | เปิด 2FA อยู่ → **ไม่ออก token** ตอบ `{ mfaRequired: true, mfaToken, expiresIn: 300 }` |
+| `POST /login/mfa {mfaToken, code \| recoveryCode}` | ขั้นที่สอง → ออก token เหมือนล็อกอินปกติ (ตาม "จดจำฉันไว้" ของขั้นแรก) |
+
+- รหัสผ่านผิด = `401 invalid_credentials` · รหัส 2FA ผิด = `400 invalid_code` · `mfaToken` หมดอายุ/ใช้แล้ว = `400 mfa_expired`
+- `mfaToken` อายุ 5 นาที ผูกกับผู้ใช้ ใช้ได้ครั้งเดียว (กรอกผิดได้ 5 ครั้ง) · รหัสผิดนับเข้าตัวล็อกบัญชีเดิม (อีเมล+IP) และตัวนับรวมทุก IP ของบัญชี
+- **กันใช้รหัสซ้ำ:** จำช่วงเวลา (time-step) ล่าสุดที่ใช้ต่อผู้ใช้ รหัสต้องมาจากช่วงที่ใหม่กว่าเท่านั้น (อัปเดตแบบมีเงื่อนไขคำสั่งเดียว — ยิงพร้อมกันผ่านได้คำขอเดียว)
+- **secret เก็บแบบเข้ารหัส** AES-256-GCM (ผูกกับอีเมลเป็น AAD) ด้วยคีย์ `MFA_ENC_KEY` (32 ไบต์: hex 64 ตัว หรือ base64)
+  ไม่ตั้ง = สร้างคีย์จาก `JWT_SECRET` ด้วย HKDF-SHA256 — **ถ้าใช้แบบนี้แล้วเปลี่ยน `JWT_SECRET` ภายหลัง secret เดิมจะถอดไม่ได้** (ผู้ใช้ต้องล็อกอินด้วยรหัสกู้คืน
+  หรือให้แอดมินล้าง 2FA) จึงแนะนำให้ตั้ง `MFA_ENC_KEY` แยกใน production: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
+- รหัสกู้คืนเก็บแค่ hash (SHA-256) ใช้ได้ชุดละครั้ง
+- **แอดมินต้องใช้ 2FA:** `ADMIN_REQUIRE_MFA=on|off` (ไม่ตั้ง = เปิดใน production, ปิดตอนพัฒนา) — แอดมินที่ยังไม่เปิด 2FA เรียก API แอดมิน
+  (`/api/admin/*`, `/api/admin/wallet/*`, `/api/market/admin/*`) ได้ `403 { error: "mfa_setup_required" }` คอนโซลแอดมินจะพาไปหน้าตั้งค่า 2FA
+- ผู้ใช้ทำอุปกรณ์หาย + ไม่มีรหัสกู้คืน → แอดมินกด "ล้าง 2FA" ในหน้ารายละเอียดผู้ใช้ (ต้องมีเหตุผล, บันทึก audit, ผู้ใช้ถูกออกจากระบบทุกเครื่อง)
 
 ### session (เข้าสู่ระบบค้างไว้)
 
@@ -182,6 +213,7 @@ npm test     # 111 เทสต์ — ใช้ฐานข้อมูลใ�
 | `POST /users/:email/suspend {reason}` · `/unsuspend` | ระงับบัญชี — ออกจากระบบทุกเครื่องทันที (token เดิมใช้ไม่ได้) |
 | `POST /users/:email/role {role, reason}` | เปลี่ยนสิทธิ์ (ลดแอดมินคนสุดท้าย / ทำกับตัวเอง / แอดมินจาก `ADMIN_EMAILS` ไม่ได้) |
 | `POST /users/:email/revoke-sessions` · `/verify` · `/send-verify` · `/send-reset` · `/unlock` | ออกทุกเครื่อง · ยืนยันอีเมลให้ · ส่งอีเมล · ปลดล็อกการล็อกอิน |
+| `POST /users/:email/mfa-reset {reason}` | ล้าง 2FA ของผู้ใช้ (อุปกรณ์หาย) — ออกจากระบบทุกเครื่อง · ทำกับตัวเองไม่ได้ |
 | `POST /wallet/grant {email, tokens, note}` | ปรับยอด (ต้องมีเหตุผล ≥3 ตัว · ไม่เกิน ±1,000,000 · ปรับของตัวเองไม่ได้ถ้ามีแอดมินคนอื่น) |
 | `GET /transactions` · `/transactions.csv` | ธุรกรรมทุกชนิด + ส่งออก CSV (BOM, กัน formula injection) |
 | `GET /payments` · `POST /payments/:id/recheck` | การชำระเงินผ่านเกตเวย์ + ถามสถานะซ้ำ |

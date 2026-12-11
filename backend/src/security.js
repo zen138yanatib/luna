@@ -20,6 +20,20 @@ export function jwtSecretProblem(secret = process.env.JWT_SECRET) {
   return null;
 }
 
+// ---------- คีย์เข้ารหัส secret ของ 2FA (ดู mfa.js) ----------
+// MFA_ENC_KEY = 32 ไบต์ เขียนเป็น hex 64 ตัว หรือ base64 · ไม่ตั้ง = สร้างจาก JWT_SECRET ด้วย HKDF
+export function parseMfaKey(v) {
+  const s = String(v || "").trim();
+  if (!s) return null;
+  if (/^[0-9a-fA-F]{64}$/.test(s)) return Buffer.from(s, "hex");
+  const b = Buffer.from(s, "base64");
+  return b.length === 32 ? b : null;
+}
+export function mfaKeyProblem(v = process.env.MFA_ENC_KEY) {
+  if (!v) return null;
+  return parseMfaKey(v) ? null : "MFA_ENC_KEY must be 32 bytes (64 hex characters or base64)";
+}
+
 // production: ปิดการ seed เป็นค่าเริ่มต้น (ต้องตั้ง SEED_ADMIN=on เองถ้าต้องการ)
 export function seedAdminEnabled() {
   const v = (process.env.SEED_ADMIN || "").toLowerCase();
@@ -91,7 +105,13 @@ export function checkConfig() {
   if (cors.any) flag("CORS_ORIGIN is * — any website could call the API with your users' login cookie. Set it to your site's origin.");
   else if (prod && !cors.list.length) errors.push("Set CORS_ORIGIN (or FRONTEND_URL) to your site's origin, e.g. https://selene.example.com");
 
+  // คีย์ 2FA ตั้งผิดรูปแบบ = ถอด secret ไม่ได้ → ผู้ใช้ที่เปิด 2FA ล็อกอินไม่ได้
+  const mfaKey = mfaKeyProblem();
+  if (mfaKey) flag(mfaKey);
+
   if (prod) {
+    if (!process.env.MFA_ENC_KEY) warnings.push("MFA_ENC_KEY is not set — 2FA secrets are encrypted with a key derived from JWT_SECRET, so rotating JWT_SECRET will break existing 2FA (users would need recovery codes).");
+    if (["off", "false", "0"].includes((process.env.ADMIN_REQUIRE_MFA || "").trim().toLowerCase())) warnings.push("ADMIN_REQUIRE_MFA=off — admin accounts can use the admin API without two-factor authentication.");
     if (!process.env.SMTP_URL) warnings.push("SMTP_URL is not set — verification/reset emails go to data/outbox only.");
     // ผู้ให้บริการจำลอง = กดจ่ายสำเร็จได้เองโดยไม่มีเงินจริง → ใครก็เสกโทเคนได้
     if ((process.env.PAYMENT_PROVIDER || "").toLowerCase() === "mock") errors.push("PAYMENT_PROVIDER=mock in production — anyone could mint free tokens. Use omise or leave it unset.");

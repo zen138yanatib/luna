@@ -405,4 +405,32 @@ create index uploads_shop on uploads (shop_id, created_at)`,
 alter table users drop constraint if exists users_lang_check;
 alter table users add constraint users_lang_check check (lang in ('th','en','zh','ja'))`,
   },
+  {
+    id: "010_mfa", // ยืนยันตัวตนสองชั้น (TOTP) — secret เข้ารหัส / กันใช้รหัสซ้ำ / รหัสกู้คืน / ขั้นที่สองของการล็อกอิน
+    sql: `
+create table user_mfa (
+  email text primary key references users(email) on delete cascade,
+  secret_enc text not null,
+  enabled boolean not null default false,
+  last_step bigint not null default 0,
+  created_at timestamptz not null default now(),
+  enabled_at timestamptz
+);
+create table mfa_recovery_codes (
+  id bigserial primary key,
+  email text not null references users(email) on delete cascade,
+  code_hash text not null,
+  used_at timestamptz
+);
+create index mfa_recovery_email on mfa_recovery_codes (email);
+create table mfa_challenges (
+  token text primary key,
+  email text not null references users(email) on delete cascade,
+  persistent boolean not null default true,
+  attempts integer not null default 0,
+  expires bigint not null,
+  created_at bigint not null
+);
+create index mfa_challenges_email on mfa_challenges (email)`,
+  },
 ];

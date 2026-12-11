@@ -9,6 +9,8 @@
 //   • ตัวเก่าที่ถูกใช้ซ้ำหลัง 30 วิ = มีคนขโมย cookie ไป → เพิกถอนทั้ง "สาย" (family) ของ session นั้น
 //   • /refresh /logout /logout-all ต้องมี header X-Selene-Auth: 1 → เว็บอื่นยิงข้ามโดเมนไม่ได้ (กัน CSRF)
 // token ยืนยันอีเมล / รีเซ็ตรหัส เก็บแบบ hash ในตาราง auth_tokens ใช้ได้ครั้งเดียว
+// 2FA (TOTP): เปิดใช้แล้ว → /login ไม่ออก token แต่ตอบ { mfaRequired, mfaToken } (อายุ 5 นาที ใช้ได้ครั้งเดียว)
+//   แล้ว /login/mfa รับ mfaToken + รหัส 6 หลัก (หรือรหัสกู้คืน) จึงออก token ให้ — ตั้งค่าที่ routes/mfa.js
 // =====================================================================
 
 import { createHash, randomBytes } from "node:crypto";
@@ -21,6 +23,9 @@ import { isProd } from "../security.js";
 import { getSettings } from "../settings.js";
 import { validateName, validateEmail, validatePassword, normLang } from "../validate.js";
 import { recordConsent } from "./privacy.js";
+import { adminRequireMfa } from "../mfa.js";
+import * as MFA from "../mfaStore.js";
+import { mountMfaRoutes } from "./mfa.js";
 
 const now = () => Date.now();
 const REFRESH_TTL = 30 * 24 * 60 * 60 * 1000; // 30 วัน ("จดจำฉันไว้")
@@ -64,9 +69,16 @@ function touchSeen(user) {
   db.q(`update users set last_seen_at = now() where email = $1`, [user.email]).catch(() => {});
 }
 
-export function requireAdmin(req, res, next) {
-  if (req.user.role !== "admin") return res.status(403).json({ error: "forbidden" });
-  next();
+// ADMIN_REQUIRE_MFA เปิดอยู่ (ค่าเริ่มต้นใน production) → แอดมินที่ยังไม่เปิด 2FA ใช้ API แอดมินไม่ได้
+// ตอบ 403 mfa_setup_required ให้หน้าคอนโซลพาไปตั้งค่า 2FA (การตั้งค่าอยู่ที่ /api/auth/mfa ไม่ติดเงื่อนไขนี้)
+export async function requireAdmin(req, res, next) {
+  try {
+    if (req.user.role !== "admin") return res.status(403).json({ error: "forbidden" });
+    if (adminRequireMfa() && !(await MFA.mfaEnabled(db, req.user.email))) return res.status(403).json({ error: "mfa_setup_required" });
+    next();
+  } catch (err) {
+    next(err);
+  }
 }
 
 // ---------- refresh token ใน cookie ----------
@@ -213,7 +225,12 @@ const authLimits = {
   token: rateLimit({ name: "auth-token", windowMs: 15 * MIN, max: 30, key: byIp }),
   refresh: rateLimit({ name: "auth-refresh", windowMs: MIN, max: 60, key: byIp }),
   account: rateLimit({ name: "auth-account", windowMs: 15 * MIN, max: 10, key: byUser }),
+  mfa: rateLimit({ name: "auth-mfa", windowMs: 15 * MIN, max: 30, key: byIp }),
 };
+// กรอกรหัส 2FA ผิด: นับเข้าตัวล็อกเดิม (อีเมล+IP) และอีกตัวที่นับรวมทุก IP ของบัญชีนั้น
+// (ไปถึงขั้นนี้ได้ต้องรู้รหัสผ่านแล้ว — ตัวนับรวมกันคนที่มีรหัสผ่านไล่เดารหัส 6 หลักจากหลาย IP)
+// key ขึ้นต้นด้วย "อีเมล|" เหมือนกัน → แอดมินกด "ปลดล็อก" (clearAllFails) ล้างให้ด้วย
+const mfaFailKey = (email) => `${email}|mfa`;
 
 // แอดมินตามรายชื่อใน ADMIN_EMAILS ได้สิทธิ์ตอนล็อกอิน — เฉพาะบัญชีที่ "ยืนยันอีเมลแล้ว" เท่านั้น
 // (ใครก็สมัครด้วยอีเมลในรายชื่อได้ แต่คนที่เปิดกล่องจดหมายนั้นได้จริงเท่านั้นที่ยืนยันได้)
@@ -243,6 +260,15 @@ export async function sendVerifyFor(user) {
 }
 
 const wrap = (fn) => (req, res, next) => fn(req, res).catch(next);
+
+// ล็อกอินผ่านครบทุกขั้นแล้ว → ยกสิทธิ์ตาม ADMIN_EMAILS / บันทึกประวัติ / ออก token
+async function completeLogin(req, res, user, persistent, extra = {}) {
+  user = await resolveRole(user);
+  await db.q(`update users set last_login_at = now(), last_login_ip = $2 where email = $1`, [user.email, req.ip || null]);
+  await logLogin(user.email, true, null, req);
+  const accessToken = await issueTokens(req, res, user, persistent);
+  res.json({ accessToken, user: publicUser(user), ...extra });
+}
 
 export function createAuthRouter() {
   const r = Router();
@@ -343,13 +369,52 @@ export function createAuthRouter() {
       return res.status(403).json({ error: "account_suspended", reason: user.statusReason || "" });
     }
 
-    await clearFails(key);
-    user = await resolveRole(user);
-    await db.q(`update users set last_login_at = now(), last_login_ip = $2 where email = $1`, [user.email, req.ip || null]);
-    await logLogin(user.email, true, null, req);
     // "จดจำฉันไว้" (ค่าเริ่มต้น) = cookie อยู่ 30 วัน · ไม่ติ๊ก = cookie หายเมื่อปิดเบราว์เซอร์
-    const accessToken = await issueTokens(req, res, user, req.body?.remember !== false);
-    res.json({ accessToken, user: publicUser(user) });
+    const remember = req.body?.remember !== false;
+    // เปิด 2FA อยู่ → ยังไม่ออก token และยังไม่ล้างตัวนับรหัสผิด (ล้างเมื่อผ่านขั้นที่สองแล้วเท่านั้น)
+    if (await MFA.mfaEnabled(db, user.email)) {
+      const mfaToken = await MFA.createChallenge(user.email, remember);
+      return res.json({ mfaRequired: true, mfaToken, expiresIn: MFA.CHALLENGE_TTL / 1000 });
+    }
+    await clearFails(key);
+    await completeLogin(req, res, user, remember);
+  }));
+
+  // ขั้นที่สองของการล็อกอิน: mfaToken + code (รหัส 6 หลักจากแอป) หรือ recoveryCode
+  r.post("/login/mfa", authLimits.mfa, wrap(async (req, res) => {
+    const mfaToken = str(req.body?.mfaToken, 200);
+    const ch = await MFA.claimChallenge(mfaToken);
+    if (!ch) return res.status(400).json({ error: "mfa_expired" });
+    const user = await findUser(ch.email);
+    if (!user || !user.verified || user.status === "suspended") {
+      await MFA.finishChallenge(mfaToken);
+      if (user?.status === "suspended") return res.status(403).json({ error: "account_suspended", reason: user.statusReason || "" });
+      return res.status(400).json({ error: "mfa_expired" });
+    }
+    const key = failKey(user.email, req);
+    const wait = Math.max(await lockedFor(key), await lockedFor(mfaFailKey(user.email)));
+    if (wait) {
+      await logLogin(user.email, false, "locked", req);
+      res.set("Retry-After", String(wait));
+      return res.status(423).json({ error: "account_locked", retryAfter: wait });
+    }
+    const recoveryCode = str(req.body?.recoveryCode, 40);
+    const ok = recoveryCode ? await MFA.useRecovery(db, user.email, recoveryCode) : (await MFA.useTotp(db, user.email, str(req.body?.code, 20))) !== null;
+    if (!ok) {
+      await recordFail(key);
+      await recordFail(mfaFailKey(user.email));
+      await logLogin(user.email, false, recoveryCode ? "bad_recovery_code" : "bad_mfa_code", req);
+      return res.status(400).json({ error: "invalid_code", attemptsLeft: ch.attemptsLeft });
+    }
+    // ใช้ mfaToken ได้ครั้งเดียว — คำขอซ้อนที่ผ่านรหัสมาพร้อมกันได้ token แค่คำขอเดียว
+    if (!(await MFA.finishChallenge(mfaToken))) return res.status(400).json({ error: "mfa_expired" });
+    await clearFails(key);
+    await clearFails(mfaFailKey(user.email));
+    if (recoveryCode) {
+      const left = await MFA.recoveryRemaining(db, user.email);
+      await R.audit(db, user.email, "auth.mfa_recovery_used", user.email, { remaining: left, ip: req.ip || null }, "aud_" + randomBytes(8).toString("hex"));
+    }
+    await completeLogin(req, res, user, ch.persistent, { recoveryUsed: !!recoveryCode });
   }));
 
   r.post("/refresh", authLimits.refresh, requireAuthHeader, wrap(async (req, res) => {
@@ -425,6 +490,9 @@ export function createAuthRouter() {
     const accessToken = await issueTokens(req, res, user, true);
     res.json({ ok: true, accessToken, user: publicUser(user) });
   }));
+
+  // ตั้งค่า 2FA ของตัวเอง (routes/mfa.js)
+  mountMfaRoutes(r, { auth, requireAuthHeader, limit: authLimits.account, issueTokens, revokeAllSessions });
 
   r.post("/request-reset", authLimits.mailIp, authLimits.mailEmail, wrap(async (req, res) => {
     const user = await findUser(req.body?.email);
