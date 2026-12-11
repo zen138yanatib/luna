@@ -18,32 +18,34 @@
        (accent-deep ในธีมมืดสว่างขึ้นเพื่อใช้เป็นสีตัวหนังสือบนพื้นมืด จึงไม่เหมาะเป็นพื้นของตัวหนังสือขาว) */
     --accent-fill-rgb: 210 54 106;
     --cream: #f7f3ff;
-    --cream-deep: rgba(110, 86, 170, 0.16);
-    --card-bg: rgba(255, 255, 255, 0.58);
-    --ink: #22183d;
-    --ink-soft: #6a6189;
-    --shadow: rgba(92, 64, 160, 0.16);
-    --shadow-strong: rgba(60, 36, 120, 0.28);
+    --cream-deep: rgba(96, 64, 180, 0.18);
+    --card-bg: rgba(255, 255, 255, 0.64);
+    --ink: #1c1236;
+    --ink-soft: #564a7a;
+    --shadow: rgba(88, 52, 170, 0.18);
+    --shadow-strong: rgba(60, 30, 130, 0.3);
     --glass-edge: rgba(255, 255, 255, 0.75);
     --glass-blur: 18px;
 
-    --sky-base: #f4ebff;
-    --blob-1: #ff8cc8; /* ชมพูบับเบิ้ลกัม */
-    --blob-2: #f472b6; /* ชมพูเข้ม */
-    --blob-3: #a78bfa; /* ม่วงไวโอเล็ต */
-    --blob-4: #c084fc; /* ม่วงกล้วยไม้ */
-    --blob-5: #ffb0d6; /* ชมพูซากุระ */
-    --blob-opacity: 0.8;
-    --dot-color: rgba(98, 64, 190, 0.45);
-    --mist: rgba(255, 228, 244, 0.85);
+    /* ออโรราหลายสี สดและอิ่ม: ชมพูแมเจนตา · ส้มพีช · ม่วงไฟฟ้า · ฟ้าไซแอน · เขียวมิ้นต์ */
+    --sky-base: #e7d9ff;
+    --blob-1: #ff3d9a; /* ชมพูแมเจนตา */
+    --blob-2: #ff9a3c; /* ส้มพีชทอง */
+    --blob-3: #7b4dff; /* ม่วงไฟฟ้า */
+    --blob-4: #19b8f0; /* ฟ้าไซแอน */
+    --blob-5: #16d19c; /* เขียวมิ้นต์ */
+    --blob-opacity: 0.9;
+    --dot-color: rgba(90, 50, 200, 0.55);
+    --mist: rgba(255, 232, 246, 0.32);
     --grain-opacity: 0.06;
     --meteor-head: #ffffff;
     --meteor-glow: rgba(236, 79, 128, 0.85);
     --meteor-tail: linear-gradient(90deg, #fff 0%, #ff8fc0 18%, rgba(139, 92, 246, 0.55) 55%, transparent 100%);
 
-    --page-bg: radial-gradient(60% 50% at 12% 8%, rgba(255, 140, 200, 0.5) 0%, transparent 70%),
-      radial-gradient(55% 45% at 88% 18%, rgba(167, 139, 250, 0.55) 0%, transparent 70%),
-      radial-gradient(60% 50% at 70% 92%, rgba(192, 132, 252, 0.45) 0%, transparent 70%),
+    --page-bg: radial-gradient(60% 50% at 12% 8%, rgba(255, 61, 154, 0.42) 0%, transparent 70%),
+      radial-gradient(55% 45% at 88% 18%, rgba(123, 77, 255, 0.45) 0%, transparent 70%),
+      radial-gradient(55% 45% at 15% 90%, rgba(25, 184, 240, 0.38) 0%, transparent 70%),
+      radial-gradient(60% 50% at 82% 92%, rgba(22, 209, 156, 0.32) 0%, transparent 70%),
       linear-gradient(var(--sky-base), var(--sky-base));
     --auth-bg: var(--page-bg);
     --surface: linear-gradient(160deg, rgba(255, 255, 255, 0.82) 0%, rgba(255, 245, 252, 0.62) 100%);
@@ -474,26 +476,26 @@ html.dark .holo {
 /* ---- 10. โทนฉากหลังตามช่วงเวลาของวัน (เฉพาะธีมสว่าง — data-tod ตั้งโดย lib/theme.js) ----
    ใช้ html:not(.dark) เพื่อไม่ให้ไปทับค่าของธีมมืด */
 html:not(.dark)[data-tod="dawn"] {
-  /* รุ่งเช้า: พีช ทอง ชมพูอ่อน */
-  --sky-base: #fff2ec;
-  --blob-1: #ffb08f;
-  --blob-2: #ffd27a;
-  --blob-3: #ff9ccb;
-  --blob-4: #c9b6ff;
-  --blob-5: #ffcfa8;
-  --blob-opacity: 0.8;
-  --mist: rgba(255, 236, 222, 0.85);
+  /* รุ่งเช้า: ส้มพีช ทองอำพัน ชมพูกุหลาบ ฟ้าใส ม่วงลาเวนเดอร์ */
+  --sky-base: #ffe9dc;
+  --blob-1: #ff7a45;
+  --blob-2: #ffc130;
+  --blob-3: #ff4f9a;
+  --blob-4: #3fb8ff;
+  --blob-5: #9b7bff;
+  --blob-opacity: 0.85;
+  --mist: rgba(255, 236, 222, 0.4);
 }
 html:not(.dark)[data-tod="dusk"] {
-  /* พลบค่ำ: ชมพูเข้ม ส้มคอรัล ม่วงคราม */
-  --sky-base: #f5e4ff;
-  --blob-1: #ff7aa8;
-  --blob-2: #ff9a76;
-  --blob-3: #b57bff;
-  --blob-4: #8c6bff;
-  --blob-5: #ff8cc8;
-  --blob-opacity: 0.85;
-  --mist: rgba(255, 214, 236, 0.8);
+  /* พลบค่ำ: แมเจนตา ส้มคอรัล ม่วงไฟฟ้า น้ำเงินคราม ชมพูเข้ม */
+  --sky-base: #f1dcff;
+  --blob-1: #ff2e88;
+  --blob-2: #ff6a3d;
+  --blob-3: #8a3dff;
+  --blob-4: #4361ff;
+  --blob-5: #ff5fc1;
+  --blob-opacity: 0.88;
+  --mist: rgba(255, 214, 236, 0.35);
 }
 
 /* ---- 9. สลับธีมแบบวงแสงขยาย (View Transitions API) ---- */
