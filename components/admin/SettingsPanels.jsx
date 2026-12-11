@@ -82,6 +82,7 @@ export function SettingsPanel({ onSaved }) {
           {T("maintenance", { tone: "danger" })}
           {T("signupsOpen")}
           {T("marketEnabled")}
+          {T("analyticsEnabled")}
         </Card>
       </Section>
 
