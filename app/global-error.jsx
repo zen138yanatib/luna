@@ -3,11 +3,13 @@
 /* หน้าสำรองชั้นนอกสุด — ใช้เมื่อ layout เองพัง (ต้องมี <html>/<body> ของตัวเอง) */
 
 import { useEffect } from "react";
+import { reportError } from "@/lib/errorReport";
 import "./globals.css";
 
 export default function GlobalError({ error, reset }) {
   useEffect(() => {
     console.error("[Selene] app crashed:", error);
+    reportError(error, "global");
   }, [error]);
 
   return (

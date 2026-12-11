@@ -3,10 +3,12 @@
 /* หน้าสำรองเมื่อทั้งหน้าพัง (อยู่นอก provider ของแอป จึงแสดงทั้งสองภาษาพร้อมกัน) */
 
 import { useEffect } from "react";
+import { reportError } from "@/lib/errorReport";
 
 export default function Error({ error, reset }) {
   useEffect(() => {
     console.error("[Selene] page crashed:", error);
+    reportError(error, "page"); // รายงานสั้น ๆ ไม่มีข้อมูลผู้ใช้ → แอดมินเห็นในหน้าสถานะระบบ
   }, [error]);
 
   return (

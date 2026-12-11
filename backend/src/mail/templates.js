@@ -5,8 +5,8 @@
 // ข้อความคงที่ของแต่ละภาษาอยู่ในตาราง S ด้านล่าง — ไม่มีข้อมูลผู้ใช้ปนอยู่ในตาราง
 // =====================================================================
 
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const site = () => (process.env.FRONTEND_URL || "http://localhost:3000").replace(/\/$/, "");
+export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+export const site = () => (process.env.FRONTEND_URL || "http://localhost:3000").replace(/\/$/, "");
 const HTML_LANG = { th: "th", en: "en", zh: "zh-Hans", ja: "ja" };
 const L = (lang) => (HTML_LANG[lang] ? lang : "th");
 
@@ -170,7 +170,7 @@ const S = {
   },
 };
 
-function layout(lang, title, bodyHtml, cta) {
+export function layout(lang, title, bodyHtml, cta) {
   const l = L(lang);
   return `<!doctype html><html lang="${HTML_LANG[l]}"><body style="margin:0;background:#fbf3e4;font-family:Tahoma,Arial,'PingFang SC','Hiragino Sans','Microsoft YaHei','Yu Gothic',sans-serif;color:#6b5b4d">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:28px 12px">

@@ -5,6 +5,7 @@
 
 import { Component } from "react";
 import { UI_TEXT } from "@/lib/uiText";
+import { reportError } from "@/lib/errorReport";
 
 export default class ErrorBoundary extends Component {
   constructor(props) {
@@ -18,6 +19,7 @@ export default class ErrorBoundary extends Component {
 
   componentDidCatch(error, info) {
     console.error("[Selene] section crashed:", error, info?.componentStack);
+    reportError(error, "section");
   }
 
   render() {

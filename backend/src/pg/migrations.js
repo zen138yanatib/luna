@@ -405,4 +405,29 @@ create index uploads_shop on uploads (shop_id, created_at)`,
 alter table users drop constraint if exists users_lang_check;
 alter table users add constraint users_lang_check check (lang in ('th','en','zh','ja'))`,
   },
+  {
+    id: "012_ops", // งานดูแลระบบ: error จากหน้าเว็บ + backend 5xx (รวมแถวด้วย fingerprint) · ตัวจับเวลากันอีเมลแจ้งเตือนท่วม
+    sql: `
+create table ops_errors (
+  fingerprint text primary key,
+  source text not null check (source in ('client','server')),
+  message text not null,
+  stack text,
+  route text,
+  lang text,
+  version text,
+  kind text,
+  status integer,
+  request_id text,
+  count integer not null default 1,
+  first_at bigint not null,
+  last_at bigint not null
+);
+create index ops_errors_last on ops_errors (last_at);
+create table ops_alerts (
+  kind text primary key,
+  last_sent bigint not null,
+  suppressed integer not null default 0
+)`,
+  },
 ];

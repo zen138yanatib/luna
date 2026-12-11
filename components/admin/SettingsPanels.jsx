@@ -7,6 +7,7 @@ import { adminApi } from "@/lib/adminApi";
 import { errorText } from "@/lib/marketText";
 import { Badge, Button, Card, Input, Loading, Notice, Select, Textarea } from "@/components/market/ui";
 import { useConsoleText } from "./shared";
+import { OpsErrorsSection } from "./MonitorPanels";
 import { Section, TABLE, TABLE_WRAP, TD, TH, ROW, Toggle, fmtAgo, fmtWhen, num, useLoad } from "./kit";
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -280,6 +281,8 @@ export function SystemPanel() {
           />
         </Card>
       </div>
+
+      <OpsErrorsSection />
 
       <Section title={c.jobs}>
         {!jobs.length ? (

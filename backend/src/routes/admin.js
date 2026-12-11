@@ -42,6 +42,7 @@ import { dbKind } from "../pg/db.js";
 import { mailMode } from "../mail/mailer.js";
 import { MIGRATIONS } from "../pg/migrations.js";
 import { rateLimit } from "../market/ratelimit.js";
+import { roleChanged } from "../ops/alerts.js";
 
 const wrap = (fn) => (req, res, next) => fn(req, res).catch(next);
 const auditId = () => "aud_" + randomBytes(8).toString("hex");
@@ -297,6 +298,7 @@ export function createAdminRouter() {
       throw e;
     });
     if (!user) return res.status(409).json({ error: "last_admin" });
+    roleChanged({ actor: req.user.email, target: u.email, from: u.role, to: role }); // แจ้งแอดมินทุกคนทางอีเมล
     res.json({ ok: true, user: publicUser(user) });
   }));
 

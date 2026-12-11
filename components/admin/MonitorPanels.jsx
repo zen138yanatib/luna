@@ -1,6 +1,6 @@
 "use client";
 
-/* การชำระเงิน · การใช้ AI · การเข้าสู่ระบบ (ความปลอดภัย) · บันทึกการตรวจสอบ (audit log) */
+/* การชำระเงิน · การใช้ AI · การเข้าสู่ระบบ (ความปลอดภัย) · บันทึกการตรวจสอบ (audit log) · error ล่าสุด */
 
 import { useEffect, useState } from "react";
 import { adminApi, downloadAuditCsv } from "@/lib/adminApi";
@@ -9,6 +9,8 @@ import { Badge, Button, Card, Input, Loading, Notice, Select } from "@/component
 import { Stat, useConsoleText } from "./shared";
 import { BarList, EmptyRow, LinkButton, MiniBars, Pager, ROW, Section, TABLE, TABLE_WRAP, TD, TH, baht, fmtAgo, fmtWhen, num, useDebounced, useLoad } from "./kit";
 import { auditDetail, shortUa } from "./UsersPanel";
+import { opsApi } from "@/lib/opsApi";
+import { OPS_TEXT } from "@/lib/opsText";
 
 const PAY_TONE = { paid: "completed", pending: "pending", failed: "rejected", expired: "draft" };
 
@@ -401,5 +403,118 @@ export function AuditPanel({ onUser }) {
         </>
       )}
     </div>
+  );
+}
+
+// ================================================================ error ล่าสุด (หน้าเว็บ + backend 5xx) — แสดงในแท็บสถานะระบบ
+export function OpsErrorsSection() {
+  const { lang } = useConsoleText();
+  const t = OPS_TEXT[lang] || OPS_TEXT.en;
+  const [source, setSource] = useState("");
+  const [busy, setBusy] = useState(null);
+  const [msg, setMsg] = useState(null);
+  const { data, err, load, loading } = useLoad(() => opsApi.errors(source), [source]);
+
+  async function resolve(fp) {
+    setBusy(fp);
+    setMsg(null);
+    const r = await opsApi.resolve(fp);
+    setBusy(null);
+    if (r.ok) load();
+    else setMsg(errorText(lang, r));
+  }
+  const day = data?.last24h || {};
+
+  return (
+    <Section
+      title={t.title}
+      actions={
+        <Button className="!px-3 !py-1.5" onClick={load} disabled={loading}>
+          {t.refresh}
+        </Button>
+      }
+    >
+      <p className="mb-2 text-[.82rem] text-ink-soft">{t.hint}</p>
+      <div className="mb-2 flex flex-wrap items-center gap-1.5" role="group" aria-label={t.colSource}>
+        {[["", t.all], ["client", t.sources.client], ["server", t.sources.server]].map(([k, label]) => (
+          <button
+            key={k || "all"}
+            type="button"
+            aria-pressed={source === k}
+            onClick={() => setSource(k)}
+            className={`min-h-[36px] rounded-full px-4 text-[.86rem] ${source === k ? "bg-accent-deep text-white" : "bg-card-bg text-ink-soft shadow-chip hover:text-ink"}`}
+          >
+            {label}
+            {k && day[k] ? ` · ${num(day[k].events)}` : ""}
+          </button>
+        ))}
+      </div>
+      <Notice type="error">{err || msg}</Notice>
+      {!data ? (
+        <Loading text="…" />
+      ) : (
+        <>
+          <p className="mb-2 text-[.78rem] text-ink-soft">
+            {["client", "server"].map((k) => (day[k] ? `${t.sources[k]} — ${t.last24h(num(day[k].kinds), num(day[k].events))}` : null)).filter(Boolean).join(" · ")}
+          </p>
+          {!data.items.length ? (
+            <Notice type="ok">{t.none}</Notice>
+          ) : (
+            <div className={`${TABLE_WRAP} ${loading ? "opacity-60" : ""}`} aria-busy={loading}>
+              <table className={TABLE}>
+                <thead>
+                  <tr>
+                    <th scope="col" className={TH}>{t.colLast}</th>
+                    <th scope="col" className={TH}>{t.colSource}</th>
+                    <th scope="col" className={TH}>{t.colError}</th>
+                    <th scope="col" className={`${TH} text-right`}>{t.colCount}</th>
+                    <th scope="col" className={TH}>
+                      <span className="sr-only">{t.resolve}</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.items.map((e) => (
+                    <tr key={e.fingerprint} className={ROW}>
+                      <td className={`${TD} whitespace-nowrap text-ink-soft`} title={`${t.firstSeen}: ${fmtWhen(e.firstAt, lang)}`}>
+                        {fmtAgo(e.lastAt, lang)}
+                      </td>
+                      <td className={TD}>
+                        <Badge status={e.source === "server" ? "rejected" : "pending"}>{t.sources[e.source] || e.source}</Badge>
+                        {e.status && <span className="block text-[.74rem] text-rev">{e.status}</span>}
+                      </td>
+                      <td className={`${TD} max-w-[460px]`}>
+                        <span className="block break-words text-ink">{e.message}</span>
+                        <span className="block break-all font-mono text-[.74rem] text-ink-soft">
+                          {[e.route, e.kind && (t.kinds[e.kind] || e.kind), e.lang, e.version && `${t.version} ${e.version}`].filter(Boolean).join(" · ")}
+                        </span>
+                        {e.requestId && (
+                          <span className="block break-all font-mono text-[.72rem] text-ink-soft">
+                            {t.requestId}: {e.requestId}
+                          </span>
+                        )}
+                        {e.stack && (
+                          <details className="mt-1">
+                            <summary className="cursor-pointer text-[.76rem] text-accent-deep">{t.stack}</summary>
+                            <pre className="mt-1 max-h-[220px] overflow-auto whitespace-pre-wrap break-all rounded-[10px] bg-cream-deep/40 p-2 text-[.72rem] text-ink">{e.stack}</pre>
+                          </details>
+                        )}
+                      </td>
+                      <td className={`${TD} text-right tabular-nums`}>{num(e.count)}</td>
+                      <td className={TD}>
+                        <Button className="!px-3 !py-1 !text-[.8rem]" disabled={busy === e.fingerprint} onClick={() => resolve(e.fingerprint)}>
+                          {busy === e.fingerprint ? t.resolving : t.resolve}
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {data.info && <p className="mt-2 text-right text-[.74rem] text-ink-soft">{t.infoLine(data.info.rateLimitStore, data.info.logFormat, data.info.sentry, data.info.alertRecipients)}</p>}
+        </>
+      )}
+    </Section>
   );
 }
