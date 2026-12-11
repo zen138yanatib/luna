@@ -45,7 +45,8 @@ test("parseTrustProxy", async () => {
 
 test("rate limit นับในฐานข้อมูล: นับต่อเนื่อง · เริ่มใหม่เมื่อหมดช่วงเวลา · แยกตาม key · ยิงพร้อมกันนับครบ", async () => {
   await memoryDb();
-  const { hit } = await import("../src/market/ratelimit.js");
+  const { pgStore } = await import("../src/market/ratelimit.js");
+  const hit = pgStore.hit; // ทดสอบที่เก็บแบบฐานข้อมูลโดยตรง (ค่าเริ่มต้นของระบบคือ memory)
   const t = 1_000_000;
   assert.equal((await hit("k1", 1000, t)).count, 1);
   assert.equal((await hit("k1", 1000, t + 10)).count, 2);
