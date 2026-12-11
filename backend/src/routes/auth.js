@@ -215,9 +215,10 @@ const authLimits = {
   account: rateLimit({ name: "auth-account", windowMs: 15 * MIN, max: 10, key: byUser }),
 };
 
-// แอดมินตามรายชื่อใน ADMIN_EMAILS ได้สิทธิ์ตอนล็อกอิน
-async function resolveRole(user) {
-  if (isAdminIdentity(user.email) && user.role !== "admin") {
+// แอดมินตามรายชื่อใน ADMIN_EMAILS ได้สิทธิ์ตอนล็อกอิน — เฉพาะบัญชีที่ "ยืนยันอีเมลแล้ว" เท่านั้น
+// (ใครก็สมัครด้วยอีเมลในรายชื่อได้ แต่คนที่เปิดกล่องจดหมายนั้นได้จริงเท่านั้นที่ยืนยันได้)
+export async function resolveRole(user) {
+  if (user && user.verified === true && isAdminIdentity(user.email) && user.role !== "admin") {
     return R.update(db, "users", user.email, { role: "admin" });
   }
   return user;
@@ -269,6 +270,7 @@ export function createAuthRouter() {
     // ตอนพัฒนา: คนแรกที่สมัครได้เป็นแอดมิน (สะดวกตอนลองระบบ — เซิร์ฟเวอร์โหมดนี้รับเฉพาะเครื่องตัวเอง)
     // production: ปิด — ไม่งั้นถ้าฐานข้อมูลว่าง (เพิ่งติดตั้ง/ถูกรีเซ็ต) คนแปลกหน้าที่สมัครก่อนจะได้สิทธิ์แอดมิน
     //             แอดมินจริงให้ใส่อีเมลไว้ใน ADMIN_EMAILS
+    // อีเมลใน ADMIN_EMAILS "ไม่" ได้สิทธิ์ตอนสมัคร (ยังไม่ยืนยันว่าเป็นเจ้าของอีเมล) — ได้ตอนล็อกอินหลังยืนยันแล้ว (resolveRole)
     const isFirst = !isProd() && !(await db.one(`select 1 from users limit 1`));
     let user;
     try {
@@ -278,7 +280,7 @@ export function createAuthRouter() {
           email,
           passHash,
           provider: "email",
-          role: isFirst || isAdminIdentity(email) ? "admin" : "user",
+          role: isFirst ? "admin" : "user",
           verified: false,
           lang: normLang(req.body?.lang),
           marketingOptIn: req.body?.marketingOptIn === true,
