@@ -63,7 +63,6 @@ export default function LangSwitch({ onChange, className = "", compact = false }
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={`${t.languageAria} · ${LANG_META[lang].label}`}
         onClick={() => setOpen((v) => !v)}
         onKeyDown={(e) => {
           if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !open) {
@@ -79,7 +78,11 @@ export default function LangSwitch({ onChange, className = "", compact = false }
           <circle cx="12" cy="12" r="9" />
           <path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z" />
         </svg>
-        <span lang={LANG_META[lang].html} className={compact ? "max-sm:hidden" : ""}>
+        {/* ชื่อปุ่ม = "ภาษา: English (EN)" — มีตัวย่อที่ตาเห็นอยู่ในชื่อ (WCAG 2.5.3) */}
+        <span className="sr-only">
+          {t.languageAria}: <span lang={LANG_META[lang].html}>{LANG_META[lang].label}</span>{" "}
+        </span>
+        <span lang={LANG_META[lang].html} className={compact ? "max-sm:sr-only" : ""}>
           {LANG_META[lang].short}
         </span>
       </button>

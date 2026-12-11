@@ -80,8 +80,9 @@ function AccountMenu({ user, isAdmin, wallet, onOpenWallet, onOpenSettings, onOp
     } else if (e.key === "Tab") setOpen(false);
   };
 
+  // ปิดเมนูแล้วคืนโฟกัสให้ปุ่มเมนูก่อน แล้วค่อยเปิดหน้าต่าง → พอปิดหน้าต่าง โฟกัสกลับมาที่ปุ่มนี้ (ไม่หลุดหายไปกับเมนูที่ถูกถอดออก)
   const pick = (fn) => () => {
-    close(false);
+    close(true);
     fn();
   };
 
@@ -96,7 +97,6 @@ function AccountMenu({ user, isAdmin, wallet, onOpenWallet, onOpenSettings, onOp
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        aria-label={`${tx.accountMenu} · ${user.name || user.email}`}
         onClick={() => setOpen((v) => !v)}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown" && !open) {
@@ -107,7 +107,9 @@ function AccountMenu({ user, isAdmin, wallet, onOpenWallet, onOpenSettings, onOp
         className={`inline-flex min-h-[40px] items-center gap-2 rounded-full py-[5px] pl-[5px] pr-[5px] sm:pr-3 ${chip} ${lift} ${open ? "bg-hover" : ""}`}
       >
         <Avatar initial={initial} />
-        <span className="hidden max-w-[120px] truncate text-[.9rem] text-ink sm:inline">{user.name || user.email}</span>
+        {/* ชื่อที่โปรแกรมอ่านหน้าจออ่าน = "เมนูบัญชี: ชื่อ" และต้องมีข้อความที่ตาเห็นอยู่ในนั้น (WCAG 2.5.3) */}
+        <span className="sr-only">{tx.accountMenu}: </span>
+        <span className="max-w-[120px] truncate text-[.9rem] text-ink max-sm:sr-only">{user.name || user.email}</span>
         <svg
           className={`hidden h-3.5 w-3.5 text-ink-soft transition-transform duration-300 sm:block ${open ? "rotate-180" : ""}`}
           viewBox="0 0 24 24"

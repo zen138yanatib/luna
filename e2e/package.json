@@ -1,0 +1,14 @@
+{
+  "name": "selene-e2e",
+  "private": true,
+  "type": "module",
+  "description": "เทสต์ E2E ด้วยเบราว์เซอร์จริง: สมัคร → ยืนยัน → ล็อกอิน → ทุกหน้า → ตลาด → แอดมิน · ทุกภาษา ทุกขนาดจอ + ตรวจ accessibility",
+  "scripts": {
+    "test": "node run.mjs",
+    "test:nobuild": "node run.mjs --no-build"
+  },
+  "dependencies": {
+    "axe-core": "^4.10.2",
+    "playwright-core": "^1.48.0"
+  }
+}
