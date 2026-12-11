@@ -212,7 +212,7 @@ export function Tabs({ tabs, value, onChange, label }) {
           aria-pressed={value === id}
           onClick={() => onChange(id)}
           className={`relative min-h-[36px] whitespace-nowrap rounded-full px-4 py-1.5 text-[.9rem] transition-all ${
-            value === id ? "bg-accent-deep text-white shadow-accent" : "bg-card-bg text-ink-soft shadow-chip hover:text-ink"
+            value === id ? "bg-accent-fill text-white shadow-accent" : "bg-card-bg text-ink-soft shadow-chip hover:text-ink"
           }`}
         >
           {label}

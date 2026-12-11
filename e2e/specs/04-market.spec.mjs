@@ -37,8 +37,12 @@ test("ผู้ซื้อ: ค้นหา → ดูสินค้า → �
   await page.waitForTimeout(1500);
   const orders = await call("GET", "/api/market/orders", { token: buyer.token });
   assert.equal(orders.data.orders?.length, 1, JSON.stringify(orders.data));
+  // ยอดที่ถูกตัด = ยอดออเดอร์จริง (ค่าสินค้า 25 + ค่าส่งตามวิธีที่เลือก) — ไม่ขาด ไม่เกิน
+  const order = orders.data.orders[0];
+  const total = order.subtotal + (order.shippingFee || 0);
+  assert.ok(total >= 25, JSON.stringify(order));
   const wallet = await call("GET", "/api/wallet", { token: buyer.token });
-  assert.equal(wallet.data.balance, 75);
+  assert.equal(wallet.data.balance, 100 - total);
   const seen = await call("GET", "/api/market/seller/orders", { token: S.seller.token });
   assert.equal(seen.data.orders.length, 1);
   assert.deepEqual(page.problems, []);

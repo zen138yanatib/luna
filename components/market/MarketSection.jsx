@@ -60,7 +60,7 @@ export default function MarketSection() {
           >
             {m.nav[t]}
             {t === "cart" && cart?.count > 0 && (
-              <span className="ml-1.5 rounded-full bg-accent-deep px-1.5 text-[.74rem] text-white">{cart.count}</span>
+              <span className="ml-1.5 rounded-full bg-accent-fill px-1.5 text-[.74rem] text-white">{cart.count}</span>
             )}
             {t === "seller" && me?.shop?.status === "pending" && <span className="ml-1">⏳</span>}
           </button>

@@ -143,6 +143,8 @@ npm run dev
 | `npm run build` | build เวอร์ชัน production ลงโฟลเดอร์ `.next/` |
 | `npm start` | รันเวอร์ชันที่ build แล้ว (ต้อง `npm run build` ก่อน) |
 | `npm run lint` | ตรวจโค้ดด้วย ESLint |
+| `node scripts/i18n-check.mjs` | ตรวจคำแปล: ทุกภาษามีคีย์ครบ ไม่มีอักษรไทยหลุดในจีน/ญี่ปุ่น |
+| `node scripts/i18n-packs-verify.mjs` | ตรวจระบบแยกภาษา: bundle ที่ตัด zh/ja + แพ็กภาษา = ต้นฉบับทุกตัวอักษร |
 
 ### Backend (`backend/`)
 
@@ -150,6 +152,25 @@ npm run dev
 |---|---|
 | `npm run dev` | รันพร้อม `--watch` (แก้โค้ดแล้ว restart เอง) |
 | `npm start` | รันแบบธรรมดา |
+| `npm test` | เทสต์ทั้งหมดของ backend (ฐานข้อมูลในหน่วยความจำ) |
+
+### เทสต์ E2E ด้วยเบราว์เซอร์จริง (`e2e/`)
+
+| คำสั่ง | ทำอะไร |
+|---|---|
+| `npm install` | ครั้งแรกครั้งเดียว (playwright-core + axe-core — ใช้ Edge/Chrome ที่มีในเครื่อง) |
+| `npm test` | build แล้วเปิด backend + หน้าเว็บให้เอง → สมัคร/ยืนยัน/ล็อกอิน/2FA, ทุกหมวดบน iPhone/iPad/คอม ทั้งสองธีม, ทุกภาษา, ตลาด, แอดมิน, accessibility (axe WCAG 2.1 AA) |
+| `npm run test:nobuild` | เหมือนข้างบนแต่ใช้ build เดิม |
+| `node run.mjs --only=market` | รันเฉพาะไฟล์ที่ชื่อมีคำนี้ |
+
+พอร์ต 8790 / 3290 ต้องว่าง (ตั้ง `E2E_API_PORT` / `E2E_APP_PORT` ได้) · รูปตอนเทสต์อยู่ที่ `e2e/artifacts/`
+
+### ภาษา (ไทย / English / 中文 / 日本語)
+
+ข้อความทุกภาษาอยู่ในไฟล์ `lib/*Text.js` (และข้อมูลไพ่/บทสวดใน `lib/`) แบบ `{ en, th, zh, ja }` — แก้ที่นั่นที่เดียว
+ตอน build production คำแปลจีน/ญี่ปุ่นถูกแยกออกจาก bundle หลักอัตโนมัติ (`scripts/i18n-strip-loader.cjs`)
+และโหลดเฉพาะเมื่อผู้ใช้เลือกภาษานั้น (`lib/langpacks/` สร้างใหม่ทุกครั้งที่ build — ไม่ต้อง commit)
+ข้อจำกัดเดียว: ฟังก์ชันในคำแปล (เช่น `count: (n) => ...`) ต้องไม่อ้างตัวแปรอื่นในไฟล์ — ถ้าอ้าง build จะแจ้งตำแหน่งให้แก้
 
 ---
 
@@ -202,16 +223,13 @@ NEXT_PUBLIC_API_BASE=https://api.example.com
 
 ## 7. แคปหน้าจออัตโนมัติ
 
-ต้องเปิด `npm run dev` ค้างไว้ก่อน แล้วรันในอีกเทอร์มินัล
-
 ```powershell
 cd "D:\Users\zen\selene\screenshots"
-npm install
-node capture.mjs
+npm run shots
 ```
 
 ได้รูปทุกหน้า ทั้งธีมสว่างและมืด ใน `screenshots/light/` และ `screenshots/dark/`
-(สคริปต์จำลอง API ให้เอง จึงไม่ต้องเปิด backend) — รายละเอียดใน `screenshots/README.md`
+สคริปต์เปิด backend + หน้าเว็บจริงและใส่ข้อมูลตัวอย่างให้เอง (ไม่ต้องเปิดอะไรไว้ก่อน) — รายละเอียดใน `screenshots/README.md`
 
 ---
 

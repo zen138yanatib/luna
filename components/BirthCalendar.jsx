@@ -200,7 +200,7 @@ export default function BirthCalendar({ selected, onSelect, labelledBy, invalid 
               onClick={prevMonth}
               disabled={atStart}
               aria-label={t.calPrev}
-              className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-cream text-[1.3rem] leading-none text-ink transition-colors duration-200 enabled:hover:bg-accent-deep enabled:hover:text-white disabled:opacity-40 dark:bg-field"
+              className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-cream text-[1.3rem] leading-none text-ink transition-colors duration-200 enabled:hover:bg-accent-fill enabled:hover:text-white disabled:opacity-40 dark:bg-field"
             >
               <span aria-hidden="true">‹</span>
             </button>
@@ -232,7 +232,7 @@ export default function BirthCalendar({ selected, onSelect, labelledBy, invalid 
               onClick={nextMonth}
               disabled={atEnd}
               aria-label={t.calNext}
-              className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-cream text-[1.3rem] leading-none text-ink transition-colors duration-200 enabled:hover:bg-accent-deep enabled:hover:text-white disabled:opacity-40 dark:bg-field"
+              className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-cream text-[1.3rem] leading-none text-ink transition-colors duration-200 enabled:hover:bg-accent-fill enabled:hover:text-white disabled:opacity-40 dark:bg-field"
             >
               <span aria-hidden="true">›</span>
             </button>
@@ -272,7 +272,7 @@ export default function BirthCalendar({ selected, onSelect, labelledBy, invalid 
                   className={`flex aspect-square min-h-[36px] items-center justify-center rounded-full text-[.9rem] [transition:background_.15s_ease,color_.15s_ease,transform_.15s_ease] disabled:cursor-not-allowed disabled:opacity-30 ${
                     on
                       ? "bg-accent-grad text-white shadow-accent"
-                      : `text-ink enabled:hover:scale-[1.08] enabled:hover:bg-accent-deep enabled:hover:text-white ${isToday ? "ring-1 ring-accent-deep/50" : ""}`
+                      : `text-ink enabled:hover:scale-[1.08] enabled:hover:bg-accent-fill enabled:hover:text-white ${isToday ? "ring-1 ring-accent-deep/50" : ""}`
                   }`}
                 >
                   {d}

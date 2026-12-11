@@ -27,7 +27,7 @@ function Funnel({ steps, a }) {
             </span>
             <span className="font-display tabular-nums text-ink">{num(s.value)}</span>
             <span className="col-span-2 h-[10px] rounded-full bg-cream-deep/60">
-              <span className="block h-full rounded-full bg-accent-deep" style={{ width: `${width}%` }} />
+              <span className="block h-full rounded-full bg-accent-fill" style={{ width: `${width}%` }} />
             </span>
             {pctPrev !== null && <span className="col-span-2 text-[.76rem] text-ink-soft">{a.ofPrev(pctPrev)}</span>}
           </li>

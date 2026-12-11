@@ -218,7 +218,7 @@ export default function PrayerSection() {
             aria-pressed={catId === c.id}
             className={`min-h-[40px] whitespace-nowrap rounded-full border px-[15px] py-[7px] text-[.9rem] transition-all duration-200 ${
               catId === c.id
-                ? "border-accent-deep bg-accent-deep text-white shadow-accent"
+                ? "border-accent-fill bg-accent-fill text-white shadow-accent"
                 : "border-cream-deep bg-card-bg text-ink-soft hover:border-accent-deep"
             }`}
           >

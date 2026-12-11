@@ -215,7 +215,7 @@ export function BarList({ rows, format = num, empty }) {
           <span className="truncate text-ink">{r.label ?? r.key}</span>
           <span className="tabular-nums text-ink">{format(r.value)}</span>
           <span className="col-span-2 h-[6px] rounded-full bg-cream-deep/60">
-            <span className="block h-full rounded-full bg-accent-deep" style={{ width: `${(r.value / max) * 100}%` }} />
+            <span className="block h-full rounded-full bg-accent-fill" style={{ width: `${(r.value / max) * 100}%` }} />
           </span>
         </li>
       ))}
@@ -286,7 +286,7 @@ export function Toggle({ checked, onChange, label, hint, tone = "accent", disabl
         disabled={disabled}
         onClick={() => onChange(!checked)}
         className={`relative mt-0.5 h-7 w-12 flex-none rounded-full transition-colors disabled:opacity-60 ${
-          checked ? (tone === "danger" ? "bg-rev" : "bg-accent-deep") : "bg-cream-deep"
+          checked ? (tone === "danger" ? "bg-rev" : "bg-accent-fill") : "bg-cream-deep"
         }`}
       >
         <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${checked ? "left-6" : "left-1"}`} />

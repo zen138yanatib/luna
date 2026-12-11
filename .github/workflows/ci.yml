@@ -46,6 +46,9 @@ jobs:
       - name: i18n check
         run: node scripts/i18n-check.mjs
 
+      - name: Language packs (stripped bundle + packs == original)
+        run: node scripts/i18n-packs-verify.mjs
+
       - name: Lint
         run: npx next lint
 
@@ -56,6 +59,41 @@ jobs:
           # ค่าหลอกสำหรับ build — ค่าจริงใส่ตอน build image (ดู DEPLOY.md)
           NEXT_PUBLIC_API_BASE: https://api.example.invalid
           NEXT_PUBLIC_APP_VERSION: ci-${{ github.sha }}
+
+  e2e:
+    name: E2E (real browser)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+            e2e/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
+        working-directory: backend
+      - run: npm ci --no-audit --no-fund
+        working-directory: e2e
+      # ใช้ Google Chrome ที่มีอยู่แล้วบนเครื่อง ubuntu ของ GitHub (playwright-core ไม่ดาวน์โหลดเบราว์เซอร์เอง)
+      - name: Run E2E
+        run: npm test
+        working-directory: e2e
+        env:
+          E2E_BROWSER: chrome
+          NEXT_TELEMETRY_DISABLED: "1"
+      - name: Upload screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-artifacts
+          path: e2e/artifacts/
+          retention-days: 7
 
   audit:
     name: npm audit (advisory)

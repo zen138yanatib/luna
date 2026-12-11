@@ -162,7 +162,7 @@ export function AiPanel({ onUser, goTab }) {
               type="button"
               aria-pressed={days === n}
               onClick={() => setDays(n)}
-              className={`min-h-[36px] rounded-full px-4 text-[.88rem] ${days === n ? "bg-accent-deep text-white" : "bg-card-bg text-ink-soft shadow-chip hover:text-ink"}`}
+              className={`min-h-[36px] rounded-full px-4 text-[.88rem] ${days === n ? "bg-accent-fill text-white" : "bg-card-bg text-ink-soft shadow-chip hover:text-ink"}`}
             >
               {c.daysN(n)}
             </button>
@@ -442,7 +442,7 @@ export function OpsErrorsSection() {
             type="button"
             aria-pressed={source === k}
             onClick={() => setSource(k)}
-            className={`min-h-[36px] rounded-full px-4 text-[.86rem] ${source === k ? "bg-accent-deep text-white" : "bg-card-bg text-ink-soft shadow-chip hover:text-ink"}`}
+            className={`min-h-[36px] rounded-full px-4 text-[.86rem] ${source === k ? "bg-accent-fill text-white" : "bg-card-bg text-ink-soft shadow-chip hover:text-ink"}`}
           >
             {label}
             {k && day[k] ? ` · ${num(day[k].events)}` : ""}

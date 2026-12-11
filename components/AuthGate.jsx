@@ -373,7 +373,7 @@ export default function AuthGate() {
                 type="checkbox" className="peer pointer-events-none absolute opacity-0"
                 checked={remember} onChange={(e) => setRemember(e.target.checked)}
               />
-              <span className="inline-flex h-5 w-5 flex-none items-center justify-center rounded-[7px] border-[1.5px] border-cream-deep bg-field text-[.78rem] text-white transition-all duration-200 peer-checked:border-accent-deep peer-checked:bg-accent-deep peer-focus-visible:shadow-[0_0_0_3px_rgba(216,182,106,.35)] [&>i]:scale-0 [&>i]:transition-transform [&>i]:duration-200 [&>i]:ease-check peer-checked:[&>i]:scale-100">
+              <span className="inline-flex h-5 w-5 flex-none items-center justify-center rounded-[7px] border-[1.5px] border-cream-deep bg-field text-[.78rem] text-white transition-all duration-200 peer-checked:border-accent-deep peer-checked:bg-accent-fill peer-focus-visible:shadow-[0_0_0_3px_rgba(216,182,106,.35)] [&>i]:scale-0 [&>i]:transition-transform [&>i]:duration-200 [&>i]:ease-check peer-checked:[&>i]:scale-100">
                 <i className="not-italic">✓</i>
               </span>
               <span>{tt("remember")}</span>

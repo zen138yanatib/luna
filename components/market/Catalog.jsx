@@ -134,7 +134,7 @@ export default function Catalog() {
             onClick={() => set({ category: key })}
             className={`flex-none whitespace-nowrap rounded-full border px-3.5 py-1.5 text-[.88rem] transition-all ${
               q.category === key
-                ? "border-accent-deep bg-accent-deep text-white shadow-accent"
+                ? "border-accent-fill bg-accent-fill text-white shadow-accent"
                 : "border-cream-deep bg-card-bg text-ink-soft hover:border-gold hover:text-ink"
             }`}
           >

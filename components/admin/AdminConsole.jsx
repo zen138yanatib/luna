@@ -137,7 +137,7 @@ export default function AdminConsole({ onClose, onSetupMfa }) {
                     onClick={() => goTab(id)}
                     aria-current={tab === id ? "page" : undefined}
                     className={`flex min-h-[40px] flex-none items-center gap-2 whitespace-nowrap rounded-[12px] px-3 py-2 text-[.92rem] transition-colors ${
-                      tab === id ? "bg-accent-deep text-white shadow-accent" : "text-ink-soft hover:bg-hover hover:text-ink"
+                      tab === id ? "bg-accent-fill text-white shadow-accent" : "text-ink-soft hover:bg-hover hover:text-ink"
                     }`}
                   >
                     <span className="w-5 text-center" aria-hidden="true">

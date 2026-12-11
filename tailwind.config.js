@@ -29,6 +29,8 @@ module.exports = {
         accent: "#ff8fa3",
         // ค่ามาจาก --accent-deep-rgb (เข้มขึ้นในธีมสว่างให้ตัวหนังสือขาวบนพื้นนี้ผ่าน WCAG) และยังใช้ /opacity ได้
         "accent-deep": "rgb(var(--accent-deep-rgb) / <alpha-value>)",
+        // พื้นทึบใต้ตัวหนังสือขาว (ค่าเดียวทั้งสองธีม — คอนทราสต์ 4.69:1)
+        "accent-fill": "rgb(var(--accent-fill-rgb) / <alpha-value>)",
         gold: "#f5b13d",
         violet: "#8b5cf6",
         sky: "#38bdf8",
