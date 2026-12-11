@@ -3,7 +3,7 @@
 /* =====================================================================
    DeepLink — เปิดแอปตรงไปยังส่วนที่ลิงก์ระบุ
    ---------------------------------------------------------------------
-   /?section=chat|poker|birthday|phone|prayer|market   (shortcut ของไอคอนแอป)
+   /?section=today|tarot|poker|chat|birthday|phone|prayer|market   (shortcut ของไอคอนแอป)
    /?product=<id>  /?shop=<slug>                          (ปุ่ม "เปิดใน Selene" ของหน้าสาธารณะ)
    &lang=th|en|zh|ja → ใช้เป็นภาษาเริ่มต้น ถ้าผู้ใช้ยังไม่เคยเลือกภาษาเอง
    • ยังไม่ล็อกอิน: ตั้งค่าไว้ก่อน (state อยู่ใน provider ที่ครอบหน้าล็อกอิน) → ล็อกอินเสร็จเห็นหน้านั้นเลย
@@ -18,7 +18,7 @@ import { useMarket } from "@/context/MarketContext";
 import { STORE } from "@/lib/config";
 import { isLang } from "@/lib/i18n";
 
-const DECKS = ["chat", "poker", "birthday", "phone", "prayer", "market"];
+import { DECKS } from "../shell/navItems";
 const KEYS = ["section", "product", "shop", "lang", "source"];
 const SAVE = "selene_deeplink";
 

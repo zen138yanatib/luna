@@ -2,7 +2,7 @@
 // + ใช้งานด้วยคีย์บอร์ดล้วน: Tab ไปถึงทุกปุ่มสำคัญ มีกรอบโฟกัสให้เห็น · Esc ปิดหน้าต่างแล้วโฟกัสกลับที่เดิม
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { APP, openPage, closeBrowser, loginUI, makeUser, sectionButtons, axe } from "../lib.mjs";
+import { APP, openPage, closeBrowser, loginUI, makeUser, eachSection, axe } from "../lib.mjs";
 
 let user;
 before(async () => {
@@ -23,13 +23,12 @@ for (const theme of ["light", "dark"]) {
     };
     await check("login");
     await loginUI(page, user.email);
-    for (const b of await sectionButtons(page)) {
-      await b.click();
+    await eachSection(page, async (id) => {
       await page.mouse.wheel(0, 6000);
       await page.waitForTimeout(500);
       await page.mouse.wheel(0, -12000);
-      await check((await b.innerText()).trim());
-    }
+      await check(id);
+    });
     await page.getByRole("button", { name: /account menu/i }).first().click();
     await page.getByRole("menuitem", { name: /settings/i }).click();
     await check("settings", "[role=dialog]");

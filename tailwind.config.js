@@ -53,6 +53,28 @@ module.exports = {
         rev: themed("var(--rev)"),
         "rev-bg": themed("var(--rev-bg)"),
         hover: themed("var(--hover-surface)"),
+        // ระบบดีไซน์ v2
+        line: themed("var(--line)"),
+        "line-strong": themed("var(--line-strong)"),
+        raised: themed("var(--raised)"),
+        inverse: themed("var(--inverse)"),
+        "on-inverse": themed("var(--on-inverse)"),
+        nav: themed("var(--nav-bg)"),
+      },
+      // สเกลตัวอักษร (ไทยต้องการระยะบรรทัดมากกว่าละติน — สระบน/ล่าง)
+      fontSize: {
+        display: ["clamp(2rem, 4.4vw, 3.1rem)", { lineHeight: "1.2", letterSpacing: "-0.02em", fontWeight: "600" }],
+        title: ["clamp(1.5rem, 2.6vw, 1.85rem)", { lineHeight: "1.3", letterSpacing: "-0.01em", fontWeight: "600" }],
+        h2: ["1.2rem", { lineHeight: "1.4", fontWeight: "600" }],
+        h3: ["1.04rem", { lineHeight: "1.45", fontWeight: "600" }],
+        body: ["0.97rem", { lineHeight: "1.65" }],
+        sm2: ["0.875rem", { lineHeight: "1.55" }],
+        caption: ["0.8rem", { lineHeight: "1.45" }],
+        overline: ["0.72rem", { lineHeight: "1.3", letterSpacing: "0.08em", fontWeight: "600" }],
+      },
+      spacing: {
+        sidebar: "248px",
+        rail: "84px",
       },
       fontFamily: {
         // ฟอนต์ละตินไม่มีสระ/พยัญชนะไทย เบราว์เซอร์จึงตกไปใช้ฟอนต์ไทยที่ต่อท้ายเองทีละอักขระ
@@ -90,6 +112,10 @@ module.exports = {
         dots: "var(--dots-bg)",
       },
       boxShadow: {
+        // ระดับความสูง v2: เส้นขอบบาง + เงานุ่ม (แทนขอบกระจกขาวจ้า)
+        e1: "0 1px 2px var(--shadow), 0 0 0 1px var(--line)",
+        e2: "0 10px 28px -12px var(--shadow-strong), 0 0 0 1px var(--line)",
+        e3: "0 28px 64px -20px var(--shadow-strong), 0 0 0 1px var(--line)",
         chip: "0 8px 24px var(--shadow), inset 0 0 0 1px var(--glass-edge)",
         deck: "0 10px 30px var(--shadow), inset 0 0 0 1px var(--glass-edge)",
         pile: "0 6px 14px var(--shadow)",

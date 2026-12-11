@@ -1,7 +1,7 @@
 // ภาษา: เปลี่ยนด้วยปุ่มลูกโลก · <html lang> ถูกต้อง · จำค่าไว้ · ภาษาอื่นไม่มีอักษรไทยหลุด · เดาภาษาจากเครื่องได้
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { APP, THAI, openPage, closeBrowser, loginUI, makeUser, sectionButtons, getBrowser, DEVICES } from "../lib.mjs";
+import { APP, THAI, openPage, closeBrowser, loginUI, makeUser, eachSection, getBrowser, DEVICES } from "../lib.mjs";
 
 const HTML_LANG = { th: "th", en: "en", zh: "zh-Hans", ja: "ja" };
 const LABEL = { th: "ไทย", en: "English", zh: "简体中文", ja: "日本語" };
@@ -39,12 +39,11 @@ for (const lang of ["en", "zh", "ja"]) {
     assert.deepEqual(await visibleThai(page), [], "หน้าล็อกอิน");
     await loginUI(page, user.email);
     const leaks = [];
-    for (const b of await sectionButtons(page)) {
-      await b.click();
-      await page.waitForTimeout(900);
+    await eachSection(page, async (id) => {
+      await page.waitForTimeout(550);
       const t = await visibleThai(page);
-      if (t.length) leaks.push(`${(await b.innerText()).trim()}: ${t.join(" | ")}`);
-    }
+      if (t.length) leaks.push(`${id}: ${t.join(" | ")}`);
+    });
     assert.deepEqual(leaks, []);
     assert.deepEqual(page.problems, []);
     await page.ctx.close();

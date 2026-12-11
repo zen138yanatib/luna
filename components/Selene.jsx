@@ -4,7 +4,6 @@
 
 import AutoReveal from "./fx/AutoReveal";
 import Celebrate from "./fx/Celebrate";
-import MoonPhase, { useMoon } from "./fx/MoonPhase";
 import CursorTrail from "./fx/CursorTrail";
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
@@ -13,8 +12,6 @@ import AuthGate from "./AuthGate";
 import Background from "./Background";
 import BirthdaySection from "./BirthdaySection";
 import ChatSection from "./ChatSection";
-import DeckBar from "./DeckBar";
-import Hero from "./Hero";
 import PhoneSection from "./PhoneSection";
 import PrayerSection from "./PrayerSection";
 import MarketSection from "./market/MarketSection";
@@ -24,6 +21,10 @@ import TopControls from "./TopControls";
 import WalletModal from "./WalletModal";
 import AnnouncementBanner from "./AnnouncementBanner";
 import ErrorBoundary from "./ui/ErrorBoundary";
+import AppNav, { MobileLogo } from "./shell/AppNav";
+import DeckHeader from "./shell/DeckHeader";
+import TodaySection from "./today/TodaySection";
+import { SHELL_TEXT } from "@/lib/shellText";
 import { useApp } from "@/context/AppContext";
 import { useAuth } from "@/context/AuthContext";
 import { useConfig } from "@/context/ConfigContext";
@@ -62,7 +63,6 @@ function Maintenance({ t }) {
 
 export default function Selene() {
   const { t, deck, lang } = useApp();
-  const moon = useMoon(lang);
   const { user, ready, isAdmin } = useAuth();
   const { config } = useConfig();
   const { walletOpen, openWallet, closeWallet } = useWallet();
@@ -94,10 +94,12 @@ export default function Selene() {
     }
   }, [user]);
 
+  // ฉากหลังเต็ม (ประกาย/ดาวตก/หางเมาส์) เฉพาะหน้าล็อกอินและหน้า "วันนี้" — หน้าที่ใช้งานจริงสงบกว่า ไม่แย่งสายตา
+  const calm = !!user && deck !== "today";
   const fx = (
     <>
-      <Background />
-      <CursorTrail />
+      <Background calm={calm} />
+      {!user && <CursorTrail />}
       <Celebrate />
     </>
   );
@@ -122,7 +124,12 @@ export default function Selene() {
   return (
     <>
       {fx}
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-full focus:bg-raised focus:px-4 focus:py-2 focus:text-ink focus:shadow-e2">
+        {SHELL_TEXT[lang].skipToContent}
+      </a>
 
+      {!maintenance && <AppNav />}
+      <MobileLogo />
       <TopControls
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenAdmin={() => setAdminOpen(true)}
@@ -131,63 +138,39 @@ export default function Selene() {
 
       <AutoReveal />
 
-      {/* โลโก้มุมซ้ายบน (จอใหญ่) — ดวงจันทร์ตามข้างขึ้นข้างแรมจริงของวันนี้ (ชี้เมาส์ดูชื่อข้างขึ้นข้างแรม) */}
-      <div
-        role="img"
-        aria-label={moon ? t.logoLabel.replace("{moon}", moon.label) : "Selene"}
-        className="group absolute left-6 top-[18px] z-[5] hidden items-center gap-2.5 lg:flex"
-      >
-        <span className="relative flex h-11 w-11 items-center justify-center rounded-full bg-[radial-gradient(circle_at_30%_25%,#3b2470,#120b2e)] shadow-[0_8px_24px_rgba(139,92,246,.45),inset_0_0_0_1px_rgba(255,255,255,.14)]">
-          <MoonPhase moon={moon} size={34} />
-        </span>
-        <span className="font-display text-[1.2rem] font-semibold tracking-[-0.02em] text-ink">Selene</span>
-        {moon && (
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute left-0 top-[calc(100%+8px)] -translate-y-1 whitespace-nowrap rounded-full bg-card-bg px-3 py-1.5 text-[.8rem] text-ink-soft opacity-0 shadow-chip transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100"
-          >
-            {moon.label}
-          </span>
-        )}
-      </div>
-
-      {maintenance ? (
-        <>
-          {/* เว้นที่ให้ปุ่มมุมขวาบน แล้วโชว์ประกาศ (ถ้ามี) เหนือข้อความปิดปรับปรุง */}
-          <div aria-hidden="true" className="h-[66px]" />
-          <AnnouncementBanner />
+      {/* เนื้อหา: เว้นที่ให้แถบข้าง (จอกลาง/ใหญ่) และแถบล่าง (มือถือ) */}
+      <div className={`relative z-[1] min-h-screen pt-[68px] ${maintenance ? "" : "pb-tabbar md:pl-rail lg:pl-sidebar"}`}>
+        <AnnouncementBanner />
+        {maintenance ? (
           <Maintenance t={t} />
-        </>
-      ) : (
-        <>
-          <DeckBar />
-          <AnnouncementBanner />
-          <Hero />
-
-          <main>
-            <ErrorBoundary key={deck} lang={lang}>
-              {deck === "chat" ? (
-                <ChatSection />
-              ) : deck === "birthday" ? (
-                <BirthdaySection />
-              ) : deck === "phone" ? (
-                <PhoneSection />
-              ) : deck === "prayer" ? (
-                <PrayerSection />
-              ) : deck === "market" ? (
-                <MarketSection />
-              ) : (
-                <ReadingSection />
-              )}
-            </ErrorBoundary>
+        ) : (
+          <main id="main" tabIndex={-1} className="outline-none">
+            <div key={deck} data-deck={deck} className="page-enter">
+              <DeckHeader />
+              <ErrorBoundary lang={lang}>
+                {deck === "today" ? (
+                  <TodaySection />
+                ) : deck === "chat" ? (
+                  <ChatSection />
+                ) : deck === "birthday" ? (
+                  <BirthdaySection />
+                ) : deck === "phone" ? (
+                  <PhoneSection />
+                ) : deck === "prayer" ? (
+                  <PrayerSection />
+                ) : deck === "market" ? (
+                  <MarketSection />
+                ) : (
+                  <ReadingSection />
+                )}
+              </ErrorBoundary>
+            </div>
           </main>
-        </>
-      )}
-
-      <footer data-reveal="" className="relative z-[1] px-5 pb-10 pt-10 text-[.82rem] tracking-wide text-ink-soft">
-        <span aria-hidden="true" className="mx-auto mb-4 block h-px w-40 bg-gold-line opacity-70" />
-        <p>{t.footer}</p>
-      </footer>
+        )}
+        <footer className="px-5 pb-8 pt-12 text-center text-caption text-ink-soft">
+          <p>{t.footer}</p>
+        </footer>
+      </div>
 
       {settingsOpen && <SettingsModal focus={settingsOpen === "mfa" ? "mfa" : null} onClose={() => setSettingsOpen(false)} />}
       {walletOpen && <WalletModal onClose={closeWallet} />}

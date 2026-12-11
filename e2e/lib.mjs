@@ -104,15 +104,33 @@ export async function loginUI(page, email, password = PW) {
   await page.getByRole("button", { name: /account menu|เมนูบัญชี|账户菜单|アカウントメニュー/i }).first().waitFor({ timeout: 15_000 });
 }
 
-// ปุ่มหมวดบนแถบด้านบน (button[aria-pressed]) ตามลำดับ
-export async function sectionButtons(page) {
-  const all = page.locator("button[aria-pressed]");
-  const out = [];
-  for (let i = 0; i < (await all.count()); i++) {
-    const b = all.nth(i);
-    if (await b.isVisible()) out.push(b);
+// ทุกหมวดของแอป (ตรงกับ components/shell/navItems.js → DECKS)
+export const SECTIONS = ["today", "tarot", "poker", "chat", "birthday", "phone", "prayer", "market"];
+
+// ไปหมวดนั้นผ่านเมนูจริง (แถบข้าง / แถบล่าง / แผ่น "เพิ่มเติม" / ตัวเลือกทาโรต์–ไพ่ป๊อก) แล้วรอหน้าโหลด
+export async function gotoSection(page, id) {
+  const navId = id === "tarot" || id === "poker" ? "cards" : id;
+  const current = page.locator(`main [data-deck="${id}"]`);
+  if (await current.count()) return;
+  let btn = page.locator(`[data-nav="${navId}"]:visible`).first();
+  if (!(await btn.count())) {
+    await page.locator('[data-nav="more"]:visible').first().click();
+    btn = page.locator(`[role="dialog"] [data-nav="${navId}"]`).first();
   }
-  return out;
+  await btn.click();
+  if (navId === "cards" && !(await current.count())) {
+    await page.locator("main").getByRole("group").first().locator("button").nth(id === "tarot" ? 0 : 1).click();
+  }
+  await current.waitFor({ timeout: 10_000 });
+}
+
+// วนทุกหมวด: fn(id) หลังเปิดหมวดนั้นแล้ว
+export async function eachSection(page, fn, ids = SECTIONS) {
+  for (const id of ids) {
+    await gotoSection(page, id);
+    await page.waitForTimeout(350); // ให้อนิเมชันเข้าหน้าจบก่อนตรวจ
+    await fn(id);
+  }
 }
 
 export async function horizontalOverflow(page) {

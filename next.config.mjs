@@ -62,6 +62,8 @@ const appVersion =
 await buildPacks(fileURLToPath(new URL(".", import.meta.url)));
 
 const nextConfig = {
+  // ปุ่มลอยของ Next ตอนพัฒนา (มุมซ้ายล่าง) บังแถบเมนูล่างบนมือถือ — ปิดไว้
+  devIndicators: false,
   reactStrictMode: true,
   // build สำหรับ Docker: .next/standalone มี server.js + node_modules เท่าที่ใช้จริง (ดู Dockerfile)
   output: "standalone",

@@ -11,7 +11,7 @@ import CountUp from "./fx/CountUp";
 import { celebrate } from "./fx/Celebrate";
 import LangSwitch from "./LangSwitch";
 
-const chip = "bg-card-bg shadow-chip backdrop-blur-md";
+const chip = "bg-raised/80 shadow-e1 backdrop-blur-md";
 const lift = "[transition:transform_.15s_ease,background_.2s_ease] hover:-translate-y-px hover:bg-hover";
 
 // ไอคอนเส้นบาง ๆ ชุดเดียวกันทั้งเมนู
@@ -209,8 +209,8 @@ export default function TopControls({ onOpenSettings, onOpenAdmin, onOpenWallet 
   }, [balance]);
 
   return (
-    // มือถือ: เลื่อนหายไปกับหน้า (absolute) ไม่ให้บังเนื้อหาตอนเลื่อน · จอใหญ่: ลอยติดมุมขวาบน (fixed)
-    <div className="absolute right-[max(12px,env(safe-area-inset-right))] top-[max(12px,env(safe-area-inset-top))] z-[5] flex max-w-[calc(100vw-24px)] items-center justify-end gap-1.5 sm:fixed sm:right-[18px] sm:top-[18px] sm:gap-2">
+    // มือถือ: เลื่อนหายไปกับหน้า (absolute) ไม่ให้บังเนื้อหาตอนเลื่อน · จอกลาง/ใหญ่: ลอยติดมุมขวาบน (fixed)
+    <div className="absolute right-[max(12px,env(safe-area-inset-right))] top-[max(12px,env(safe-area-inset-top))] z-[7] flex max-w-[calc(100vw-140px)] items-center justify-end gap-1.5 md:fixed md:right-[18px] md:top-[14px] md:max-w-none md:gap-2">
       {/* ยอดโทเคน — กดเพื่อเปิดหน้าเติมเงิน (ซ่อนไว้จนกว่ากระเป๋าจะโหลดเสร็จ) */}
       {user && wallet && (
         <button

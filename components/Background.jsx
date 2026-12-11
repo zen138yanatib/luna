@@ -77,7 +77,8 @@ const GRAIN =
 
 const FADE_DOWN = "linear-gradient(to bottom, #000 0%, #000 40%, transparent 88%)";
 
-export function Sky({ meteors = true }) {
+// calm = หน้าที่ใช้งาน (ไม่ใช่หน้าแรก/ล็อกอิน): เหลือแค่ออโรรา + ดาวระยิบ — ตัดประกายและดาวตกที่แย่งสายตา
+export function Sky({ meteors = true, calm = false }) {
   // แท็บถูกซ่อน → หยุดอนิเมชันฉากหลังทั้งหมด (ประหยัดแบตเตอรี่/CPU)
   const ref = useRef(null);
   useEffect(() => {
@@ -115,7 +116,7 @@ export function Sky({ meteors = true }) {
           style={{ top: s.top, left: s.left, width: s.size, height: s.size, animationDelay: `${s.delay}s` }}
         />
       ))}
-      {SPARKS.map((s, i) => (
+      {!calm && SPARKS.map((s, i) => (
         <span
           key={`sp-${i}`}
           className="absolute hidden animate-sparkle text-[var(--spark-color)] opacity-0 [text-shadow:var(--spark-shadow)] sm:block"
@@ -126,7 +127,7 @@ export function Sky({ meteors = true }) {
       ))}
 
       {/* 4. ดาวตก */}
-      {meteors &&
+      {meteors && !calm &&
         METEORS.map((m, i) => (
           <span
             key={`me-${i}`}
@@ -171,6 +172,6 @@ export function Sky({ meteors = true }) {
   );
 }
 
-export default function Background() {
-  return <Sky />;
+export default function Background({ calm = false }) {
+  return <Sky calm={calm} />;
 }

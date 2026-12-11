@@ -76,6 +76,13 @@
     --spark-shadow: 0 0 14px rgba(236, 79, 128, 0.55);
     --shoot-bg: var(--meteor-tail);
     --shoot-drop: 0 0 6px rgba(236, 79, 128, 0.6);
+    /* ---- ระบบดีไซน์ v2: เส้น / พื้นยก / พื้นกลับสี / แถบเมนู ---- */
+    --line: rgba(44, 24, 100, 0.1);
+    --line-strong: rgba(44, 24, 100, 0.18);
+    --raised: rgba(255, 255, 255, 0.94);
+    --inverse: #1c1236;
+    --on-inverse: #ffffff;
+    --nav-bg: rgba(255, 255, 255, 0.78);
   }
 
   /* ---------- ธีมมืด: "ออโรราเที่ยงคืน" — กรมท่าเข้ม + แมเจนตา / ม่วง / ฟ้า ---------- */
@@ -132,6 +139,12 @@
     --star-shadow: 0 0 12px 2px rgba(200, 180, 255, 1);
     --spark-color: #ffc46b;
     --spark-shadow: 0 0 16px rgba(255, 196, 107, 0.85);
+    --line: rgba(255, 255, 255, 0.09);
+    --line-strong: rgba(255, 255, 255, 0.17);
+    --raised: rgba(30, 18, 64, 0.94);
+    --inverse: #f3f0ff;
+    --on-inverse: #140c30;
+    --nav-bg: rgba(14, 9, 36, 0.78);
   }
 
   html {
@@ -780,4 +793,31 @@ label,
 body {
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
+}
+
+/* =====================================================================
+   ระบบดีไซน์ v2 — โครงแอป (แถบเมนูข้าง/ล่าง) + การเปลี่ยนหน้า
+   ===================================================================== */
+/* เนื้อหาหมวดใหม่ค่อย ๆ เลื่อนขึ้น+จางเข้า (ไม่กระโดด) — ปิดเมื่อผู้ใช้ขอลดภาพเคลื่อนไหว */
+@keyframes pageIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+.page-enter { animation: pageIn .42s cubic-bezier(.2,.7,.2,1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .page-enter { animation: none; }
+}
+/* แผ่นล่าง (bottom sheet) บนมือถือ */
+@keyframes sheetIn {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+.sheet-enter { animation: sheetIn .32s cubic-bezier(.2,.8,.2,1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .sheet-enter { animation: none; }
+}
+/* เว้นที่ใต้เนื้อหาให้แถบเมนูล่าง (มือถือ) + รอยบาก/แถบโฮมของ iPhone */
+.pb-tabbar { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+@media (min-width: 768px) {
+  .pb-tabbar { padding-bottom: 0; }
 }

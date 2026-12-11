@@ -4,7 +4,7 @@ import { test, before, after } from "node:test";
 import { mkdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { openPage, closeBrowser, loginUI, makeUser, seedShop, call, sectionButtons } from "../lib.mjs";
+import { openPage, closeBrowser, loginUI, makeUser, seedShop, call, gotoSection } from "../lib.mjs";
 
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "screenshots");
 const enabled = process.env.E2E_SCREENSHOTS === "1";
@@ -32,19 +32,18 @@ for (const theme of ["light", "dark"]) {
     await page.goto(process.env.E2E_APP, { waitUntil: "networkidle" });
     await shot("01-login");
     await loginUI(page, user.email);
-    const names = ["02-chat", "03-cards", "04-birthday", "05-phone", "06-prayers", "07-market"];
-    const buttons = await sectionButtons(page);
-    for (let i = 0; i < Math.min(names.length, buttons.length); i++) {
-      await buttons[i].click();
+    const pages = [["today", "02-today"], ["tarot", "03-tarot"], ["poker", "04-cards"], ["chat", "05-chat"], ["birthday", "06-birthday"], ["phone", "07-phone"], ["prayer", "08-prayers"], ["market", "09-market"]];
+    for (const [id, name] of pages) {
+      await gotoSection(page, id);
       await page.mouse.wheel(0, 3000);
       await page.waitForTimeout(400);
       await page.mouse.wheel(0, -6000);
-      await shot(names[i]);
+      await shot(name);
     }
     await page.getByRole("button", { name: /เมนูบัญชี|account menu|账户菜单|アカウントメニュー/i }).first().click();
-    await shot("08-account-menu");
+    await shot("10-account-menu");
     await page.getByRole("menuitem", { name: /กระเป๋า|wallet|钱包|ウォレット/i }).first().click();
-    await shot("09-wallet");
+    await shot("11-wallet");
     await page.keyboard.press("Escape");
     await page.ctx.close();
 
@@ -55,16 +54,16 @@ for (const theme of ["light", "dark"]) {
     await admin.getByRole("menuitem", { name: /คอนโซลผู้ดูแล|admin console/i }).click();
     await admin.getByRole("dialog").first().waitFor();
     await admin.waitForTimeout(1200);
-    await admin.screenshot({ path: join(dir, "10-admin.png") });
-    console.log(`✓ ${theme} 10-admin`);
+    await admin.screenshot({ path: join(dir, "12-admin.png") });
+    console.log(`✓ ${theme} 12-admin`);
     await admin.ctx.close();
 
     // มือถือ
     const phone = await openPage("iphone", { lang: LANG, theme });
     await loginUI(phone, user.email);
     await phone.waitForTimeout(900);
-    await phone.screenshot({ path: join(dir, "11-mobile.png") });
-    console.log(`✓ ${theme} 11-mobile`);
+    await phone.screenshot({ path: join(dir, "13-mobile.png") });
+    console.log(`✓ ${theme} 13-mobile`);
     await phone.ctx.close();
   });
 }

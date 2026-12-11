@@ -1,7 +1,7 @@
 // ตลาด: ผู้ซื้อหาสินค้า → ใส่ตะกร้า → สั่งซื้อผ่านหน้าเว็บ · ผู้ขายเห็นออเดอร์ · ยอดเงินถูกตัดถูกต้อง
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { openPage, closeBrowser, loginUI, makeUser, seedShop, call, sectionButtons } from "../lib.mjs";
+import { openPage, closeBrowser, loginUI, makeUser, seedShop, call, gotoSection } from "../lib.mjs";
 
 let S, buyer;
 before(async () => {
@@ -14,8 +14,7 @@ after(closeBrowser);
 test("ผู้ซื้อ: ค้นหา → ดูสินค้า → ตะกร้า → สั่งซื้อ (iPhone)", async () => {
   const page = await openPage("iphone", { lang: "en" });
   await loginUI(page, buyer.email);
-  const market = (await sectionButtons(page)).at(-1);
-  await market.click();
+  await gotoSection(page, "market");
   await page.getByRole("searchbox").or(page.getByPlaceholder(/search/i)).first().fill("Rose");
   const card = page.getByText("Rose Quartz").first();
   await card.waitFor({ timeout: 10_000 });
