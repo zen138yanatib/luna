@@ -27,6 +27,7 @@ import { MarketError } from "./service.js";
 import { loadOwnShop, requireSeller, requireShopOwner, requireOwnProduct } from "./middleware.js";
 import { saveImage, rawImageBody, checkUploadQuota, recordUpload, ownImageChecker, deleteUnusedOwned } from "./uploads.js";
 import { limits } from "./ratelimit.js";
+import { payoutRequested } from "../ops/alerts.js";
 import { MARKET_COMMISSION_RATE } from "../billing.js";
 import { AiError } from "../ai.js";
 import * as marketAi from "./ai.js";
@@ -232,6 +233,7 @@ export function createMarketRouter({ auth, requireAdmin }) {
   r.get("/seller/payouts", auth, requireShopOwner, h(async (req) => ({ payouts: (await svc.sellerSummary(req.shop)).payouts })));
   r.post("/seller/payouts", auth, requireShopOwner, limits.write, h(async (req, res) => {
     const payout = await svc.requestPayout(req.shop, req.user, req.body?.amount);
+    payoutRequested(payout, req.user); // ยอดสูงกว่า ALERT_PAYOUT_MIN → แจ้งแอดมิน
     res.status(201);
     return { payout };
   }));

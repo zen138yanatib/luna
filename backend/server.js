@@ -40,6 +40,9 @@ import { getSettings, publicSettings } from "./src/settings.js";
 import { serveUploads, backfillUploads, sweepUploads } from "./src/market/uploads.js";
 import { sweepOrders } from "./src/market/service.js";
 import { sweepReturns } from "./src/market/returns.js";
+import { requestId, accessLog, log, normPath } from "./src/ops/log.js";
+import { noteServerError } from "./src/ops/errors.js";
+import { clientErrorBody, createClientErrorRouter, createOpsAdminRouter } from "./src/routes/ops.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -48,6 +51,11 @@ const wrap = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 
 // query string แบบเรียบ (a=1&b=2) — ไม่ให้ ?x[y]=1 กลายเป็น object ที่โค้ดไม่ได้คาดไว้
 app.set("query parser", "simple");
+
+// ---------- request id + access log (src/ops/log.js) ----------
+// 5xx ที่ route ตอบเองโดยไม่ throw ก็ถูกเก็บเข้ามุมมอง error ของแอดมินด้วย (ตัดสินตอนตอบเสร็จ)
+app.use(requestId);
+app.use(accessLog({ onFinish: (req, res) => res.statusCode >= 500 && noteServerError(req, res, null) }));
 
 // ---------- security headers ----------
 app.use(
@@ -69,9 +77,10 @@ app.use(
     origin: cors_.any ? true : cors_.list,
     credentials: true,
     allowedHeaders: ["Content-Type", "Authorization", "X-Selene-Auth"],
-    exposedHeaders: ["Retry-After", "Content-Disposition"],
+    exposedHeaders: ["Retry-After", "Content-Disposition", "X-Request-Id"],
   })
 );
+app.use("/api/client-errors", clientErrorBody); // รายงาน error จากหน้าเว็บ: body ≤ 8 KB (ต้องมาก่อนตัวหลัก)
 app.use(express.json({ limit: "1mb" }));
 
 // API ตอบข้อมูลส่วนตัว — ห้ามแคชระหว่างทาง (proxy/เบราว์เซอร์ที่ใช้ร่วมกัน)
@@ -124,6 +133,7 @@ app.use("/api/auth", createAuthRouter());
 app.use("/api", createPrivacyRouter());
 app.use("/api", createWalletRouter());
 app.use("/api/payments", createPaymentsRouter());
+app.use("/api/client-errors", createClientErrorRouter());
 
 // ================= บันทึกสถิติการดูดวง =================
 // "ai" ไม่อยู่ในรายการ — สถิติ AI บันทึกโดยเซิร์ฟเวอร์เองตอนเรียก AI (ปลอมยอด/เผาโควตาไม่ได้)
@@ -277,6 +287,7 @@ app.use("/api/market", createMarketRouter({ auth, requireAdmin }));
 serveUploads(app); // รูปสินค้า → /uploads/<ชื่อสุ่ม>
 
 // ================= แอดมิน =================
+app.use("/api/admin/ops", auth, requireAdmin, createOpsAdminRouter()); // error ล่าสุดในหน้าสถานะระบบ
 app.use("/api/admin", auth, requireAdmin, createAdminRouter());
 
 // ---------- ไม่พบ route ----------
@@ -290,8 +301,9 @@ app.use((err, req, res, next) => {
   // error ที่ระบุสถานะ 4xx มาเอง (เช่น express.static → 403/404) ส่งต่อตามนั้น
   const st = err?.status || err?.statusCode;
   if (st >= 400 && st < 500) return res.status(st).json({ error: st === 404 ? "not_found" : "bad_request" });
-  console.error("[error]", req.method, req.originalUrl, err?.message);
-  res.status(500).json({ error: "server_error" });
+  log.error("unhandled error", { rid: req.id, method: req.method, path: normPath(req.originalUrl), err: err?.message, stack: err?.stack?.split("\n").slice(0, 6).join(" | ") });
+  noteServerError(req, res, err);
+  res.status(500).json({ error: "server_error", requestId: req.id }); // ผู้ใช้แจ้ง id นี้มา → ค้น log เจอ
 });
 
 // ---------- seed บัญชีแอดมินเริ่มต้น ----------

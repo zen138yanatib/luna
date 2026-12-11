@@ -19,6 +19,7 @@ import * as db from "../pg/db.js";
 import * as R from "../pg/repo.js";
 import { hashPassword, verifyPassword, burnPasswordCheck, signAccessToken, verifyToken, isAdminIdentity, publicUser } from "../auth.js";
 import { rateLimit } from "../market/ratelimit.js";
+import * as opsAlerts from "../ops/alerts.js";
 import { isProd } from "../security.js";
 import { getSettings } from "../settings.js";
 import { validateName, validateEmail, validatePassword, normLang } from "../validate.js";
@@ -236,6 +237,7 @@ const mfaFailKey = (email) => `${email}|mfa`;
 // (ใครก็สมัครด้วยอีเมลในรายชื่อได้ แต่คนที่เปิดกล่องจดหมายนั้นได้จริงเท่านั้นที่ยืนยันได้)
 export async function resolveRole(user) {
   if (user && user.verified === true && isAdminIdentity(user.email) && user.role !== "admin") {
+    opsAlerts.roleChanged({ actor: "ADMIN_EMAILS", target: user.email, from: user.role, to: "admin", via: "ADMIN_EMAILS" });
     return R.update(db, "users", user.email, { role: "admin" });
   }
   return user;
@@ -357,6 +359,7 @@ export function createAuthRouter() {
     if (!ok) {
       await recordFail(key);
       await logLogin(email, false, user ? "bad_password" : "no_user", req);
+      await opsAlerts.noteLoginFail(req.ip); // ผิดถี่จาก IP เดียว → แจ้งแอดมิน
       return res.status(401).json({ error: "invalid_credentials" });
     }
     if (!user.verified) {
@@ -431,6 +434,7 @@ export function createAuthRouter() {
     if (entry.rotated_at && t - Number(entry.rotated_at) > ROTATE_GRACE) {
       await db.q(`delete from refresh_tokens where family = $1`, [entry.family]);
       await R.audit(db, entry.email, "auth.refresh_reuse", entry.email, { ip: req.ip || null }, "aud_" + randomBytes(8).toString("hex")).catch(() => {});
+      opsAlerts.refreshReuse(entry.email, req.ip); // แจ้งแอดมินทางอีเมล
       return deny();
     }
     const user = await findUser(entry.email);

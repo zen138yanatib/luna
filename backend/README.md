@@ -62,7 +62,9 @@ curl http://localhost:8787/api/auth/me -H "Authorization: Bearer <TOKEN>"
 | `/login/mfa` | 30 ครั้ง / 15 นาที / IP · ผิด 5 ครั้งต่อ `mfaToken` ต้องเริ่มใหม่ · รหัสผิดนับเข้าการล็อกบัญชีด้านบนด้วย |
 | `/mfa/*` (ตั้งค่า 2FA) | 10 ครั้ง / 15 นาที / ผู้ใช้ |
 
-ตัวนับ rate limit และการล็อกบัญชีเก็บในฐานข้อมูล (ตาราง `rate_limits`, `login_fails`) — รีสตาร์ตแล้วไม่หาย และใช้ร่วมกันได้หลายเครื่อง
+การล็อกบัญชีเก็บในฐานข้อมูลเสมอ (ตาราง `login_fails`) · ตัวนับ rate limit เลือกที่เก็บได้ด้วย `RATE_LIMIT_STORE`:
+`pg` (ค่าเริ่มต้น — ตาราง `rate_limits` รีสตาร์ตแล้วไม่หาย และ backend หลายเครื่องนับรวมกัน) ·
+`memory` (เร็ว ไม่แตะฐานข้อมูลทุกคำขอ แต่รีสตาร์ตแล้วเริ่มนับใหม่ และแต่ละโปรเซสนับแยก — เหมาะกับเครื่องเดียว)
 ถ้าวางหลัง proxy (Nginx/Cloudflare) ต้องตั้ง `TRUST_PROXY=1` ไม่งั้นทุกคนจะถูกนับเป็น IP ของ proxy เดียวกัน
 
 ### ยืนยันตัวตนสองชั้น (2FA / TOTP)
@@ -250,6 +252,27 @@ ledger ไม่ลบแถวเก่าแล้ว (เป็นหลั�
 - ไม่ตั้ง `DATABASE_URL` → **PGlite** (PostgreSQL ในตัว) เก็บที่ `data/pg` ไม่ต้องติดตั้งอะไร
 - ใช้งานจริง → ตั้ง `DATABASE_URL=postgres://…` ตารางสร้างเองตอนเริ่ม (ดู `src/pg/migrations.js` — ห้ามแก้ migration ที่ปล่อยไปแล้ว ให้เพิ่มอันใหม่)
 - มี `data/db.json` แบบเก่า → ย้ายเข้าอัตโนมัติครั้งแรก แล้วเปลี่ยนชื่อไฟล์เดิมเป็น `db.json.imported-<เวลา>` เก็บไว้เป็นสำรอง
+
+## ดูแลระบบ: log · error · แจ้งเตือน
+
+- **Request ID** — ทุกคำตอบมี header `X-Request-Id` (รับจาก proxy ได้ถ้ารูปแบบปลอดภัย) · error 500 ตอบ `{ error, requestId }` ให้ผู้ใช้แจ้งมา
+- **Log** — `LOG_FORMAT=json` (ค่าเริ่มต้นใน production) = 1 บรรทัด 1 JSON: `{ts, level, msg, rid, method, path, status, ms, ip, user}`
+  `pretty` (ค่าเริ่มต้นตอนพัฒนา) = ข้อความอ่านง่าย · รหัสผ่าน/token/cookie/key → `[redacted]` · อีเมล → `a***@x.com` · id ใน path → `:id` (`src/ops/log.js`)
+- **error จากหน้าเว็บ** — error boundary ส่ง `POST /api/client-errors` (ข้อความ, stack ตัดสั้น, path, ภาษา, เวอร์ชัน — ไม่มีข้อมูลผู้ใช้)
+  body ≤ 8 KB · 10 ครั้ง/นาที/IP · เก็บในตาราง `ops_errors` รวมแถวด้วย fingerprint + นับครั้ง · backend 5xx ก็เก็บที่เดียวกันพร้อม request id
+  แอดมินดูที่ คอนโซลแอดมิน → สถานะระบบ → ข้อผิดพลาดล่าสุด (`GET /api/admin/ops/errors`)
+- **Sentry (ไม่บังคับ)** — ตั้ง `SENTRY_DSN` → ส่งต่อด้วย HTTP POST (envelope API, ไม่ใช้ SDK) error เดิมส่งซ้ำไม่เกิน 1 ครั้ง/10 นาที
+- **อีเมลแจ้งเตือนแอดมิน** (`src/ops/alerts.js`, ข้อความ 4 ภาษาใน `src/mail/alertTemplates.js`) — แต่ละประเภทไม่เกิน 1 ฉบับ / `ALERT_THROTTLE_MIN` นาที (15):
+
+| ประเภท | เมื่อไร | ปรับเกณฑ์ |
+|---|---|---|
+| `refresh_reuse` | refresh token ที่หมุนแล้วถูกใช้ซ้ำ (session อาจถูกขโมย) | — |
+| `login_burst` | IP เดียวกรอกรหัสผิดถี่ | `ALERT_LOGIN_FAILS` (20 ครั้ง / 10 นาที) |
+| `large_payout` | ร้านขอถอนเงินยอดสูง | `ALERT_PAYOUT_MIN` (20000 โทเคน · 0 = ปิด) |
+| `admin_role` | ให้/ถอดสิทธิ์แอดมิน (รวมที่ได้จาก `ADMIN_EMAILS`) | — |
+| `error_spike` | 5xx ถี่ผิดปกติ (นับต่อโปรเซส) | `ALERT_5XX_THRESHOLD` (20 ครั้ง / 5 นาที · 0 = ปิด) |
+
+ผู้รับ: `ALERT_EMAILS` · ไม่ตั้ง = แอดมินทุกคนที่มีอีเมลจริง · `off` = ปิด — ขั้นตอนขึ้นระบบจริง/สำรองข้อมูลดู `../DEPLOY.md`
 
 ## อีเมล
 

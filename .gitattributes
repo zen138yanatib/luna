@@ -1,0 +1,4 @@
+# สคริปต์ shell / Dockerfile ต้องเป็น LF เสมอ (CRLF ทำให้ bash บนเซิร์ฟเวอร์รันไม่ได้)
+*.sh text eol=lf
+Dockerfile text eol=lf
+deploy/Caddyfile text eol=lf

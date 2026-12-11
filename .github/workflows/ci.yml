@@ -1,0 +1,77 @@
+# CI — ทุก push / pull request: เทสต์ backend, lint + build หน้าเว็บ, ตรวจคำแปล, ตรวจช่องโหว่ dependency
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+
+      - name: Install (frontend)
+        run: npm ci --no-audit --no-fund
+
+      - name: Install (backend)
+        run: npm ci --no-audit --no-fund
+        working-directory: backend
+
+      - name: Backend tests
+        run: npm test
+        working-directory: backend
+
+      - name: i18n check
+        run: node scripts/i18n-check.mjs
+
+      - name: Lint
+        run: npx next lint
+
+      - name: Build
+        run: npx next build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+          # ค่าหลอกสำหรับ build — ค่าจริงใส่ตอน build image (ดู DEPLOY.md)
+          NEXT_PUBLIC_API_BASE: https://api.example.invalid
+          NEXT_PUBLIC_APP_VERSION: ci-${{ github.sha }}
+
+  audit:
+    name: npm audit (advisory)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # ไม่บล็อกการ merge — แค่รายงานช่องโหว่ระดับ high ขึ้นไปให้เห็น (Dependabot ตามแก้ให้)
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Audit (frontend)
+        run: npm audit --audit-level=high
+        continue-on-error: true
+      - name: Audit (backend)
+        run: npm audit --audit-level=high
+        working-directory: backend
+        continue-on-error: true

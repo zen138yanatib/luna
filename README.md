@@ -165,6 +165,8 @@ NEXT_PUBLIC_API_BASE=https://api.example.com
 
 อย่าลืมตั้ง `CORS_ORIGIN` ใน `backend/.env` ให้ตรงกับโดเมนของ frontend ด้วย
 
+> ขึ้นระบบจริง (Docker + PostgreSQL + Caddy/HTTPS, สำรองข้อมูล, log, แจ้งเตือน) ดู **[DEPLOY.md](DEPLOY.md)**
+
 ---
 
 ## 6. แก้ปัญหาที่เจอบ่อย
