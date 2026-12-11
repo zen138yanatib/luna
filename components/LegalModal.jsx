@@ -5,6 +5,7 @@
 
 import { useApp } from "@/context/AppContext";
 import { LEGAL_TEXT, LEGAL_VERSION } from "@/lib/legalText";
+import { Button } from "./ui/kit";
 import Modal from "./ui/Modal";
 
 export default function LegalModal({ doc = "privacy", onClose }) {
@@ -13,28 +14,21 @@ export default function LegalModal({ doc = "privacy", onClose }) {
   const d = L[doc];
 
   return (
-    <Modal
-      onClose={onClose}
-      title={d.title}
-      titleClassName="pr-12 font-display text-[1.35rem] text-ink"
-      closeLabel={L.close}
-      z="z-[70]"
-      panelClassName="max-w-[560px] p-6"
-    >
-      <p className="mt-0.5 text-[.78rem] text-ink-soft">
-        {L.version} {LEGAL_VERSION} · <span className="text-accent-deep">{L.draftNote}</span>
+    <Modal onClose={onClose} title={d.title} closeLabel={L.close} z="z-[70]" size="lg">
+      <p className="inline-flex flex-wrap items-center gap-x-1.5 rounded-full bg-ink/[0.05] px-3 py-1 text-caption text-ink-soft">
+        {L.version} {LEGAL_VERSION} <span aria-hidden="true">·</span> <span className="font-medium text-ink">{L.draftNote}</span>
       </p>
-      <div className="mt-4 flex flex-col gap-3">
+      <div className="mt-5 flex max-w-[65ch] flex-col gap-5">
         {d.sections.map(([h, body]) => (
           <section key={h}>
-            <h3 className="font-display text-[1rem] text-accent-deep">{h}</h3>
-            <p className="text-[.92rem] leading-relaxed text-ink">{body}</p>
+            <h3 className="font-display text-h3 text-ink">{h}</h3>
+            <p className="mt-1 text-sm2 text-ink-soft">{body}</p>
           </section>
         ))}
       </div>
-      <button type="button" onClick={onClose} className="mt-5 min-h-[44px] w-full rounded-full bg-accent-grad py-2.5 text-white shadow-accent">
+      <Button variant="secondary" block onClick={onClose} className="mt-7">
         {L.close}
-      </button>
+      </Button>
     </Modal>
   );
 }

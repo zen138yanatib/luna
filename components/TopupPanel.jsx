@@ -10,32 +10,55 @@ import { useApp } from "@/context/AppContext";
 import { useWallet } from "@/context/WalletContext";
 import { useToast } from "./ui/Toast";
 import { track } from "@/lib/analytics";
+import { CHROME_TEXT } from "@/lib/chromeText";
+import { AlertCircle, Check, CheckCircle2, Coins, CreditCard, FlaskConical, Lock, QrCode, RotateCcw, Sparkles } from "lucide-react";
+import { Button, Segmented } from "./ui/kit";
 
 const POLL_MS = 3000;
 const POLL_MAX_MS = 15 * 60 * 1000; // เช็คสถานะนานสุด 15 นาที (QR หมดอายุไปนานแล้ว) — เกินนี้ให้ผู้ใช้กดเช็คเอง
 
-function PackageGrid({ packages, currency, t, onPick, disabled }) {
+// แพ็กเกจเป็นการ์ดให้เลือก (aria-pressed) — เลือกแล้วขอบเข้ม + เครื่องหมายถูก
+function PackageGrid({ packages, currency, t, value, onPick, disabled, selectedLabel }) {
   return (
     <div className="grid grid-cols-2 gap-2.5">
-      {packages.map((p) => (
-        <button
-          key={p.id}
-          type="button"
-          disabled={disabled}
-          onClick={() => onPick(p)}
-          className={`relative flex flex-col items-center rounded-[16px] border bg-card-bg px-4 py-4 text-center transition-transform enabled:hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60 ${
-            p.popular ? "border-gold shadow-gold-sm" : "border-cream-deep"
-          }`}
-        >
-          {p.popular && <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-gold px-2.5 py-[2px] text-[.72rem] font-medium text-[#3a2400]">{t.popular}</span>}
-          <span className="font-display text-[1.5rem] leading-none text-ink">{formatMoney(p.amount, currency)}</span>
-          <span className="mt-2 text-[.95rem] text-ink">
-            <span className="mr-1 text-gold" aria-hidden="true">✦</span>
-            <span className="tabular-nums">{p.total.toLocaleString("en-US")}</span>
-          </span>
-          <span className="mt-0.5 h-[1.1rem] text-[.78rem] text-accent-deep">{p.bonus > 0 ? t.bonus(p.bonus) : ""}</span>
-        </button>
-      ))}
+      {packages.map((p) => {
+        const on = value?.id === p.id;
+        return (
+          <button
+            key={p.id}
+            type="button"
+            data-pack={p.id}
+            aria-pressed={on}
+            disabled={disabled}
+            onClick={() => {
+              navigator.vibrate?.(8);
+              onPick(p);
+            }}
+            className={`relative flex flex-col items-start rounded-[20px] px-4 pb-3.5 pt-4 text-left transition-[box-shadow,background-color,transform] duration-200 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-55 ${
+              on ? "bg-raised shadow-[0_0_0_2px_var(--inverse),0_12px_28px_-14px_var(--shadow-strong)]" : "bg-ink/[0.035] shadow-[0_0_0_1px_var(--line)] enabled:hover:bg-ink/[0.06]"
+            }`}
+          >
+            {p.popular && (
+              <span className="mb-2 inline-flex items-center gap-1 rounded-full bg-gold/20 px-2 py-px text-[.68rem] font-semibold text-[#7a4a00] dark:text-gold">
+                <Sparkles aria-hidden="true" className="h-3 w-3" strokeWidth={2.2} />
+                {t.popular}
+              </span>
+            )}
+            <span className="inline-flex items-center gap-1.5 font-display text-h2 tabular-nums text-ink">
+              <Coins aria-hidden="true" className="h-[18px] w-[18px] text-[#c2850f] dark:text-gold" strokeWidth={2} />
+              {p.total.toLocaleString("en-US")}
+            </span>
+            <span className="mt-0.5 text-sm2 tabular-nums text-ink-soft">{formatMoney(p.amount, currency)}</span>
+            <span className="mt-1 h-[1.1rem] text-caption font-medium text-[#0b7a5f] dark:text-ok">{p.bonus > 0 ? t.bonus(p.bonus) : ""}</span>
+            {on && (
+              <span aria-hidden="true" className="absolute right-3 top-3 flex h-6 w-6 items-center justify-center rounded-full bg-inverse text-on-inverse">
+                <Check className="h-3.5 w-3.5" strokeWidth={3} />
+              </span>
+            )}
+            {on && <span className="sr-only">{selectedLabel}</span>}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -44,6 +67,8 @@ export default function TopupPanel() {
   const { lang } = useApp();
   const { refresh } = useWallet();
   const t = BILLING_TEXT[lang];
+  const ct = CHROME_TEXT[lang];
+  const [method, setMethod] = useState("promptpay");
   const toast = useToast();
   const [cfg, setCfg] = useState(null);
   const [cfgErr, setCfgErr] = useState(false);
@@ -171,106 +196,133 @@ export default function TopupPanel() {
   };
 
   if (!cfg) {
-    if (!cfgErr) return null;
+    if (!cfgErr)
+      return (
+        <div role="status" aria-label={t.loading} className="grid grid-cols-2 gap-2.5">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="skel h-[104px] !rounded-[20px]" style={{ "--skel-delay": `${i * 0.08}s` }} />
+          ))}
+        </div>
+      );
     return (
-      <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-cream-deep bg-card-bg px-4 py-3 text-[.88rem] text-ink-soft">
+      <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-[16px] bg-ink/[0.035] px-4 py-3 text-sm2 text-ink-soft shadow-[0_0_0_1px_var(--line)]">
         <span>{t.loadError}</span>
-        <button type="button" onClick={loadCfg} className="min-h-[36px] rounded-full border border-cream-deep px-3.5 py-1 text-ink hover:bg-hover">
+        <Button size="sm" icon={RotateCcw} onClick={loadCfg}>
           {t.retry}
-        </button>
+        </Button>
       </div>
     );
   }
   const open = cfg.methods.length > 0;
   const isMock = cfg.provider === "mock";
+  // วิธีจ่ายที่ใช้ได้จริงตอนนี้ (บัตรต้องมีตัวเก็บข้อมูลบัตรของ gateway — ตอนนี้มีแค่โหมดทดสอบ)
+  const methods = [cfg.methods.includes("promptpay") && "promptpay", cfg.methods.includes("card") && isMock && "card"].filter(Boolean);
+  const cur = methods.includes(method) ? method : methods[0];
 
   return (
-    <div className="flex flex-col gap-2.5">
-      {isMock && <p className="rounded-[12px] border border-dashed border-gold bg-gold/10 px-3 py-1.5 text-center text-[.8rem] text-ink">🧪 {t.testMode}</p>}
+    <div className="flex flex-col gap-3">
+      {isMock && (
+        <p className="flex items-center justify-center gap-2 rounded-full bg-gold/15 px-3 py-1.5 text-center text-caption font-medium text-ink shadow-[0_0_0_1px_rgb(245_177_61/.45)]">
+          <FlaskConical aria-hidden="true" className="h-3.5 w-3.5 flex-none text-[#9a5b00] dark:text-gold" strokeWidth={2.2} />
+          {t.testMode}
+        </p>
+      )}
       {!open && (
-        <p className="flex items-center gap-2 rounded-[12px] border border-cream-deep bg-cream px-3 py-2 text-[.86rem] text-ink-soft">
-          <svg className="h-4 w-4 flex-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <rect x="5" y="11" width="14" height="9" rx="2" />
-            <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-          </svg>
+        <p className="flex items-center gap-2 rounded-[14px] bg-ink/[0.05] px-3.5 py-2.5 text-sm2 text-ink-soft">
+          <Lock aria-hidden="true" className="h-4 w-4 flex-none" strokeWidth={2} />
           {t.notOpen}
         </p>
       )}
 
-      {!pack && <PackageGrid packages={cfg.packages} currency={cfg.currency} t={t} disabled={!open} onPick={setPack} />}
+      {!pay && (
+        <>
+          <PackageGrid packages={cfg.packages} currency={cfg.currency} t={t} value={pack} disabled={!open} onPick={setPack} selectedLabel={ct.selected} />
 
-      {pack && !pay && (
-        <div className="flex animate-fade-in flex-col gap-2 rounded-[16px] border border-cream-deep bg-card-bg p-4">
-          <button type="button" onClick={reset} className="min-h-[36px] self-start text-[.84rem] text-ink-soft hover:text-accent-deep">
-            {t.back}
-          </button>
-          <p className="font-display text-[1.05rem] text-ink">{t.payFor(formatMoney(pack.amount, cfg.currency), pack.total)}</p>
-          <p className="text-[.85rem] text-ink-soft">{t.chooseMethod}</p>
-          {cfg.methods.includes("promptpay") && (
-            <button type="button" disabled={busy} aria-busy={busy} onClick={() => start("promptpay")} className="min-h-[44px] rounded-full bg-accent-grad px-4 py-2.5 text-white shadow-accent disabled:opacity-60">
-              {busy ? t.loading : t.methods.promptpay}
-            </button>
-          )}
-          {cfg.methods.includes("card") && isMock && (
-            <div className="flex gap-2">
-              <button type="button" disabled={busy} onClick={() => start("card", `tokn_mock_${Date.now()}`)} className="flex-1 rounded-full border border-cream-deep px-3 py-2 text-[.88rem] text-ink hover:bg-hover">
-                💳 {t.testCard}
-              </button>
-              <button type="button" disabled={busy} onClick={() => start("card", "tokn_mock_fail")} className="rounded-full border border-cream-deep px-3 py-2 text-[.82rem] text-ink-soft hover:bg-hover">
-                {t.testCardFail}
-              </button>
+          {open && methods.length > 0 && (
+            <div className="mt-1 flex flex-col gap-3">
+              {methods.length > 1 && (
+                <Segmented
+                  label={ct.payMethod}
+                  value={cur}
+                  onChange={setMethod}
+                  className="flex w-full [&>button]:flex-1 [&>button]:justify-center"
+                  options={methods.map((m) => ({ id: m, label: ct.methodShort[m], icon: m === "card" ? CreditCard : QrCode }))}
+                />
+              )}
+              {cur === "promptpay" ? (
+                <Button variant="primary" size="lg" block icon={QrCode} disabled={!pack || busy} loading={busy} onClick={() => start("promptpay")}>
+                  {busy ? t.loading : pack ? t.payFor(formatMoney(pack.amount, cfg.currency), pack.total.toLocaleString("en-US")) : ct.choosePackage}
+                </Button>
+              ) : (
+                <div className="flex flex-col gap-2">
+                  <Button variant="primary" size="lg" block icon={CreditCard} disabled={!pack || busy} loading={busy} onClick={() => start("card", `tokn_mock_${Date.now()}`)}>
+                    {pack ? t.testCard : ct.choosePackage}
+                  </Button>
+                  <Button variant="ghost" size="sm" disabled={!pack || busy} onClick={() => start("card", "tokn_mock_fail")} className="self-center">
+                    {t.testCardFail}
+                  </Button>
+                </div>
+              )}
+              {err && <p role="alert" className="flex items-center gap-1.5 text-caption font-medium text-[#b8284a] dark:text-rev"><AlertCircle aria-hidden="true" className="h-3.5 w-3.5 flex-none" strokeWidth={2.2} />{err}</p>}
             </div>
           )}
-          {err && <p className="text-[.85rem] text-rev">{err}</p>}
-        </div>
+        </>
       )}
 
       {pay && (
-        <div className="flex animate-fade-in flex-col items-center gap-2 rounded-[16px] border border-cream-deep bg-card-bg p-4 text-center">
+        <div className="flex animate-fade-in flex-col items-center gap-2.5 rounded-[20px] bg-ink/[0.035] p-5 text-center shadow-[0_0_0_1px_var(--line)]">
           {pay.status === "pending" && (
             <>
               {pay.qrUrl && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={pay.qrUrl} alt="PromptPay QR" className="h-52 w-52 rounded-[12px] border border-cream-deep bg-white p-2" />
+                <img src={pay.qrUrl} alt="PromptPay QR" className="h-52 w-52 rounded-[16px] bg-white p-2.5 shadow-e2" />
               )}
               {pay.authorizeUri && (
-                <a href={pay.authorizeUri} className="rounded-full bg-accent-grad px-5 py-2.5 text-white shadow-accent">
+                <a href={pay.authorizeUri} className="inline-flex min-h-[44px] items-center rounded-full bg-inverse px-5 font-medium text-on-inverse shadow-e1">
                   3-D Secure →
                 </a>
               )}
-              <p className="font-display text-[1.2rem] text-ink">{formatMoney(pay.amount, pay.currency)}</p>
-              <p className="text-[.85rem] text-ink-soft">{t.scanQr}</p>
+              <p className="font-display text-title tabular-nums text-ink">{formatMoney(pay.amount, pay.currency)}</p>
+              <p className="text-sm2 text-ink-soft">{t.scanQr}</p>
               {stalled ? (
-                <button type="button" onClick={() => setPollKey((k) => k + 1)} className="min-h-[36px] rounded-full border border-cream-deep px-3.5 py-1 text-[.84rem] text-ink hover:bg-hover">
+                <Button size="sm" icon={RotateCcw} onClick={() => setPollKey((k) => k + 1)}>
                   {t.retry}
-                </button>
+                </Button>
               ) : (
-                <p role="status" className="animate-pulse-soft text-[.82rem] text-ink-soft">{t.waiting}</p>
+                <p role="status" className="inline-flex items-center gap-2 text-caption text-ink-soft">
+                  <span aria-hidden="true" className="h-2 w-2 animate-pulse-soft rounded-full bg-accent-deep" />
+                  {t.waiting}
+                </p>
               )}
-              {pay.expiresAt && <p className="text-[.78rem] text-ink-soft">{t.expiresIn(Math.max(0, Math.round((Date.parse(pay.expiresAt) - now) / 60000)))}</p>}
+              {pay.expiresAt && <p className="text-caption tabular-nums text-ink-soft">{t.expiresIn(Math.max(0, Math.round((Date.parse(pay.expiresAt) - now) / 60000)))}</p>}
               {isMock && (
                 <div className="mt-1 flex flex-wrap justify-center gap-2">
-                  <button type="button" disabled={busy} onClick={() => simulate("paid")} className="rounded-full bg-ok-bg px-3 py-1.5 text-[.82rem] text-ok disabled:opacity-60">
+                  <Button size="sm" disabled={busy} onClick={() => simulate("paid")}>
                     {t.simulatePaid}
-                  </button>
-                  <button type="button" disabled={busy} onClick={() => simulate("failed")} className="rounded-full bg-rev-bg px-3 py-1.5 text-[.82rem] text-rev disabled:opacity-60">
+                  </Button>
+                  <Button size="sm" disabled={busy} onClick={() => simulate("failed")}>
                     {t.simulateFail}
-                  </button>
+                  </Button>
                 </div>
               )}
             </>
           )}
-          {pay.status === "paid" && <p role="status" className="py-3 font-display text-[1.1rem] text-ok">✓ {t.paidOk(pay.tokens)}</p>}
-          {pay.status === "failed" && <p role="alert" className="py-3 text-rev">{t.failedMsg}</p>}
-          {pay.status === "expired" && <p role="alert" className="py-3 text-rev">{t.expiredMsg}</p>}
+          {pay.status === "paid" && (
+            <p role="status" className="flex flex-col items-center gap-2 py-2 font-display text-h3 text-ink">
+              <CheckCircle2 aria-hidden="true" className="h-10 w-10 text-[#0b7a5f] dark:text-ok" strokeWidth={1.8} />
+              {t.paidOk(pay.tokens)}
+            </p>
+          )}
+          {pay.status === "failed" && <p role="alert" className="py-2 text-sm2 font-medium text-[#b8284a] dark:text-rev">{t.failedMsg}</p>}
+          {pay.status === "expired" && <p role="alert" className="py-2 text-sm2 font-medium text-[#b8284a] dark:text-rev">{t.expiredMsg}</p>}
           {pay.status !== "pending" && (
-            <button type="button" onClick={reset} className="rounded-full border border-cream-deep px-4 py-1.5 text-[.88rem] text-ink-soft hover:text-ink">
+            <Button size="sm" icon={RotateCcw} onClick={reset}>
               {t.again}
-            </button>
+            </Button>
           )}
         </div>
       )}
-      <p className="text-[.78rem] italic text-ink-soft">{t.gatewayNote}</p>
+      <p className="text-caption text-ink-soft">{t.gatewayNote}</p>
     </div>
   );
 }

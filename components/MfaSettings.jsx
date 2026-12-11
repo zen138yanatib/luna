@@ -12,17 +12,15 @@ import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 import { AUTH_TEXT, authErrorKey } from "@/lib/authText";
 import { localeOf } from "@/lib/i18n";
+import { Copy, Download, ExternalLink, Smartphone } from "lucide-react";
+import { FieldError, INPUT_CLS, Label } from "./ui/Field";
+import { Button } from "./ui/kit";
 import { PasswordInput } from "./ui/PasswordInput";
 import OtpInput, { OTP_LENGTH } from "./ui/OtpInput";
+import { DANGER_TEXT, DisclosureRow } from "./ui/SettingsList";
 import { useToast } from "./ui/Toast";
 
-const INPUT =
-  "w-full rounded-[12px] border border-cream-deep bg-field px-3 py-2.5 text-[.95rem] text-ink outline-none transition-colors placeholder:text-ink-soft focus:border-accent-deep aria-[invalid=true]:border-rev";
-const PRIMARY =
-  "min-h-[44px] rounded-full bg-accent-grad px-4 py-2 text-[.92rem] font-medium text-white shadow-accent transition-transform enabled:hover:-translate-y-px disabled:opacity-70";
-const SOFT =
-  "inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-full border border-cream-deep bg-card-bg px-3.5 py-1.5 text-[.86rem] text-ink transition-colors hover:bg-hover disabled:opacity-60";
-const LABEL = "pl-1 text-[.82rem] text-ink-soft";
+const INPUT = INPUT_CLS;
 const AUTH = { "X-Selene-Auth": "1" };
 
 const groupKey = (s) => (s || "").match(/.{1,4}/g)?.join(" ") || "";
@@ -176,16 +174,10 @@ export default function MfaSettings({ autoOpen = false }) {
 
   const enabled = !!st?.enabled;
   const errFor = (field) => (err?.field === field ? { "aria-invalid": true, "aria-describedby": "mfa-err" } : {});
-  const errLine = err && (
-    <p id="mfa-err" role="alert" className="text-[.84rem] text-rev">
-      {err.text}
-    </p>
-  );
+  const errLine = err && <FieldError id="mfa-err">{err.text}</FieldError>;
   const passwordField = (id) => (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className={LABEL}>
-        {stage === "idle" && !enabled ? tx.mfaPwPrompt : tx.currentPassword}
-      </label>
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id}>{stage === "idle" && !enabled ? tx.mfaPwPrompt : tx.currentPassword}</Label>
       <PasswordInput
         ref={pwRef}
         lang={lang}
@@ -200,28 +192,22 @@ export default function MfaSettings({ autoOpen = false }) {
   );
 
   return (
-    <details
+    <DisclosureRow
       ref={detailsRef}
-      className="disclosure group mt-2.5 rounded-[16px] border border-cream-deep bg-card-bg px-4 transition-colors open:pb-4 hover:border-accent-deep/40"
+      icon={Smartphone}
+      tint="green"
+      label={tx.mfaTitle}
+      badge={
+        st && (
+          <span className={`ml-2 inline-block rounded-full px-2 py-px align-[1px] text-[.7rem] font-semibold ${enabled ? "bg-ok-bg text-[#0b7a5f] dark:text-ok" : "bg-ink/[0.07] text-ink-soft"}`}>
+            {enabled ? tx.mfaStateOn : tx.mfaStateOff}
+          </span>
+        )
+      }
     >
-      <summary className="min-h-[48px] text-[.94rem] text-ink">
-        <span className="inline-flex flex-wrap items-center gap-2.5">
-          <svg className="h-[18px] w-[18px] text-ink-soft" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <rect x="6.5" y="2.5" width="11" height="19" rx="2.5" />
-            <path d="M10 6.5h4M9.5 12.5l1.8 1.8 3.4-3.6" />
-          </svg>
-          {tx.mfaTitle}
-          {st && (
-            <span className={`rounded-full px-2 py-[1px] text-[.74rem] ${enabled ? "bg-ok-bg text-ok" : "bg-cream text-ink-soft"}`}>
-              {enabled ? tx.mfaStateOn : tx.mfaStateOff}
-            </span>
-          )}
-        </span>
-      </summary>
-
       <div className="mt-1 flex flex-col gap-3 text-left">
         {st?.adminRequired && !enabled && stage !== "codes" && (
-          <p role="status" className="rounded-[12px] border border-gold/60 bg-gold/10 px-3 py-2 text-[.84rem] leading-relaxed text-ink">
+          <p role="status" className="rounded-[14px] bg-gold/15 px-3.5 py-2.5 text-caption text-ink shadow-[0_0_0_1px_rgb(245_177_61/.45)]">
             {tx.mfaAdminRequired}
           </p>
         )}
@@ -229,11 +215,11 @@ export default function MfaSettings({ autoOpen = false }) {
         {/* ---------- รหัสกู้คืน (แสดงครั้งเดียว) ---------- */}
         {stage === "codes" && (
           <section aria-labelledby="mfa-codes-title" className="flex flex-col gap-2.5">
-            <h4 id="mfa-codes-title" className="font-display text-[1rem] text-ink">
+            <h4 id="mfa-codes-title" className="font-display text-h3 text-ink">
               {tx.recoveryTitle}
             </h4>
-            <p className="text-[.84rem] leading-relaxed text-ink-soft">{tx.recoveryHint}</p>
-            <ol className="grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-[12px] border border-cream-deep bg-field p-3 font-mono text-[.95rem] tabular-nums text-ink">
+            <p className="text-caption text-ink-soft">{tx.recoveryHint}</p>
+            <ol className="grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-[14px] border border-line-strong bg-field p-3 font-mono text-sm2 tabular-nums text-ink">
               {codes.map((c) => (
                 <li key={c} className="select-all whitespace-nowrap text-center">
                   {c}
@@ -241,36 +227,35 @@ export default function MfaSettings({ autoOpen = false }) {
               ))}
             </ol>
             <div className="flex flex-wrap gap-2">
-              <button type="button" className={SOFT} onClick={() => copy(codes.join("\n"))}>
-                ⧉ {tx.copyAll}
-              </button>
-              <button type="button" className={SOFT} onClick={download}>
-                ↓ {tx.download}
-              </button>
+              <Button size="sm" icon={Copy} onClick={() => copy(codes.join("\n"))}>
+                {tx.copyAll}
+              </Button>
+              <Button size="sm" icon={Download} onClick={download}>
+                {tx.download}
+              </Button>
             </div>
-            <button
-              type="button"
-              className={PRIMARY}
+            <Button
+              variant="inverse"
               onClick={() => {
                 setCodes([]);
                 setStage("idle");
               }}
             >
               {tx.recoveryDone}
-            </button>
+            </Button>
           </section>
         )}
 
         {/* ---------- ยังไม่เปิด: เริ่มตั้งค่า ---------- */}
         {stage === "idle" && st && !enabled && (
           <form onSubmit={startSetup} noValidate className="flex flex-col gap-2.5">
-            <p className="text-[.84rem] leading-relaxed text-ink-soft">{tx.mfaIntro}</p>
+            <p className="text-caption text-ink-soft">{tx.mfaIntro}</p>
             <input type="email" name="username" autoComplete="username" value={user.email || ""} readOnly hidden />
             {passwordField("mfa-pw")}
             {errLine}
-            <button type="submit" disabled={busy} aria-busy={busy} className={PRIMARY}>
+            <Button type="submit" variant="inverse" disabled={busy} loading={busy} className="self-start">
               {busy ? tx.pleaseWait : tx.mfaStart}
-            </button>
+            </Button>
           </form>
         )}
 
@@ -278,27 +263,28 @@ export default function MfaSettings({ autoOpen = false }) {
         {stage === "setup" && setup && (
           <form onSubmit={enable} noValidate className="flex flex-col gap-3">
             <div className="flex flex-col gap-2">
-              <span className="text-[.9rem] font-medium text-ink">{tx.mfaStep1}</span>
-              <a href={setup.otpauthUri} className={`${SOFT} self-start border-accent-deep/40 text-accent-deep`}>
-                <span aria-hidden="true">↗</span> {tx.mfaOpenApp}
+              <span className="text-sm2 font-medium text-ink">{tx.mfaStep1}</span>
+              <a
+                href={setup.otpauthUri}
+                className="inline-flex min-h-[40px] items-center gap-2 self-start rounded-full bg-raised px-4 text-sm2 font-medium text-ink shadow-e1 transition-colors hover:bg-hover"
+              >
+                <ExternalLink aria-hidden="true" className="h-4 w-4" strokeWidth={1.9} /> {tx.mfaOpenApp}
               </a>
-              <span className="text-[.8rem] text-ink-soft">{tx.mfaKeyHint}</span>
+              <span className="text-caption text-ink-soft">{tx.mfaKeyHint}</span>
               <div className="flex items-stretch gap-2">
                 <code
                   aria-label={tx.mfaKeyLabel}
-                  className="min-w-0 flex-1 select-all break-words rounded-[12px] border border-cream-deep bg-field px-3 py-2 font-mono text-[.95rem] leading-relaxed tracking-wide text-ink"
+                  className="min-w-0 flex-1 select-all break-words rounded-[14px] border border-line-strong bg-field px-3 py-2 font-mono text-sm2 leading-relaxed tracking-wide text-ink"
                 >
                   {groupKey(setup.secret)}
                 </code>
-                <button type="button" className={`${SOFT} flex-none`} onClick={() => copy(setup.secret)}>
-                  ⧉ <span className="sr-only sm:not-sr-only">{tx.copy}</span>
-                </button>
+                <Button size="sm" icon={Copy} className="flex-none self-center" onClick={() => copy(setup.secret)}>
+                  <span className="sr-only sm:not-sr-only">{tx.copy}</span>
+                </Button>
               </div>
             </div>
-            <div className="flex flex-col gap-1">
-              <label htmlFor="mfa-code" className="text-[.9rem] font-medium text-ink">
-                {tx.mfaStep2}
-              </label>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="mfa-code">{tx.mfaStep2}</Label>
               <OtpInput
                 ref={codeRef}
                 id="mfa-code"
@@ -312,12 +298,11 @@ export default function MfaSettings({ autoOpen = false }) {
             </div>
             {errLine}
             <div className="flex flex-wrap gap-2">
-              <button type="submit" disabled={busy || code.length !== OTP_LENGTH} aria-busy={busy} className={`${PRIMARY} flex-1`}>
+              <Button type="submit" variant="inverse" disabled={busy || code.length !== OTP_LENGTH} loading={busy} className="flex-1">
                 {busy ? tx.pleaseWait : tx.mfaEnableBtn}
-              </button>
-              <button
-                type="button"
-                className={SOFT}
+              </Button>
+              <Button
+                variant="ghost"
                 onClick={() => {
                   setStage("idle");
                   setSetup(null);
@@ -325,7 +310,7 @@ export default function MfaSettings({ autoOpen = false }) {
                 }}
               >
                 {tx.cancel}
-              </button>
+              </Button>
             </div>
           </form>
         )}
@@ -333,30 +318,28 @@ export default function MfaSettings({ autoOpen = false }) {
         {/* ---------- เปิดอยู่: สถานะ + จัดการ ---------- */}
         {stage === "idle" && enabled && (
           <div className="flex flex-col gap-2.5">
-            <p className="text-[.84rem] text-ink-soft">
+            <p className="text-caption text-ink-soft">
               {st.enabledAt && fill(tx.mfaSince, { date: new Date(st.enabledAt).toLocaleDateString(localeOf(lang)) })}
               {st.enabledAt && " · "}
-              <span className={st.recoveryRemaining <= 2 ? "text-rev" : undefined}>{fill(tx.mfaRemaining, { n: st.recoveryRemaining })}</span>
+              <span className={st.recoveryRemaining <= 2 ? DANGER_TEXT : undefined}>{fill(tx.mfaRemaining, { n: st.recoveryRemaining })}</span>
             </p>
             {!manage ? (
               <div className="flex flex-wrap gap-2">
-                <button type="button" className={SOFT} onClick={() => (reset(), setManage("regen"))}>
+                <Button size="sm" onClick={() => (reset(), setManage("regen"))}>
                   {tx.mfaRegen}
-                </button>
-                <button type="button" className={`${SOFT} hover:border-rev hover:text-rev`} onClick={() => (reset(), setManage("disable"))}>
+                </Button>
+                <Button size="sm" className="!text-[#b8284a] dark:!text-rev" onClick={() => (reset(), setManage("disable"))}>
                   {tx.mfaDisable}
-                </button>
+                </Button>
               </div>
             ) : (
-              <form onSubmit={submitManage} noValidate className="flex flex-col gap-2.5 rounded-[14px] border border-cream-deep bg-surface-soft p-3">
-                <span className="font-medium text-[.9rem] text-ink">{manage === "regen" ? tx.mfaRegen : tx.mfaDisable}</span>
-                <p className="text-[.8rem] text-ink-soft">{manage === "regen" ? tx.mfaRegenHint : tx.mfaDisableHint}</p>
+              <form onSubmit={submitManage} noValidate className="flex flex-col gap-3 rounded-[16px] bg-raised p-3.5 shadow-e1">
+                <span className="text-sm2 font-semibold text-ink">{manage === "regen" ? tx.mfaRegen : tx.mfaDisable}</span>
+                <p className="-mt-2 text-caption text-ink-soft">{manage === "regen" ? tx.mfaRegenHint : tx.mfaDisableHint}</p>
                 <input type="email" name="username" autoComplete="username" value={user.email || ""} readOnly hidden />
                 {passwordField("mfa-manage-pw")}
-                <div className="flex flex-col gap-1">
-                  <label htmlFor="mfa-manage-code" className={LABEL}>
-                    {manage === "regen" ? tx.mfaCode : tx.mfaCodeOrRecovery}
-                  </label>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="mfa-manage-code">{manage === "regen" ? tx.mfaCode : tx.mfaCodeOrRecovery}</Label>
                   {manage === "regen" ? (
                     <OtpInput ref={codeRef} id="mfa-manage-code" value={code} onChange={setCode} className={INPUT} {...errFor("code")} />
                   ) : (
@@ -377,27 +360,18 @@ export default function MfaSettings({ autoOpen = false }) {
                 </div>
                 {errLine}
                 <div className="flex flex-wrap justify-end gap-2">
-                  <button type="button" className={SOFT} onClick={() => (setManage(null), reset())}>
+                  <Button variant="ghost" onClick={() => (setManage(null), reset())}>
                     {tx.cancel}
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={busy}
-                    aria-busy={busy}
-                    className={
-                      manage === "disable"
-                        ? "min-h-[44px] rounded-full border border-rev bg-rev-bg px-4 py-2 text-[.92rem] font-medium text-rev disabled:opacity-60"
-                        : PRIMARY
-                    }
-                  >
+                  </Button>
+                  <Button type="submit" variant={manage === "disable" ? "danger" : "inverse"} disabled={busy} loading={busy}>
                     {busy ? tx.pleaseWait : manage === "regen" ? tx.mfaRegen : tx.mfaDisable}
-                  </button>
+                  </Button>
                 </div>
               </form>
             )}
           </div>
         )}
       </div>
-    </details>
+    </DisclosureRow>
   );
 }

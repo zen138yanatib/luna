@@ -7,6 +7,7 @@
    - ARIA: ปุ่ม = combobox, แผง = listbox, ตัวเลือก = option (โปรแกรมอ่านหน้าจอใช้ได้) */
 
 import { useEffect, useId, useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
 
 // panelWidth: ความกว้างแผงตัวเลือก (ค่าเริ่มต้น = กว้างเท่าปุ่ม) · align: ชิดซ้าย/ขวาของปุ่ม เมื่อแผงกว้างกว่าปุ่ม
 export default function ThemedSelect({ value, options, onChange, ariaLabel, columns = 1, maxHeight = 232, panelWidth, align = "left", className = "", disabled = false, id }) {
@@ -113,23 +114,16 @@ export default function ThemedSelect({ value, options, onChange, ariaLabel, colu
         aria-activedescendant={open ? `${uid}-opt-${active}` : undefined}
         onClick={() => setOpen((v) => !v)}
         onKeyDown={onKeyDown}
-        className={`flex min-h-[40px] w-full items-center justify-between gap-1.5 rounded-[12px] border bg-field px-3 py-[7px] text-left font-body text-[.92rem] text-ink transition-[border-color,box-shadow] duration-200 disabled:cursor-not-allowed disabled:opacity-55 ${
-          open ? "border-accent-deep shadow-[0_0_0_3px_rgba(236,79,128,.18)]" : "border-cream-deep hover:border-accent"
+        className={`flex min-h-[44px] w-full items-center justify-between gap-1.5 rounded-[14px] border bg-field px-3.5 py-2 text-left font-body text-sm2 text-ink transition-[border-color,box-shadow,background-color] duration-200 disabled:cursor-not-allowed disabled:opacity-55 ${
+          open ? "border-accent-deep bg-raised shadow-[0_0_0_4px_rgb(var(--accent-deep-rgb)/.16)]" : "border-line-strong hover:border-ink-soft/50"
         }`}
       >
         <span className="truncate">{current?.label}</span>
-        <svg
-          viewBox="0 0 20 20"
+        <ChevronDown
           aria-hidden="true"
-          className={`h-4 w-4 flex-none text-ink-soft transition-transform duration-300 ${open ? "rotate-180 text-accent-deep" : ""}`}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="m5 8 5 5 5-5" />
-        </svg>
+          strokeWidth={2.2}
+          className={`h-4 w-4 flex-none text-ink-soft transition-transform duration-200 ${open ? "rotate-180 text-ink" : ""}`}
+        />
       </button>
 
       {open && !disabled && (
@@ -139,7 +133,7 @@ export default function ThemedSelect({ value, options, onChange, ariaLabel, colu
           role="listbox"
           aria-label={ariaLabel}
           tabIndex={-1}
-          className="themed-scroll absolute top-[calc(100%+6px)] z-[20] animate-pop-in-fast overflow-y-auto overscroll-contain rounded-[16px] border border-cream-deep bg-popover p-1.5 shadow-popover"
+          className="themed-scroll absolute top-[calc(100%+6px)] z-[20] animate-pop-in-fast overflow-y-auto overscroll-contain rounded-[18px] bg-raised p-1.5 shadow-e3 backdrop-blur-xl"
           style={{
             maxHeight,
             display: "grid",
@@ -164,13 +158,13 @@ export default function ThemedSelect({ value, options, onChange, ariaLabel, colu
                   e.preventDefault(); // อยู่ใน <label> → กันไม่ให้ label ส่งคลิกต่อไปที่ปุ่มแล้วแผงเปิดซ้ำ
                   choose(i);
                 }}
-                className={`cursor-pointer select-none truncate rounded-[10px] py-[7px] text-[.88rem] transition-colors duration-150 ${
+                className={`cursor-pointer select-none truncate rounded-[12px] py-2 text-sm2 transition-colors duration-150 ${
                   columns > 1 ? "px-2 text-center" : "px-3 text-left"
                 } ${
                   on
-                    ? "bg-accent-grad font-semibold text-white shadow-accent"
+                    ? "bg-inverse font-semibold text-on-inverse"
                     : hot
-                      ? "bg-hover text-ink"
+                      ? "bg-ink/[0.07] text-ink"
                       : "text-ink-soft"
                 }`}
               >

@@ -15,6 +15,8 @@ import { useApp } from "@/context/AppContext";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/components/ui/Toast";
 import { PWA_TEXT } from "@/lib/pwaText";
+import { Button, IconButton } from "@/components/ui/kit";
+import { Share, X } from "lucide-react";
 
 const DISMISS_KEY = "selene_install_dismissed";
 const SHOW_DELAY = 4000;
@@ -47,12 +49,7 @@ const remember = () => {
 
 // ไอคอนปุ่มแชร์ของ iOS (กล่องมีลูกศรชี้ขึ้น)
 function ShareIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="inline h-[1.1em] w-[1.1em] -translate-y-px align-middle" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 3v12M8 7l4-4 4 4" />
-      <path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1" />
-    </svg>
-  );
+  return <Share aria-hidden="true" className="inline h-[1.05em] w-[1.05em] -translate-y-px align-middle" strokeWidth={1.9} />;
 }
 
 // รหัส build = hash ในชื่อไฟล์ webpack runtime (เปลี่ยนทุกครั้งที่โค้ดชิ้นไหนเปลี่ยน)
@@ -166,37 +163,35 @@ function InstallCard({ mode, onInstall, onClose }) {
     <div
       role="dialog"
       aria-labelledby="pwa-install-title"
-      className="fixed inset-x-3 bottom-[max(12px,env(safe-area-inset-bottom))] z-[70] mx-auto flex max-w-[420px] animate-pop-in items-start gap-3 rounded-[20px] border border-cream-deep bg-popover p-4 text-left shadow-popover motion-reduce:animate-none"
+      className="toast-in fixed inset-x-3 bottom-[calc(92px+env(safe-area-inset-bottom))] z-[70] mx-auto flex max-w-[420px] items-start gap-3.5 rounded-[24px] bg-raised p-4 text-left shadow-e3 backdrop-blur-xl md:inset-x-auto md:bottom-5 md:right-5"
     >
-      <img src="/icons/icon-192.png" alt="" width={48} height={48} className="h-12 w-12 flex-none rounded-[12px] shadow-chip" />
+      <img src="/icons/icon-192.png" alt="" width={48} height={48} className="h-12 w-12 flex-none rounded-[14px] shadow-e1" />
       <div className="min-w-0 flex-1">
-        <h2 id="pwa-install-title" className="font-display text-[1.02rem] font-semibold text-ink">
+        <h2 id="pwa-install-title" className="font-display text-h3 text-ink">
           {mode === "ios" ? T.iosTitle : T.installTitle}
         </h2>
         {mode === "ios" ? (
-          <ol className="mt-1 list-decimal pl-5 text-[.9rem] leading-relaxed text-ink-soft">
+          <ol className="mt-1 list-decimal pl-5 text-sm2 text-ink-soft">
             <li>
               {T.iosStep1} <ShareIcon />
             </li>
             <li>{T.iosStep2}</li>
           </ol>
         ) : (
-          <p className="mt-1 text-[.9rem] leading-snug text-ink-soft">{T.installBody}</p>
+          <p className="mt-0.5 text-sm2 text-ink-soft">{T.installBody}</p>
         )}
         <div className="mt-3 flex flex-wrap gap-2">
           {mode === "prompt" && (
-            <button type="button" onClick={onInstall} className="min-h-[40px] rounded-full bg-accent-grad px-4 text-[.92rem] font-semibold text-white shadow-accent">
+            <Button variant="primary" size="sm" onClick={onInstall}>
               {T.install}
-            </button>
+            </Button>
           )}
-          <button type="button" onClick={onClose} className="min-h-[40px] rounded-full border border-cream-deep bg-card-bg px-4 text-[.92rem] text-ink hover:bg-hover">
+          <Button variant={mode === "prompt" ? "ghost" : "secondary"} size="sm" onClick={onClose}>
             {mode === "ios" ? T.gotIt : T.notNow}
-          </button>
+          </Button>
         </div>
       </div>
-      <button type="button" onClick={onClose} aria-label={T.close} className="-mr-1 -mt-1 flex h-9 w-9 flex-none items-center justify-center rounded-full text-ink-soft hover:bg-hover hover:text-ink">
-        <span aria-hidden="true">✕</span>
-      </button>
+      <IconButton icon={X} label={T.close} onClick={onClose} className="-mr-1.5 -mt-1.5" />
     </div>
   );
 }

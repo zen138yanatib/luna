@@ -132,11 +132,10 @@ export default function BirthdayShare({ lang, buildData }) {
         <Modal
           onClose={() => setOpen(false)}
           title={s.title}
-          titleClassName="mb-4 pr-12 text-left font-display text-[1.25rem] font-semibold text-ink"
           closeLabel={s.close}
           z="z-[70]"
-          overlayClassName="bg-[rgba(12,8,36,.55)]"
-          panelClassName="max-w-[440px] rounded-[26px] p-5 text-center"
+          size="sm"
+          bodyClassName="text-center"
         >
           {/* พรีวิว 4:5 */}
           <div className="relative mx-auto aspect-[4/5] w-full overflow-hidden rounded-[18px] shadow-card" aria-busy={!url && !error}>
