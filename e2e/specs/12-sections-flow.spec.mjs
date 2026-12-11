@@ -47,8 +47,8 @@ test("วันเกิด: เลือกวันด้วยคีย์บ
   await page.keyboard.press("Enter");
   await dialog.waitFor({ state: "detached" });
   assert.match(await trigger.textContent(), /10 January 2000/);
-  // ปิดแล้วโฟกัสกลับที่ปุ่ม
-  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-haspopup")), "dialog");
+  // ปิดแล้วโฟกัสกลับที่ปุ่ม (คืนโฟกัสในเฟรมถัดไป — รอ)
+  await page.waitForFunction(() => document.activeElement?.getAttribute("aria-haspopup") === "dialog", null, { timeout: 3000 });
 
   // ตัวเลือกปี → เดือน แล้ว Esc กลับไปหน้าวัน และ Esc อีกครั้งปิด
   await trigger.click();

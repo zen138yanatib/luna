@@ -87,7 +87,7 @@ function SideNav() {
                 {on && <span aria-hidden="true" className="absolute left-0 top-1/2 hidden h-5 w-[3px] -translate-y-1/2 rounded-full lg:block" style={{ background: c.grad }} />}
                 <span
                   aria-hidden="true"
-                  className={cx("flex h-9 w-9 flex-none items-center justify-center rounded-[12px] transition-all duration-200 lg:h-8 lg:w-8")}
+                  className="nav-pill flex h-9 w-9 flex-none items-center justify-center rounded-[12px] transition-all duration-200 lg:h-8 lg:w-8"
                   style={on ? { background: c.grad, color: c.ink, boxShadow: `0 6px 16px -6px ${c.glow}` } : { color: c.tint }}
                 >
                   <n.icon className="h-[19px] w-[19px]" strokeWidth={1.9} />
@@ -191,7 +191,7 @@ function TabBar() {
                 >
                   <span
                     aria-hidden="true"
-                    className={cx("flex h-8 w-12 items-center justify-center rounded-full transition-all duration-300", on ? "scale-100" : "scale-95")}
+                    className={cx("nav-pill flex h-8 w-12 items-center justify-center rounded-full transition-all duration-300", on ? "scale-100" : "scale-95")}
                     style={on ? { background: c.grad, color: c.ink, boxShadow: `0 6px 16px -6px ${c.glow}` } : undefined}
                   >
                     <n.icon className="h-[20px] w-[20px]" strokeWidth={on ? 2.1 : 1.8} />

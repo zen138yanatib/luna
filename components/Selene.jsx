@@ -5,6 +5,7 @@
 import AutoReveal from "./fx/AutoReveal";
 import Celebrate from "./fx/Celebrate";
 import CursorTrail from "./fx/CursorTrail";
+import { DeckTheme, DeckParticles, DeckWash, FxLayer } from "./fx/DeckFx";
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { api } from "@/lib/api";
@@ -101,12 +102,15 @@ export default function Selene() {
     }
   }, [user]);
 
-  // ฉากหลังเต็ม (ประกาย/ดาวตก/หางเมาส์) เฉพาะหน้าล็อกอินและหน้า "วันนี้" — หน้าที่ใช้งานจริงสงบกว่า ไม่แย่งสายตา
-  const calm = !!user && deck !== "today";
+  // ฉากหลังเต็มทุกหน้า: ออโรราสีของหน้า + ประกาย/ดาวตก + อนุภาคประจำหน้า + หางเมาส์ + ลูกเล่นตอนกด
   const fx = (
     <>
-      <Background calm={calm} />
-      {!user && <CursorTrail />}
+      <DeckTheme deck={inApp ? deck : null} />
+      <Background />
+      {inApp && <DeckParticles deck={deck} />}
+      {inApp && <DeckWash deck={deck} />}
+      <FxLayer />
+      <CursorTrail />
       <Celebrate />
     </>
   );

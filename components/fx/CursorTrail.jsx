@@ -15,6 +15,20 @@ const DARK = [[255, 140, 200], [192, 132, 252], [255, 226, 138], [124, 192, 255]
 const LIGHT = [[236, 72, 153], [168, 85, 247], [245, 158, 11], [99, 102, 241], [244, 114, 182]];
 const TRAIL_MS = 150;
 
+// สีของหน้าปัจจุบัน (--fx-a/b/c จาก app/styles/themes.css) — อ่านใหม่ทุก ~300ms ให้ตามสีที่กำลังไหลเปลี่ยน
+let fxCache = { at: 0, pal: null };
+function deckPalette() {
+  const now = performance.now();
+  if (fxCache.pal && now - fxCache.at < 300) return fxCache.pal;
+  const cs = getComputedStyle(document.documentElement);
+  const pal = ["--fx-a", "--fx-b", "--fx-c"]
+    .map((v) => cs.getPropertyValue(v).match(/\d+(\.\d+)?/g))
+    .filter((m) => m && m.length >= 3)
+    .map((m) => m.slice(0, 3).map(Number));
+  fxCache = { at: now, pal: pal.length === 3 ? pal : null };
+  return fxCache.pal;
+}
+
 function starPath(ctx, x, y, r, rot) {
   // ดาว 4 แฉกแบบ ✦ (แฉกยาว เว้าเข้า)
   ctx.beginPath();
@@ -56,7 +70,8 @@ export default function CursorTrail() {
     const SPACING = 16;
 
     const spawn = (x, y, vx, vy, dark) => {
-      const pal = dark ? DARK : LIGHT;
+      const deckPal = document.documentElement.hasAttribute("data-deck") ? deckPalette() : null;
+      const pal = deckPal ? [...deckPal, deckPal[0], dark ? [255, 255, 255] : deckPal[1]] : dark ? DARK : LIGHT;
       const star = Math.random() < 0.1;
       parts.push({
         x,
@@ -86,8 +101,9 @@ export default function CursorTrail() {
       if (trail.length > 1) {
         ctx.globalCompositeOperation = dark ? "lighter" : "source-over";
         ctx.lineCap = "round";
-        const rgb = dark ? "255,200,240" : "236,72,153";
-        const rgb2 = dark ? "192,132,252" : "168,85,247";
+        const dp = document.documentElement.hasAttribute("data-deck") ? deckPalette() : null;
+        const rgb = dp ? dp[0].join(",") : dark ? "255,200,240" : "236,72,153";
+        const rgb2 = dp ? dp[1].join(",") : dark ? "192,132,252" : "168,85,247";
         for (let i = 1; i < trail.length; i++) {
           const k = i / trail.length; // 0 = ปลายหาง, 1 = หัว
           const p = trail[i - 1];

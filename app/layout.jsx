@@ -9,6 +9,7 @@ import "./styles/sections.css";
 import "./styles/chrome.css";
 import "./styles/market.css";
 import "./styles/cards.css";
+import "./styles/themes.css";
 
 // ฟอนต์ sans สมัยใหม่: หัวข้อ = Inter Tight, เนื้อหา = Inter
 // ฟอนต์ละตินไม่มีอักขระไทย เบราว์เซอร์จึงตกไปใช้ Anuphan เองทีละอักขระ

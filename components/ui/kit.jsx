@@ -18,7 +18,7 @@ const cx = (...a) => a.filter(Boolean).join(" ");
 const BTN_BASE =
   "relative inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-full font-medium outline-none transition-[transform,background-color,box-shadow,color,opacity] duration-200 ease-out active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-55 disabled:active:scale-100";
 const BTN_VARIANT = {
-  primary: "bg-accent-grad text-white shadow-accent-btn enabled:hover:-translate-y-px enabled:hover:shadow-accent-btn-hover",
+  primary: "btn-shine bg-accent-grad text-white shadow-accent-btn enabled:hover:-translate-y-px enabled:hover:shadow-accent-btn-hover",
   secondary: "bg-raised text-ink shadow-e1 enabled:hover:bg-hover enabled:hover:shadow-e2",
   ghost: "text-ink-soft enabled:hover:bg-hover enabled:hover:text-ink",
   inverse: "bg-inverse text-on-inverse shadow-e1 enabled:hover:-translate-y-px enabled:hover:shadow-e2",
@@ -92,7 +92,7 @@ export function Chip({ selected = false, icon: Icon, className = "", children, .
 // การ์ดกระจก (พื้นผิวระดับ 1) · as = แท็กที่ต้องการ (section/article/div)
 export function Card({ as: Tag = "div", pad = "p-5 sm:p-6", className = "", children, ...rest }) {
   return (
-    <Tag className={cx("rounded-[24px] bg-card-bg shadow-e2 backdrop-blur-xl", pad, className)} {...rest}>
+    <Tag className={cx("fx-card rounded-[24px] bg-card-bg shadow-e2 backdrop-blur-xl", pad, className)} {...rest}>
       {children}
     </Tag>
   );
@@ -118,9 +118,14 @@ export function PageHeader({ deck, title, subtitle, actions, className = "" }) {
   return (
     <header className={cx("relative z-[1] mx-auto flex w-full max-w-[1080px] flex-wrap items-end justify-between gap-x-6 gap-y-4 px-5 pb-5 pt-5 text-left sm:px-8 md:pt-8", className)}>
       <div className="flex min-w-0 items-center gap-3.5">
-        <DeckIcon deck={deck} />
+        {/* ไอคอนหน้า: วงแสงหมุน + ดาวโคจร (สีของหน้า — app/styles/themes.css) */}
+        <span className="relative isolate flex-none">
+          <span aria-hidden="true" className="deck-halo" />
+          <span aria-hidden="true" className="deck-orbit" />
+          <DeckIcon deck={deck} />
+        </span>
         <div className="min-w-0">
-          <h1 className="font-display text-title text-ink">{title}</h1>
+          <h1 className="deck-title font-display text-title">{title}</h1>
           {subtitle && <p className="mt-0.5 max-w-[60ch] text-sm2 text-ink-soft">{subtitle}</p>}
         </div>
       </div>

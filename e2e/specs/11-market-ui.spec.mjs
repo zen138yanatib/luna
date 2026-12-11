@@ -39,9 +39,12 @@ test("ตลาด (iPhone): แถบติดบน · โครงการ�
   const bar = page.locator("[data-market-bar]").first();
   assert.equal(await bar.evaluate((el) => getComputedStyle(el).position), "sticky");
   await page.mouse.wheel(0, 600);
-  await page.waitForTimeout(400);
+  // รอให้อนิเมชันเข้าหน้าจบ แล้วแถบต้องติดขอบบน
+  const stuck = await page
+    .waitForFunction((el) => Math.abs(el.getBoundingClientRect().top) <= 2, await bar.elementHandle(), { timeout: 3000 })
+    .then(() => true, () => false);
   const top = await bar.evaluate((el) => el.getBoundingClientRect().top);
-  assert.ok(Math.abs(top) <= 2, `sticky bar should stay at the top, got ${top}`);
+  assert.ok(stuck, `sticky bar should stay at the top, got ${top}`);
   await page.evaluate(() => window.scrollTo(0, 0));
 
   // แผ่นตัวกรอง: เปิด → เลือก "Product" → Esc ปิด → โฟกัสกลับปุ่มเดิม
