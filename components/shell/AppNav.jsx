@@ -57,7 +57,7 @@ function SideNav() {
   return (
     <nav
       aria-label={tx.navAria}
-      className="fixed inset-y-0 left-0 z-[6] hidden w-rail flex-col items-center gap-1 border-r border-line bg-nav pb-6 pt-5 backdrop-blur-xl md:flex lg:w-sidebar lg:items-stretch lg:px-4"
+      className="side-nav fixed inset-y-0 left-0 z-[6] hidden w-rail flex-col items-center gap-1 border-r border-line bg-nav pb-6 pt-5 backdrop-blur-xl md:flex lg:w-sidebar lg:items-stretch lg:px-4"
     >
       <div className="mb-6 flex justify-center lg:justify-start lg:px-2">
         <span className="lg:hidden">

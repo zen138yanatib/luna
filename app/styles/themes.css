@@ -344,3 +344,7 @@ html[data-deck="phone"] .bg-accent-grad { background-image: linear-gradient(120d
 html[data-deck="prayer"] .bg-accent-grad { background-image: linear-gradient(120deg, #a1580a 0%, #b45309 50%, #c2410c 100%); }
 html[data-deck="market"] .bg-accent-grad { background-image: linear-gradient(120deg, #0369a1 0%, #3b4fd8 55%, #5b3dff 100%); }
 html[data-deck] .bg-accent-grad.shadow-accent-btn { box-shadow: 0 10px 26px -10px color-mix(in srgb, var(--fx-a) 80%, transparent), 0 2px 6px -2px color-mix(in srgb, var(--fx-b) 40%, transparent); }
+
+/* แถบเมนูซ้าย (เดสก์ท็อป/iPad): ทึบขึ้น อ่านชัด ไม่เห็นออโรราทะลุมาก */
+.side-nav.side-nav { background-color: color-mix(in srgb, var(--fx-a) 7%, rgba(255, 255, 255, 0.95)); }
+html.dark .side-nav.side-nav { background-color: color-mix(in srgb, var(--fx-a) 8%, rgba(14, 9, 36, 0.96)); }
