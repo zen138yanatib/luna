@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { LANG_META, isLang } from "@/lib/i18n";
 import { siteUrl } from "@/lib/publicMarket";
 import "./globals.css";
+import "./styles/cards.css";
 
 // ฟอนต์ sans สมัยใหม่: หัวข้อ = Inter Tight, เนื้อหา = Inter
 // ฟอนต์ละตินไม่มีอักขระไทย เบราว์เซอร์จึงตกไปใช้ Anuphan เองทีละอักขระ

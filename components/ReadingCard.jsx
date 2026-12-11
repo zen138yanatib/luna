@@ -1,108 +1,77 @@
 "use client";
 
-/* ไพ่หนึ่งใบบนกระดาน — หลังไพ่พลิกไปหน้าไพ่ด้วย transform 3 มิติ
-   เปิดเองอัตโนมัติหลัง revealDelay และแตะเพื่อเปิดได้ด้วย
-   ลูกเล่น: ประกายดาวระเบิดตอนพลิก + เปิดแล้วไพ่เอียงตามเมาส์ พร้อมแสงโฮโลแกรม */
+/* ไพ่หนึ่งใบในผลการทำนาย — ไพ่จริงใบใหญ่พลิกจากหลังไพ่เป็นหน้าไพ่ (3 มิติ)
+   แล้วรายละเอียด (ตำแหน่ง ชื่อ ตั้ง/กลับหัว คำสำคัญ ความหมาย) ค่อย ๆ โผล่ใต้/ข้างไพ่
+   เปิดเองหลัง revealDelay หรือแตะหลังไพ่เพื่อเปิดก่อนก็ได้
+   ลูกเล่น: แสงเรืองสีประจำหมวดตอนพลิก + สั่นเบา ๆ · เปิดแล้วไพ่เอียงตามเมาส์ พร้อมแสงโฮโลจาง ๆ */
 
 import { useEffect, useRef, useState } from "react";
-import SparkBurst from "./fx/SparkBurst";
-import { canHoverFx } from "./fx/motion";
+import CardBack from "./cards/CardBack";
+import { canHoverFx, reducedMotion } from "./fx/motion";
+import { colorOf } from "./shell/navItems";
 import { useApp } from "@/context/AppContext";
+import { CARDS_TEXT } from "@/lib/cardsText";
 import { tarotArt } from "@/lib/tarotDeck";
 import { tr } from "@/lib/i18n";
 
+// สัดส่วนรูปไพ่ (สูง / กว้าง) ตามไฟล์รูปจริง
+export const CARD_RATIO = { tarot: 470 / 272, poker: 314 / 226 };
+
+// มุมเอียงสูงสุด (องศา) — เบากว่าเดิมให้ดูหรู ไม่หวือหวา
+const TILT_X = 8;
+const TILT_Y = 10;
+
+export const buzz = (ms = 12) => {
+  try {
+    navigator.vibrate?.(ms);
+  } catch {
+    /* บางเบราว์เซอร์ไม่อนุญาต — ไม่เป็นไร */
+  }
+};
+
 function PokerPip({ card }) {
-  const tone =
-    card.color === "red"
-      ? "text-poker-red"
-      : card.color === "joker"
-        ? "text-gold"
-        : "text-pip-black";
+  const tone = card.color === "red" ? "text-[#c8203f]" : card.color === "joker" ? "text-[#8a5a00]" : "text-[#1b1530]";
   return (
-    <div className={`mb-1 mt-1.5 flex items-baseline justify-center gap-1 font-display leading-none ${tone}`}>
-      <span className={card.color === "joker" ? "text-[2rem]" : "text-[2.6rem] font-semibold"}>
-        {card.rank}
-      </span>
-      <span className={card.color === "joker" ? "text-[2.6rem]" : "text-[2rem]"}>
-        {card.symbol}
-      </span>
+    <div className={`flex h-full w-full items-center justify-center gap-1 bg-[#fbf8f2] font-display leading-none ${tone}`}>
+      <span className="text-[2.6rem] font-semibold">{card.rank}</span>
+      <span className="text-[2.2rem]">{card.symbol}</span>
     </div>
   );
 }
 
-function CardFront({ item, label }) {
-  const { lang, t } = useApp();
+export default function ReadingCard({ item, label, deck, layout = "triple", revealDelay = 0 }) {
+  const { lang } = useApp();
+  const c = CARDS_TEXT[lang];
   const { card, reversed } = item;
-  const [artFailed, setArtFailed] = useState(false);
-
   const isPoker = card.type === "poker";
-  const meaning = isPoker ? tr(card.up, lang) : tr(reversed ? card.rev : card.up, lang);
-
-  return (
-    <>
-      <span className="mb-2 rounded-full bg-pos-label px-3.5 py-[3px] font-display text-[.82rem] text-accent-deep">
-        {label}
-      </span>
-
-      {/* รูปไพ่จริง — ถ้าโหลดไม่ได้ ย้อนกลับไปโชว์สัญลักษณ์/อีโมจิแทน */}
-      {!artFailed ? (
-        <img
-          src={isPoker ? card.img : tarotArt(card)}
-          alt={tr(card.name, lang)}
-          loading="lazy"
-          onError={() => setArtFailed(true)}
-          className={`relative z-[1] mb-2.5 mt-0.5 block h-auto w-[150px] rounded-[10px] shadow-art ${
-            reversed ? "rotate-180" : ""
-          }`}
-        />
-      ) : isPoker ? (
-        <PokerPip card={card} />
-      ) : (
-        <div className="my-1 text-[2.8rem]">{card.emoji}</div>
-      )}
-
-      <div className="mb-2 font-display text-[1.5rem] tracking-[.5px] text-ink">
-        {tr(card.name, lang)}
-      </div>
-
-      {!isPoker && (
-        <span
-          className={`mb-2.5 rounded-full px-3 py-0.5 text-[.8rem] font-semibold ${
-            reversed ? "bg-rev-bg text-rev" : "bg-ok-bg text-ok"
-          }`}
-        >
-          {reversed ? t.reversed : t.upright}
-        </span>
-      )}
-
-      <p className="text-[1.05rem] leading-[1.55] text-ink">{meaning}</p>
-      <p className="mt-2.5 text-[.78rem] italic text-ink-soft">{tr(card.kw, lang)}</p>
-    </>
-  );
-}
-
-// มุมเอียงสูงสุด (องศา)
-const TILT_X = 14;
-const TILT_Y = 18;
-
-export default function ReadingCard({ item, label, revealDelay = 0 }) {
-  const { t } = useApp();
+  const tone = isPoker ? "poker" : "tarot";
+  const ratio = CARD_RATIO[tone];
   const [flipped, setFlipped] = useState(false);
   const [burst, setBurst] = useState(0);
+  const [artFailed, setArtFailed] = useState(false);
   const tiltRef = useRef(null);
   const raf = useRef(0);
-  const isPoker = item.card.type === "poker";
 
   useEffect(() => {
-    const id = setTimeout(() => setFlipped(true), revealDelay);
+    const id = setTimeout(() => setFlipped(true), reducedMotion() ? 0 : revealDelay);
     return () => clearTimeout(id);
   }, [revealDelay]);
 
-  // ระเบิดประกายตอนไพ่หมุนไปได้ครึ่งทาง (ตรงที่หน้าไพ่เริ่มโผล่)
+  // แสงเรือง + สั่นตอนไพ่หมุนไปได้ครึ่งทาง (ตรงที่หน้าไพ่เริ่มโผล่)
   useEffect(() => {
     if (!flipped) return;
-    const id = setTimeout(() => setBurst((n) => n + 1), 300);
-    return () => clearTimeout(id);
+    const rm = reducedMotion();
+    let off;
+    const id = setTimeout(() => {
+      buzz(12);
+      if (rm) return;
+      setBurst(1);
+      off = setTimeout(() => setBurst(0), 1300); // เอาแสงออกเมื่อจบ (ไม่ให้ค้างทำหน้ากว้างเกิน)
+    }, rm ? 0 : 280);
+    return () => {
+      clearTimeout(id);
+      clearTimeout(off);
+    };
   }, [flipped]);
 
   useEffect(() => () => cancelAnimationFrame(raf.current), []);
@@ -120,12 +89,9 @@ export default function ReadingCard({ item, label, revealDelay = 0 }) {
       el.style.transition = "transform .12s ease-out";
       el.style.setProperty("--rx", `${(0.5 - py) * TILT_X * 2}deg`);
       el.style.setProperty("--ry", `${(px - 0.5) * TILT_Y * 2}deg`);
-      el.style.setProperty("--ts", "1.04");
       el.style.setProperty("--mx", `${px * 100}%`);
       el.style.setProperty("--my", `${py * 100}%`);
       el.style.setProperty("--holo-o", "1");
-      el.style.setProperty("--shx", `${(0.5 - px) * 30}px`);
-      el.style.setProperty("--shy", `${18 + (0.5 - py) * 20}px`);
     });
   }
 
@@ -133,82 +99,102 @@ export default function ReadingCard({ item, label, revealDelay = 0 }) {
     cancelAnimationFrame(raf.current);
     const el = tiltRef.current;
     if (!el) return;
-    el.style.transition = "transform .8s cubic-bezier(.2,1.4,.4,1)";
+    el.style.transition = "transform .7s cubic-bezier(.2,1.3,.4,1)";
     el.style.setProperty("--rx", "0deg");
     el.style.setProperty("--ry", "0deg");
-    el.style.setProperty("--ts", "1");
     el.style.setProperty("--holo-o", "0");
-    el.style.setProperty("--shx", "0px");
-    el.style.setProperty("--shy", "18px");
   }
 
-  const face =
-    "flip-face absolute inset-0 flex flex-col items-center justify-center rounded-card px-[18px] py-[15px]";
+  const single = layout === "single";
+  const name = tr(card.name, lang);
+  const meaning = isPoker ? tr(card.up, lang) : tr(reversed ? card.rev : card.up, lang);
+  const keywords = String(tr(card.kw, lang) || "")
+    .split("•")
+    .map((k) => k.trim())
+    .filter(Boolean);
+  const color = colorOf(deck);
 
   return (
-    <div
-      onClick={() => setFlipped(true)}
-      onPointerMove={onMove}
-      onPointerLeave={onLeave}
-      className="flip-scene relative w-[230px] animate-deal-in max-[520px]:w-[88%] max-[520px]:max-w-[300px]"
+    <article
+      aria-label={label}
+      data-reading-card={flipped ? "revealed" : "hidden"}
+      className={single ? "grid items-center gap-6 md:grid-cols-[auto_minmax(0,1fr)] md:gap-10" : "flex h-full flex-col gap-5"}
+      style={{ "--deck-glow": color.glow }}
     >
-      {/* ชั้นเอียงตามเมาส์ — แยกจากชั้นพลิก เพื่อไม่ให้ transform สองอย่างชนกัน */}
-      <div
-        ref={tiltRef}
-        className="relative [transform-style:preserve-3d]"
-        style={{
-          transform: "rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) scale(var(--ts,1))",
-        }}
-      >
-        <div
-          className={`flip-inner relative h-[524px] w-full transition-transform duration-700 ease-flip ${
-            flipped ? "[transform:rotateY(180deg)]" : ""
-          }`}
-        >
-          {/* หลังไพ่ */}
-          <div aria-hidden={flipped ? "true" : undefined} className={`${face} cursor-pointer select-none overflow-hidden border border-white/40 bg-deck-back shadow-card`}>
-            <span
-              aria-hidden="true"
-              className="absolute inset-3 rounded-[18px] border border-dashed border-accent-deep/40"
-            />
-            <span
-              aria-hidden="true"
-              className="absolute left-1/2 top-1/2 h-40 w-40 -translate-x-1/2 -translate-y-1/2 rounded-full bg-card-glow"
-            />
-            <div className="relative animate-pulse-soft bg-accent-grad bg-clip-text text-[3.2rem] text-transparent [-webkit-background-clip:text]">
-              {isPoker ? "🂠" : "✦"}
-            </div>
-            <small className="relative mt-3.5 font-display font-medium text-ink-soft">{t.tapReveal}</small>
-          </div>
-
-          {/* หน้าไพ่ (คำทำนาย) — เงาขยับสวนทางกับมุมเอียง ให้ดูลอยจริง */}
+      {/* ไพ่ใบใหญ่ */}
+      <div className={`relative mx-auto flex-none ${single ? "w-[184px] sm:w-[220px] md:w-[248px]" : "w-[164px] lg:w-[188px]"}`}>
+        {flipped && <span aria-hidden="true" className="card-halo" />}
+        {burst > 0 && (
+          <span aria-hidden="true">
+            <span className="reveal-glow" />
+            <span className="reveal-ring" />
+          </span>
+        )}
+        <div className="flip-scene relative" onPointerMove={onMove} onPointerLeave={onLeave}>
           <div
-            aria-hidden={flipped ? undefined : "true"}
-            className={`${face} overflow-hidden border border-front-border bg-front-bg [transform:rotateY(180deg)]`}
-            style={{
-              boxShadow:
-                "var(--shx,0px) var(--shy,18px) 44px var(--shadow), inset 0 0 0 1px var(--glass-edge)",
-              transition: "box-shadow .3s ease",
-            }}
+            ref={tiltRef}
+            className="relative [transform-style:preserve-3d]"
+            style={{ transform: "rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg))" }}
           >
-            <span
-              aria-hidden="true"
-              className="absolute -right-10 -top-10 h-[90px] w-[90px] rounded-full bg-card-glow"
-            />
-            {isPoker && (
-              <span
-                aria-hidden="true"
-                className="absolute -bottom-10 -left-10 h-[90px] w-[90px] rounded-full bg-poker-glow"
-              />
-            )}
-            <CardFront item={item} label={label} />
-            <span aria-hidden="true" className="holo absolute inset-0 z-[2] rounded-card" />
-            <span aria-hidden="true" className="holo-glint absolute inset-0 z-[2] rounded-card" />
+            <div className={`flip-inner big-card relative w-full ${flipped ? "is-flipped" : ""}`} style={{ aspectRatio: `1 / ${ratio}` }}>
+              {/* หลังไพ่ — แตะเพื่อเปิดก่อนเวลา */}
+              <div className="flip-face absolute inset-0">
+                <CardBack tone={tone} className="card-face-shadow h-full w-full rounded-[16px]" />
+                {!flipped && (
+                  <button
+                    type="button"
+                    onClick={() => setFlipped(true)}
+                    aria-label={c.revealAria(label)}
+                    className="absolute inset-0 rounded-[16px] outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+                  />
+                )}
+              </div>
+
+              {/* หน้าไพ่ (รูปจริง) — ถ้ารูปโหลดไม่ได้ ใช้สัญลักษณ์แทน */}
+              <div className="flip-face card-face-shadow absolute inset-0 overflow-hidden rounded-[16px] bg-[#fbf8f2] [transform:rotateY(180deg)]">
+                {!artFailed ? (
+                  <img
+                    src={isPoker ? card.img : tarotArt(card)}
+                    alt={name}
+                    draggable="false"
+                    onError={() => setArtFailed(true)}
+                    className={`block h-full w-full object-cover ${reversed ? "rotate-180" : ""}`}
+                  />
+                ) : isPoker ? (
+                  <PokerPip card={card} />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center text-[3rem]">{card.emoji}</div>
+                )}
+                <span aria-hidden="true" className="holo holo-soft absolute inset-0" />
+              </div>
+            </div>
           </div>
         </div>
       </div>
 
-      <SparkBurst trigger={burst} />
-    </div>
+      {/* รายละเอียด — โผล่หลังพลิก */}
+      <div aria-hidden={flipped ? undefined : "true"} className={`min-w-0 ${flipped ? "details-in" : "invisible"} ${single ? "" : "flex-1"}`}>
+        <p className="flex items-center gap-2 text-overline uppercase text-ink-soft">
+          <span aria-hidden="true" className="h-1.5 w-1.5 flex-none rounded-full" style={{ background: color.dot }} />
+          {label}
+        </p>
+        <h3 className={`mt-1 font-display text-ink ${single ? "text-title" : "text-h2"}`}>{name}</h3>
+        {!isPoker && (
+          <span className={`mt-2 inline-flex items-center rounded-full px-2.5 py-0.5 text-caption font-semibold ${reversed ? "badge-rev" : "badge-up"}`}>
+            {reversed ? c.reversed : c.upright}
+          </span>
+        )}
+        {keywords.length > 0 && (
+          <ul aria-label={c.keywords} className="mt-3 flex flex-wrap gap-1.5">
+            {keywords.map((k) => (
+              <li key={k} className="rounded-full border border-line bg-raised/70 px-2.5 py-1 text-caption text-ink-soft">
+                {k}
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="mt-3 max-w-[62ch] text-body text-ink">{meaning}</p>
+      </div>
+    </article>
   );
 }
