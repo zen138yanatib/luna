@@ -12,6 +12,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { MAINTENANCE_EVENT, api } from "@/lib/api";
 import { AI_MODELS } from "@/lib/uiText";
 import { useApp } from "./AppContext";
+import { setAnalyticsEnabled } from "@/lib/analytics";
 
 const ConfigContext = createContext(null);
 
@@ -37,6 +38,7 @@ export function ConfigProvider({ children }) {
     if (mine !== seq.current) return; // มีคำขอใหม่กว่าแล้ว
     if (r.ok && r.data && typeof r.data === "object") {
       setConfig({ ...DEFAULTS, ...r.data });
+      setAnalyticsEnabled(r.data.analyticsEnabled); // แอดมินปิดสถิติ → หยุดส่งทันที
       setLoaded(true);
     }
   }, []);

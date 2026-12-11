@@ -28,6 +28,7 @@ import { useApp } from "@/context/AppContext";
 import { useAuth } from "@/context/AuthContext";
 import { useConfig } from "@/context/ConfigContext";
 import { useWallet } from "@/context/WalletContext";
+import { track } from "@/lib/analytics";
 
 // คอนโซลแอดมินโหลดเมื่อเปิดเท่านั้น — สมาชิกทั่วไปไม่ต้องดาวน์โหลดโค้ดส่วนนี้
 const AdminConsole = dynamic(() => import("./admin/AdminConsole"), { ssr: false });
@@ -77,6 +78,11 @@ export default function Selene() {
     }, 1500);
     return () => clearTimeout(tm);
   }, [lang, user]);
+  // สถิติแบบรวมยอด: นับการเปิดแต่ละหมวด (ไม่ระบุตัวตน)
+  const inApp = !!user && !(config.maintenance && !isAdmin);
+  useEffect(() => {
+    if (inApp) track(`open_${deck}`);
+  }, [deck, inApp]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
 
