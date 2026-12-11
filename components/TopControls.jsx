@@ -1,5 +1,8 @@
 "use client";
 
+/* ปุ่มมุมขวาบน v2: ยอดโทเคน (กดเพื่อเติม) · สลับธีม · ภาษา · เมนูบัญชี
+   ชิปทุกตัวเป็นพื้นผิว raised + เงา e1 · ไอคอน lucide */
+
 import { useApp } from "@/context/AppContext";
 import { useAuth } from "@/context/AuthContext";
 import { AUTH_TEXT } from "@/lib/authText";
@@ -7,31 +10,16 @@ import { BILLING_TEXT } from "@/lib/billing";
 import { useWallet } from "@/context/WalletContext";
 import { originOf } from "@/lib/theme";
 import { useEffect, useId, useRef, useState } from "react";
+import { ChevronDown, Coins, LogOut, Moon, Plus, Settings, ShieldCheck, Sun, Wallet } from "lucide-react";
 import CountUp from "./fx/CountUp";
 import { celebrate } from "./fx/Celebrate";
 import LangSwitch from "./LangSwitch";
 
-const chip = "bg-raised/80 shadow-e1 backdrop-blur-md";
-const lift = "[transition:transform_.15s_ease,background_.2s_ease] hover:-translate-y-px hover:bg-hover";
+const CHIP = "bg-raised/85 shadow-e1 backdrop-blur-xl transition-[background-color,box-shadow,transform] duration-200 hover:bg-hover hover:shadow-e2 active:scale-[.97]";
 
-// ไอคอนเส้นบาง ๆ ชุดเดียวกันทั้งเมนู
-const ICONS = {
-  wallet: "M3 7.5A2.5 2.5 0 0 1 5.5 5h12A1.5 1.5 0 0 1 19 6.5V8M3 7.5v10A2.5 2.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5v-9A1.5 1.5 0 0 0 18.5 8H5.5A2.5 2.5 0 0 1 3 5.5M16 14h.01",
-  settings: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z",
-  admin: "M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3zM9 12l2 2 4-4",
-  logout: "M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11",
-};
-function Icon({ d, className = "h-[18px] w-[18px]" }) {
+function Avatar({ initial, size = "h-8 w-8 text-[.9rem]" }) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d={d} />
-    </svg>
-  );
-}
-
-function Avatar({ initial, size = "h-[30px] w-[30px] text-[.9rem]" }) {
-  return (
-    <span aria-hidden="true" className={`flex flex-none items-center justify-center rounded-full bg-accent-grad font-display font-semibold text-white shadow-accent ${size}`}>
+    <span aria-hidden="true" className={`flex flex-none items-center justify-center rounded-full bg-inverse font-display font-semibold text-on-inverse ${size}`}>
       {initial}
     </span>
   );
@@ -80,14 +68,16 @@ function AccountMenu({ user, isAdmin, wallet, onOpenWallet, onOpenSettings, onOp
     } else if (e.key === "Tab") setOpen(false);
   };
 
-  // ปิดเมนูแล้วคืนโฟกัสให้ปุ่มเมนูก่อน แล้วค่อยเปิดหน้าต่าง → พอปิดหน้าต่าง โฟกัสกลับมาที่ปุ่มนี้ (ไม่หลุดหายไปกับเมนูที่ถูกถอดออก)
+  // ปิดเมนูแล้วคืนโฟกัสให้ปุ่มเมนูก่อน แล้วค่อยเปิดหน้าต่าง → พอปิดหน้าต่าง โฟกัสกลับมาที่ปุ่มนี้
   const pick = (fn) => () => {
     close(true);
     fn();
   };
 
   const row =
-    "flex min-h-[44px] w-full items-center gap-3 rounded-[12px] px-3 text-left text-[.94rem] text-ink outline-none transition-colors duration-150 hover:bg-hover focus-visible:bg-hover";
+    "group flex min-h-[46px] w-full items-center gap-3 rounded-[14px] px-2.5 text-left text-sm2 font-medium text-ink outline-offset-[-2px] transition-colors duration-150 hover:bg-ink/[0.06] focus-visible:bg-ink/[0.06]";
+  const tile = "flex h-8 w-8 flex-none items-center justify-center rounded-[10px] bg-ink/[0.06] text-ink-soft transition-colors group-hover:text-ink";
+  const name = user.name || user.email.split("@")[0];
 
   return (
     <div ref={wrapRef} className="relative">
@@ -104,24 +94,17 @@ function AccountMenu({ user, isAdmin, wallet, onOpenWallet, onOpenSettings, onOp
             setOpen(true);
           }
         }}
-        className={`inline-flex min-h-[40px] items-center gap-2 rounded-full py-[5px] pl-[5px] pr-[5px] sm:pr-3 ${chip} ${lift} ${open ? "bg-hover" : ""}`}
+        className={`inline-flex h-10 items-center gap-2 rounded-full p-1 sm:pr-2.5 ${CHIP} ${open ? "bg-hover shadow-e2" : ""}`}
       >
         <Avatar initial={initial} />
         {/* ชื่อที่โปรแกรมอ่านหน้าจออ่าน = "เมนูบัญชี: ชื่อ" และต้องมีข้อความที่ตาเห็นอยู่ในนั้น (WCAG 2.5.3) */}
         <span className="sr-only">{tx.accountMenu}: </span>
-        <span className="max-w-[120px] truncate text-[.9rem] text-ink max-sm:sr-only">{user.name || user.email}</span>
-        <svg
-          className={`hidden h-3.5 w-3.5 text-ink-soft transition-transform duration-300 sm:block ${open ? "rotate-180" : ""}`}
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
+        <span className="max-w-[120px] truncate text-sm2 font-medium text-ink max-sm:sr-only">{user.name || user.email}</span>
+        <ChevronDown
           aria-hidden="true"
-        >
-          <path d="M6 9l6 6 6-6" />
-        </svg>
+          className={`hidden h-3.5 w-3.5 text-ink-soft transition-transform duration-200 sm:block ${open ? "rotate-180" : ""}`}
+          strokeWidth={2.2}
+        />
       </button>
 
       {open && (
@@ -131,48 +114,56 @@ function AccountMenu({ user, isAdmin, wallet, onOpenWallet, onOpenSettings, onOp
           role="menu"
           aria-label={tx.accountMenu}
           onKeyDown={onMenuKey}
-          className="absolute right-0 top-[calc(100%+10px)] z-[70] w-[min(292px,calc(100vw-24px))] origin-top-right animate-menu-in rounded-[20px] border border-cream-deep bg-popover p-2 text-left shadow-popover backdrop-blur-xl motion-reduce:animate-none"
+          className="absolute right-0 top-[calc(100%+8px)] z-[70] w-[min(300px,calc(100vw-24px))] origin-top-right animate-menu-in rounded-[24px] bg-raised p-2 text-left shadow-e3 backdrop-blur-xl motion-reduce:animate-none"
         >
           {/* หัวเมนู: ชื่อ / อีเมล / ยอดโทเคน (อ่านอย่างเดียว ไม่ใช่รายการเมนู) */}
-          <div className="flex items-center gap-3 px-3 pb-3 pt-2">
-            <Avatar initial={initial} size="h-11 w-11 text-[1.15rem]" />
+          <div className="flex items-center gap-3 px-2.5 pb-3 pt-2">
+            <Avatar initial={initial} size="h-11 w-11 text-[1.1rem]" />
             <div className="min-w-0 flex-1">
-              <p className="flex items-center gap-1.5 truncate font-display text-[1rem] font-semibold text-ink">
-                <span className="truncate">{user.name || user.email.split("@")[0]}</span>
+              <p className="flex items-center gap-1.5 font-display text-h3 text-ink">
+                <span className="truncate">{name}</span>
                 {isAdmin && (
-                  <span className="flex-none rounded-full bg-violet/15 px-2 py-px text-[.68rem] font-medium text-violet dark:text-[#c4b5fd]">{tx.roleAdmin}</span>
+                  <span className="flex-none rounded-full bg-violet/15 px-2 py-px text-[.68rem] font-semibold text-[#6d3fd8] dark:text-[#c4b5fd]">{tx.roleAdmin}</span>
                 )}
               </p>
-              <p className="truncate text-[.82rem] text-ink-soft">{user.email}</p>
+              <p className="truncate text-caption text-ink-soft">{user.email}</p>
             </div>
           </div>
           {wallet && (
-            <div className="mx-1 mb-2 flex items-center justify-between rounded-[14px] bg-cream px-3 py-2.5">
-              <span className="text-[.82rem] text-ink-soft">{BILLING_TEXT[lang].balanceLabel}</span>
-              <span className="inline-flex items-center gap-1.5 font-display text-[1.02rem] font-semibold text-ink">
-                <span aria-hidden="true" className="text-gold">✦</span>
+            <div className="mb-1.5 flex items-center justify-between rounded-[16px] bg-ink/[0.05] px-3 py-2.5">
+              <span className="text-caption text-ink-soft">{BILLING_TEXT[lang].balanceLabel}</span>
+              <span className="inline-flex items-center gap-1.5 font-display text-h3 tabular-nums text-ink">
+                <Coins aria-hidden="true" className="h-4 w-4 text-[#c2850f] dark:text-gold" strokeWidth={2} />
                 {wallet.balance.toLocaleString("en-US")}
               </span>
             </div>
           )}
           <div role="none" className="flex flex-col gap-0.5">
             <button type="button" role="menuitem" tabIndex={-1} onClick={pick(onOpenWallet)} className={row}>
-              <Icon d={ICONS.wallet} />
+              <span aria-hidden="true" className={tile}>
+                <Wallet className="h-[17px] w-[17px]" strokeWidth={1.9} />
+              </span>
               {tx.menuWallet}
             </button>
             <button type="button" role="menuitem" tabIndex={-1} onClick={pick(onOpenSettings)} className={row}>
-              <Icon d={ICONS.settings} />
+              <span aria-hidden="true" className={tile}>
+                <Settings className="h-[17px] w-[17px]" strokeWidth={1.9} />
+              </span>
               {tx.menuSettings}
             </button>
             {isAdmin && (
               <button type="button" role="menuitem" tabIndex={-1} onClick={pick(onOpenAdmin)} className={row}>
-                <Icon d={ICONS.admin} />
+                <span aria-hidden="true" className={tile}>
+                  <ShieldCheck className="h-[17px] w-[17px]" strokeWidth={1.9} />
+                </span>
                 {tx.menuAdmin}
               </button>
             )}
-            <span role="separator" className="mx-2 my-1 h-px bg-cream-deep" />
-            <button type="button" role="menuitem" tabIndex={-1} onClick={pick(onLogout)} className={`${row} !text-rev`}>
-              <Icon d={ICONS.logout} />
+            <span role="separator" className="mx-2.5 my-1 h-px bg-line" />
+            <button type="button" role="menuitem" tabIndex={-1} onClick={pick(onLogout)} className={`${row} !text-[#b8284a] dark:!text-rev`}>
+              <span aria-hidden="true" className={`${tile} !bg-rev-bg !text-[#b8284a] dark:!text-rev`}>
+                <LogOut className="h-[17px] w-[17px]" strokeWidth={1.9} />
+              </span>
               {tx.logout}
             </button>
           </div>
@@ -218,64 +209,49 @@ export default function TopControls({ onOpenSettings, onOpenAdmin, onOpenWallet 
           type="button"
           onClick={onOpenWallet}
           aria-label={`${BILLING_TEXT[lang].heading} · ${BILLING_TEXT[lang].balanceLabel} ${wallet.balance}`}
-          className={`relative inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3.5 ${chip} ${lift}`}
+          className={`relative inline-flex h-10 items-center gap-1.5 rounded-full pl-1.5 pr-3 sm:pr-1.5 ${CHIP}`}
         >
-          <span
-            className="flex h-[18px] w-[18px] items-center justify-center rounded-full bg-[linear-gradient(135deg,#ffd166,#f5b13d_50%,#ff7a59)] text-[.62rem] leading-none text-[#4a2a00] shadow-gold-sm"
-            aria-hidden="true"
-          >
-            ✦
+          <span aria-hidden="true" className="flex h-7 w-7 items-center justify-center rounded-full bg-[linear-gradient(135deg,#ffd166,#f5b13d)] text-[#4a2a00] shadow-gold-sm">
+            <Coins className="h-4 w-4" strokeWidth={2} />
           </span>
-          <CountUp value={wallet.balance} className="font-display text-[.9rem] font-semibold tabular-nums leading-none text-ink" />
-          <span aria-hidden="true" className="-mr-1 ml-0.5 hidden h-5 w-5 items-center justify-center rounded-full bg-accent-grad text-[.8rem] leading-none text-white sm:flex">
-            +
+          <CountUp value={wallet.balance} className="font-display text-sm2 font-semibold tabular-nums leading-none text-ink" />
+          <span aria-hidden="true" className="ml-0.5 hidden h-7 w-7 items-center justify-center rounded-full bg-inverse text-on-inverse sm:flex">
+            <Plus className="h-3.5 w-3.5" strokeWidth={2.6} />
           </span>
           {gain && (
             <span
               key={gain.id}
               aria-hidden="true"
-              className="gain-float mt-1 rounded-full bg-accent-grad px-2.5 py-0.5 font-display text-[.8rem] font-semibold text-white shadow-accent"
+              className="gain-float mt-1 rounded-full bg-inverse px-2.5 py-0.5 font-display text-caption font-semibold text-on-inverse shadow-e2"
             >
-              +{gain.n.toLocaleString("en-US")} ✦
+              +{gain.n.toLocaleString("en-US")}
             </span>
           )}
         </button>
       )}
 
-      {/* สลับธีม — วงแสงขยายออกจากปุ่มนี้ */}
+      {/* สลับธีม — วงแสงขยายออกจากปุ่มนี้ · พระอาทิตย์/พระจันทร์หมุนสลับกัน */}
       <button
         type="button"
         onClick={(e) => setTheme(dark ? "light" : "dark", originOf(e))}
         aria-label={t.themeToggle}
         title={t.themeToggle}
-        className={`group relative flex h-10 w-10 items-center justify-center overflow-hidden rounded-full text-ink ${chip} ${lift}`}
+        className={`relative flex h-10 w-10 items-center justify-center overflow-hidden rounded-full text-ink ${CHIP}`}
       >
-        {/* พระอาทิตย์ (โชว์ตอนธีมมืด = กดแล้วจะสว่าง) */}
-        <svg
-          viewBox="0 0 24 24"
+        <Sun
           aria-hidden="true"
-          className={`absolute h-[19px] w-[19px] text-gold transition-all duration-500 ease-[cubic-bezier(.34,1.5,.5,1)] ${
+          strokeWidth={1.9}
+          className={`absolute h-[19px] w-[19px] text-[#b97a0a] transition-[transform,opacity] duration-500 ease-[cubic-bezier(.34,1.4,.5,1)] dark:text-gold ${
             dark ? "rotate-0 scale-100 opacity-100" : "-rotate-90 scale-50 opacity-0"
           }`}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.9"
-          strokeLinecap="round"
-        >
-          <circle cx="12" cy="12" r="4.2" fill="currentColor" fillOpacity=".25" />
-          <path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4" />
-        </svg>
-        {/* พระจันทร์ (โชว์ตอนธีมสว่าง = กดแล้วจะมืด) */}
-        <svg
-          viewBox="0 0 24 24"
+        />
+        <Moon
           aria-hidden="true"
-          className={`absolute h-[18px] w-[18px] text-violet transition-all duration-500 ease-[cubic-bezier(.34,1.5,.5,1)] ${
+          strokeWidth={1.9}
+          className={`absolute h-[18px] w-[18px] text-violet transition-[transform,opacity] duration-500 ease-[cubic-bezier(.34,1.4,.5,1)] ${
             dark ? "rotate-90 scale-50 opacity-0" : "rotate-0 scale-100 opacity-100"
           }`}
-          fill="currentColor"
-        >
-          <path d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1z" />
-        </svg>
+        />
       </button>
 
       {/* ภาษา — ไทย / English / 中文 / 日本語 (มือถือเหลือแค่ไอคอนลูกโลก) */}

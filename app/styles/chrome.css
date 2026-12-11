@@ -1,0 +1,46 @@
+/* =====================================================================
+   chrome.css — อนิเมชันของกรอบแอป v2 (หน้าต่าง/แผ่นล่าง, แจ้งเตือน toast, หน้าล็อกอิน)
+   ===================================================================== */
+
+/* หน้าต่าง: จอใหญ่ = ลอยขึ้นเบา ๆ · มือถือ = แผ่นล่างเลื่อนขึ้นจากขอบจอ */
+@keyframes chromeDialogIn {
+  from { opacity: 0; transform: translateY(14px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes chromeSheetIn {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+.modal-panel { animation: chromeDialogIn 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@media (max-width: 639.98px) {
+  .modal-panel { animation: chromeSheetIn 0.34s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+}
+
+/* toast: มือถือโผล่จากล่าง · จอใหญ่เลื่อนเข้าจากขวา · ออกด้วยการจางลง */
+@keyframes chromeToastUp {
+  from { opacity: 0; transform: translateY(16px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes chromeToastLeft {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes chromeToastOut {
+  to { opacity: 0; transform: scale(0.96); }
+}
+.toast-in { animation: chromeToastUp 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@media (min-width: 768px) {
+  .toast-in { animation-name: chromeToastLeft; }
+}
+.toast-out { animation: chromeToastOut 0.18s ease-in both; }
+
+/* หน้าล็อกอิน: การ์ด/แผงแบรนด์ค่อย ๆ ลอยขึ้น */
+@keyframes chromeRise {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: none; }
+}
+.auth-rise { animation: chromeRise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-panel, .toast-in, .toast-out, .auth-rise { animation: none; }
+}

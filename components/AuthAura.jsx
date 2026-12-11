@@ -1,25 +1,12 @@
 "use client";
 
-import { useApp } from "@/context/AppContext";
-import MoonPhase, { useMoon } from "./fx/MoonPhase";
-
-/* ออร่าเบื้องหลังการ์ดล็อกอิน: ดวงเรืองแสงเบลอ 3 ดวง + สัญลักษณ์ลอย + ดาวกระพริบ 16 ดวง */
+/* ออร่าเบื้องหลังหน้าล็อกอิน v2: ดวงเรืองแสงเบลอ 3 ดวง + ดาวกระพริบ 16 ดวง
+   (ดวงจันทร์ย้ายไปอยู่ในแผงแบรนด์ของ AuthGate — ไม่ลอยทับฟอร์มอีกต่อไป) */
 
 const ORBS = [
   { className: "left-[-70px] top-[-90px] h-[340px] w-[340px] bg-[radial-gradient(circle,#ec4f80,transparent_70%)]", delay: "0s" },
   { className: "bottom-[-80px] right-[-60px] h-[300px] w-[300px] bg-[radial-gradient(circle,#8b5cf6,transparent_70%)]", delay: "-7s" },
   { className: "left-[58%] top-[42%] h-[240px] w-[240px] bg-[radial-gradient(circle,#38bdf8,transparent_70%)]", delay: "-13s" },
-];
-
-const SYMBOLS = [
-  { char: "✦", left: "12%", top: "22%", size: "1.4rem", delay: 0 },
-  { char: "✧", left: "18%", top: "74%", size: "1.2rem", delay: 2.6 },
-  { char: "★", left: "78%", top: "70%", size: "1rem",   delay: 3.8 },
-  { char: "✦", left: "50%", top: "10%", size: "1.1rem", delay: 5 },
-  { char: "✧", left: "32%", top: "42%", size: "1rem",   delay: 1 },
-  { char: "⋆", left: "66%", top: "48%", size: "1.3rem", delay: 3 },
-  { char: "✦", left: "8%",  top: "50%", size: ".9rem",  delay: 4.4 },
-  { char: "☆", left: "90%", top: "42%", size: "1.1rem", delay: 2 },
 ];
 
 const ASTARS = [
@@ -42,8 +29,6 @@ const ASTARS = [
 ];
 
 export default function AuthAura() {
-  const { lang } = useApp();
-  const moon = useMoon(lang);
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
       {ASTARS.map((s, i) => (
@@ -68,25 +53,6 @@ export default function AuthAura() {
         />
       ))}
 
-      {/* พระจันทร์ — ตามข้างขึ้นข้างแรมจริงของวันนี้ ลอยขึ้นลงช้า ๆ */}
-      <span className="absolute left-[76%] top-[9%] animate-[moonFloat_7s_ease-in-out_infinite] drop-shadow-[0_0_28px_rgba(255,190,235,.55)] max-[560px]:left-[68%] max-[560px]:top-[4%]">
-        <MoonPhase moon={moon} size={96} className="max-[560px]:h-16 max-[560px]:w-16" />
-      </span>
-
-      {SYMBOLS.map((s, i) => (
-        <span
-          key={`sym-${i}`}
-          className="absolute animate-float text-[var(--spark-color)] opacity-0 [text-shadow:var(--spark-shadow)]"
-          style={{
-            left: s.left,
-            top: s.top,
-            fontSize: s.size,
-            animationDelay: `${s.delay}s`,
-          }}
-        >
-          {s.char}
-        </span>
-      ))}
     </div>
   );
 }

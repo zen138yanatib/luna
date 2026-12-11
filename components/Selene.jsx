@@ -30,19 +30,26 @@ import { useAuth } from "@/context/AuthContext";
 import { useConfig } from "@/context/ConfigContext";
 import { useWallet } from "@/context/WalletContext";
 import { track } from "@/lib/analytics";
+import { Wrench } from "lucide-react";
+import MoonPhase, { useMoon } from "./fx/MoonPhase";
 
 // คอนโซลแอดมินโหลดเมื่อเปิดเท่านั้น — สมาชิกทั่วไปไม่ต้องดาวน์โหลดโค้ดส่วนนี้
 const AdminConsole = dynamic(() => import("./admin/AdminConsole"), { ssr: false });
 
-// ระหว่างเช็ค session ตอนเปิดหน้า: ดวงจันทร์เรือง ๆ กลางจอ (ไม่โชว์การ์ดล็อกอินแวบขึ้นมาก่อน)
+// ระหว่างเช็ค session ตอนเปิดหน้า: ดวงจันทร์ (ข้างขึ้นข้างแรมจริงของวันนี้) เรืองแสงกลางจอ
 function Splash({ label }) {
+  const { lang } = useApp();
+  const moon = useMoon(lang);
   return (
-    <div role="status" aria-label={label} className="fixed inset-0 z-50 flex animate-fade-in-md items-center justify-center bg-auth-bg">
-      <span aria-hidden="true" className="relative flex h-20 w-20 items-center justify-center">
-        <span className="absolute inset-0 animate-pulse-soft rounded-full bg-[radial-gradient(circle,rgba(236,79,128,.35),transparent_70%)]" />
-        <span className="relative flex h-14 w-14 animate-pulse-soft items-center justify-center rounded-full bg-[radial-gradient(circle_at_30%_25%,#3b2470,#120b2e)] text-[1.6rem] text-[#ffe28a] shadow-[0_8px_24px_rgba(139,92,246,.45)]">
-          ☾
+    <div role="status" aria-label={label} className="fixed inset-0 z-50 flex animate-fade-in-md flex-col items-center justify-center gap-5 bg-auth-bg">
+      <span aria-hidden="true" className="relative flex h-24 w-24 items-center justify-center">
+        <span className="absolute -inset-6 animate-pulse-soft rounded-full bg-[radial-gradient(circle,rgba(236,79,128,.3),rgba(139,92,246,.14)_50%,transparent_72%)]" />
+        <span className="relative flex h-[72px] w-[72px] items-center justify-center rounded-full bg-[radial-gradient(circle_at_30%_25%,#3b2470,#120b2e)] shadow-[0_10px_30px_rgba(139,92,246,.45),inset_0_0_0_1px_rgba(255,255,255,.14)]">
+          <MoonPhase moon={moon} size={54} />
         </span>
+      </span>
+      <span aria-hidden="true" className="font-display text-h2 tracking-[-0.02em] text-ink">
+        Selene
       </span>
     </div>
   );
@@ -51,12 +58,12 @@ function Splash({ label }) {
 // ปิดปรับปรุงระบบ (ผู้ใช้ทั่วไป) — แทนเนื้อหาทั้งหมดด้วยข้อความสงบ ๆ
 function Maintenance({ t }) {
   return (
-    <main className="relative z-[1] mx-auto flex min-h-[70vh] max-w-reading flex-col items-center justify-center px-5 pt-8 text-center">
-      <span aria-hidden="true" className="mb-4 block animate-pulse-soft text-[3.2rem] text-gold">
-        ☾
+    <main className="relative z-[1] mx-auto flex min-h-[70vh] w-full max-w-[720px] flex-col items-center justify-center px-5 pt-8 text-center sm:px-8">
+      <span aria-hidden="true" className="mb-5 flex h-16 w-16 items-center justify-center rounded-[20px] bg-inverse text-on-inverse shadow-e2">
+        <Wrench className="h-7 w-7" strokeWidth={1.8} />
       </span>
-      <h1 className="font-display text-[1.7rem] font-semibold text-ink">{t.maintenanceTitle}</h1>
-      <p className="mt-2 max-w-[440px] text-[1rem] leading-relaxed text-ink-soft">{t.maintenanceBody}</p>
+      <h1 className="font-display text-title text-ink">{t.maintenanceTitle}</h1>
+      <p className="mt-2 max-w-[44ch] text-body text-ink-soft">{t.maintenanceBody}</p>
     </main>
   );
 }

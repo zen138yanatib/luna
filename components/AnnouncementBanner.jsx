@@ -7,13 +7,14 @@ import { useEffect, useState } from "react";
 import { useApp } from "@/context/AppContext";
 import { useAuth } from "@/context/AuthContext";
 import { useConfig } from "@/context/ConfigContext";
+import { CheckCircle2, Info, TriangleAlert, Wrench, X } from "lucide-react";
 
 const KEY = "selene_announce_dismissed";
 
 const TONE = {
-  info: { box: "border-violet/35 bg-[rgba(139,92,246,.10)]", icon: "✦", iconTone: "text-violet" },
-  warn: { box: "border-gold/60 bg-gold/15", icon: "!", iconTone: "text-[#9a5b00] dark:text-gold" },
-  success: { box: "border-ok/40 bg-ok-bg", icon: "✓", iconTone: "text-ok" },
+  info: { Icon: Info, tile: "bg-violet/15 text-[#6d3fd8] dark:text-[#c4b5fd]" },
+  warn: { Icon: TriangleAlert, tile: "bg-gold/20 text-[#8a5200] dark:text-gold" },
+  success: { Icon: CheckCircle2, tile: "bg-ok-bg text-[#0b7a5f] dark:text-ok" },
 };
 
 // ใช้ข้อความทั้งสองภาษาเป็นตัวระบุประกาศ
@@ -52,27 +53,27 @@ export default function AnnouncementBanner() {
   }
 
   return (
-    <div className="relative z-[2] mx-auto mt-3 flex w-full max-w-reading flex-col items-center gap-2 px-4">
+    <div className="relative z-[2] mx-auto mt-2 flex w-full max-w-[1080px] flex-col items-start gap-2 px-5 sm:px-8">
       {showMaint && (
-        <p role="status" className="inline-flex items-center gap-2 rounded-full border border-gold/60 bg-gold/20 px-3.5 py-1 text-[.8rem] font-medium text-ink">
-          <span aria-hidden="true" className="h-2 w-2 animate-pulse-soft rounded-full bg-gold" />
+        <p role="status" className="inline-flex items-center gap-2 rounded-full bg-gold/20 px-3 py-1 text-caption font-medium text-ink shadow-[0_0_0_1px_rgb(245_177_61/.45)]">
+          <Wrench aria-hidden="true" className="h-3.5 w-3.5 text-[#8a5200] dark:text-gold" strokeWidth={2.2} />
           {t.maintenancePill}
         </p>
       )}
       {showAnnounce && (
-        <div role="status" className={`flex w-full animate-fade-in-md items-start gap-2.5 rounded-[16px] border px-3.5 py-2.5 text-left shadow-chip ${tone.box}`}>
-          <span aria-hidden="true" className={`mt-[1px] flex-none font-display text-[1rem] font-semibold ${tone.iconTone}`}>
-            {tone.icon}
+        <div role="status" className="flex w-full animate-fade-in-md items-center gap-3 rounded-[16px] bg-raised/85 py-1.5 pl-2 pr-1 text-left shadow-e1 backdrop-blur-xl">
+          <span aria-hidden="true" className={`flex h-8 w-8 flex-none items-center justify-center rounded-full ${tone.tile}`}>
+            <tone.Icon className="h-4 w-4" strokeWidth={2.1} />
           </span>
-          <p className="flex-1 whitespace-pre-line text-[.92rem] leading-snug text-ink">{text}</p>
+          <p className="min-w-0 flex-1 whitespace-pre-line py-1 text-sm2 leading-snug text-ink">{text}</p>
           <button
             type="button"
             onClick={dismiss}
             aria-label={t.dismiss}
             title={t.dismiss}
-            className="-my-1.5 -mr-1.5 flex h-10 w-10 flex-none items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+            className="flex h-10 w-10 flex-none items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-ink/[0.06] hover:text-ink"
           >
-            <span aria-hidden="true">✕</span>
+            <X aria-hidden="true" className="h-4 w-4" strokeWidth={2.2} />
           </button>
         </div>
       )}

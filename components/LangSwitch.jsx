@@ -5,6 +5,7 @@
    ARIA: ปุ่ม aria-haspopup="listbox" · รายการ role="listbox" · ↑↓ Home End เลื่อน · Enter/Space เลือก · Esc ปิดแล้วคืนโฟกัส */
 
 import { useEffect, useId, useRef, useState } from "react";
+import { Check, ChevronDown, Globe } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { LANGS, LANG_META } from "@/lib/i18n";
 
@@ -70,14 +71,11 @@ export default function LangSwitch({ onChange, className = "", compact = false }
             setOpen(true);
           }
         }}
-        className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-card-bg px-3 text-[.86rem] text-ink shadow-chip backdrop-blur-md [transition:transform_.15s_ease,background_.2s_ease] hover:-translate-y-px hover:bg-hover ${
-          open ? "bg-hover" : ""
-        }`}
+        className={`inline-flex h-10 items-center gap-1.5 rounded-full bg-raised/85 pl-2.5 pr-2.5 text-sm2 font-medium text-ink shadow-e1 backdrop-blur-xl transition-[background-color,box-shadow] duration-200 hover:bg-hover hover:shadow-e2 ${
+          compact ? "max-sm:w-10 max-sm:justify-center max-sm:px-0" : ""
+        } ${open ? "bg-hover shadow-e2" : ""}`}
       >
-        <svg className="h-[17px] w-[17px] flex-none text-ink-soft" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="9" />
-          <path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z" />
-        </svg>
+        <Globe aria-hidden="true" className="h-[18px] w-[18px] flex-none text-ink-soft" strokeWidth={1.8} />
         {/* ชื่อปุ่ม = "ภาษา: English (EN)" — มีตัวย่อที่ตาเห็นอยู่ในชื่อ (WCAG 2.5.3) */}
         <span className="sr-only">
           {t.languageAria}: <span lang={LANG_META[lang].html}>{LANG_META[lang].label}</span>{" "}
@@ -85,6 +83,11 @@ export default function LangSwitch({ onChange, className = "", compact = false }
         <span lang={LANG_META[lang].html} className={compact ? "max-sm:sr-only" : ""}>
           {LANG_META[lang].short}
         </span>
+        <ChevronDown
+          aria-hidden="true"
+          className={`h-3.5 w-3.5 flex-none text-ink-soft transition-transform duration-200 ${open ? "rotate-180" : ""} ${compact ? "max-sm:hidden" : ""}`}
+          strokeWidth={2.2}
+        />
       </button>
 
       {open && (
@@ -96,7 +99,7 @@ export default function LangSwitch({ onChange, className = "", compact = false }
           aria-label={t.languageAria}
           aria-activedescendant={`${id}-${LANGS[active]}`}
           onKeyDown={onListKey}
-          className="absolute right-0 top-[calc(100%+10px)] z-[70] w-[184px] origin-top-right animate-menu-in rounded-[18px] border border-cream-deep bg-popover p-1.5 text-left shadow-popover outline-none backdrop-blur-xl motion-reduce:animate-none"
+          className="absolute right-0 top-[calc(100%+8px)] z-[70] w-[196px] origin-top-right animate-menu-in rounded-[20px] bg-raised p-1.5 text-left shadow-e3 outline-none backdrop-blur-xl motion-reduce:animate-none"
         >
           {LANGS.map((code, i) => {
             const on = code === lang;
@@ -109,16 +112,12 @@ export default function LangSwitch({ onChange, className = "", compact = false }
                 lang={LANG_META[code].html}
                 onPointerEnter={() => setActive(i)}
                 onClick={() => choose(code)}
-                className={`flex min-h-[44px] cursor-pointer select-none items-center justify-between gap-2 rounded-[12px] px-3 text-[.94rem] transition-colors duration-150 ${
-                  i === active ? "bg-hover text-ink" : "text-ink"
+                className={`flex min-h-[44px] cursor-pointer select-none items-center justify-between gap-2 rounded-[14px] px-3 text-sm2 transition-colors duration-150 ${
+                  i === active ? "bg-ink/[0.07] text-ink" : "text-ink"
                 } ${on ? "font-semibold" : ""}`}
               >
                 {LANG_META[code].label}
-                {on && (
-                  <svg className="h-4 w-4 flex-none text-accent-deep" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M5 12.5l4.5 4.5L19 7.5" />
-                  </svg>
-                )}
+                {on && <Check aria-hidden="true" className="h-4 w-4 flex-none text-accent-deep" strokeWidth={2.6} />}
               </li>
             );
           })}
