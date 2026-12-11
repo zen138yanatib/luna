@@ -1,18 +1,20 @@
 "use client";
 
-/* แดชบอร์ดผู้ดูแล — สรุปยอด, กราฟผู้ใช้ต่อวัน (14 วัน), แยกตามประเภท, ตารางผู้ใช้
-   ข้อมูลมาจาก GET /api/admin/stats (เห็นเฉพาะผู้ใช้ที่ role = "admin") */
+/* การใช้งานแอป (แท็บภาพรวมของคอนโซลแอดมิน) — สรุปยอด, กราฟผู้ใช้ต่อวัน (14 วัน),
+   แยกตามประเภท, ตารางผู้ใช้ — ข้อมูลจาก GET /api/admin/stats (เฉพาะ role = "admin")
+   เดิมคือ AdminModal.jsx ย้ายมาเป็นส่วนหนึ่งของ AdminConsole */
 
 import { useEffect, useMemo, useState } from "react";
 import { useApp } from "@/context/AppContext";
 import { api } from "@/lib/api";
 import { ADMIN_TEXT } from "@/lib/adminText";
 
-const TYPES = ["tarot", "poker", "birthday"];
+const TYPES = ["tarot", "poker", "birthday", "phone"];
 const TYPE_BAR = {
   tarot: "bg-bar-tarot",
   poker: "bg-bar-poker",
   birthday: "bg-bar-birthday",
+  phone: "bg-bar-phone",
 };
 
 function dayKey(d) {
@@ -31,7 +33,7 @@ function summarise(data) {
 
   // นับเฉพาะการดูดวง (ไม่รวม event ประเภท "ai")
   const readings = events.filter((e) => TYPES.includes(e.type));
-  const typeCount = { tarot: 0, poker: 0, birthday: 0 };
+  const typeCount = { tarot: 0, poker: 0, birthday: 0, phone: 0 };
   readings.forEach((e) => typeCount[e.type]++);
 
   // ผู้ใช้ต่อวัน (14 วัน)
@@ -59,7 +61,7 @@ function summarise(data) {
     users,
     totalReadings: readings.length,
     typeCount,
-    typeMax: Math.max(1, typeCount.tarot, typeCount.poker, typeCount.birthday),
+    typeMax: Math.max(1, ...Object.values(typeCount)),
     dayCounts,
     dayMax: Math.max(1, ...dayCounts.map((c) => c.n)),
     activeToday: dayCounts[dayCounts.length - 1].n,
@@ -76,7 +78,7 @@ function StatCard({ label, value }) {
   );
 }
 
-export default function AdminModal({ onClose }) {
+export default function UsageOverview() {
   const { lang } = useApp();
   const t = ADMIN_TEXT[lang];
 
@@ -99,27 +101,7 @@ export default function AdminModal({ onClose }) {
   const s = useMemo(() => (raw ? summarise(raw) : null), [raw]);
 
   return (
-    <div
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-      className="fixed inset-0 z-40 flex animate-fade-in items-start justify-center overflow-y-auto bg-[rgba(107,91,77,.32)] px-4 py-10 backdrop-blur-[3px]"
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        className="relative w-full max-w-admin animate-pop-in rounded-[22px] border border-cream-deep bg-surface px-6 pb-[22px] pt-[26px] text-left shadow-modal"
-      >
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="absolute right-3.5 top-3.5 text-base text-ink-soft hover:text-ink"
-        >
-          ✕
-        </button>
-
-        <h2 className="mb-[18px] pr-5 font-display text-[1.4rem] text-ink">{t.title}</h2>
+    <div className="text-left">
 
         {error ? (
           <p className="py-2 italic text-ink-soft">{t.loadErr}</p>
@@ -249,7 +231,6 @@ export default function AdminModal({ onClose }) {
             )}
           </>
         )}
-      </div>
     </div>
   );
 }

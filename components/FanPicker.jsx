@@ -44,7 +44,10 @@ function layoutFan(count, viewport) {
 export default function FanPicker({ cards, phase, taken, onPick }) {
   const { t } = useApp();
   const boxRef = useRef(null);
+  const btnRefs = useRef([]);
   const [viewport, setViewport] = useState(0);
+  // roving tabindex: กด Tab เข้ามาที่ไพ่ใบเดียว แล้วใช้ลูกศรเลื่อนไปใบอื่น
+  const [active, setActive] = useState(0);
 
   // วัดความกว้างจริงของกล่องก่อนวาดพัด
   useLayoutEffect(() => {
@@ -72,18 +75,52 @@ export default function FanPicker({ cards, phase, taken, onPick }) {
     [cards.length, viewport]
   );
 
+  // ใบที่ยังหยิบได้ใกล้ index ที่สุด (ข้ามใบที่ถูกหยิบไปแล้ว)
+  const nearestFree = (from, dir) => {
+    for (let i = from; i >= 0 && i < cards.length; i += dir) if (!taken.has(i)) return i;
+    return -1;
+  };
+  const cur = Math.min(active, Math.max(0, cards.length - 1));
+  const focusable = taken.has(cur) ? Math.max(nearestFree(cur, 1), nearestFree(cur, -1)) : cur;
+
+  function moveTo(i) {
+    if (i < 0) return;
+    setActive(i);
+    btnRefs.current[i]?.focus();
+  }
+
+  function onKeyDown(e, i) {
+    const last = cards.length - 1;
+    let next = -1;
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") next = nearestFree(i + 1, 1);
+    else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = nearestFree(i - 1, -1);
+    else if (e.key === "Home") next = nearestFree(0, 1);
+    else if (e.key === "End") next = nearestFree(last, -1);
+    else return;
+    e.preventDefault();
+    moveTo(next);
+  }
+
+  function pick(i, card) {
+    onPick(i, card);
+    // ย้ายโฟกัสไปใบถัดไปที่ยังว่าง (ใบที่หยิบแล้วจะหายไป)
+    const next = nearestFree(i + 1, 1) !== -1 ? nearestFree(i + 1, 1) : nearestFree(i - 1, -1);
+    if (next !== -1 && boxRef.current?.contains(document.activeElement)) {
+      requestAnimationFrame(() => moveTo(next));
+    }
+  }
+
   if (phase === "idle") return null;
 
   return (
     <section
       ref={boxRef}
-      aria-live="polite"
       className={`mx-auto mt-[22px] max-w-picker overflow-hidden pb-1.5 [transition:opacity_.5s_ease,transform_.5s_ease] ${
         phase === "closing" ? "pointer-events-none scale-[.97] opacity-0" : ""
       }`}
     >
       {phase === "shuffle" ? (
-        <div className="relative mx-auto my-10 h-[300px] w-[200px]">
+        <div aria-hidden="true" className="relative mx-auto my-10 h-[300px] w-[200px]">
           {SHUFFLE_CARDS.map((s, i) => (
             <span
               key={i}
@@ -99,16 +136,22 @@ export default function FanPicker({ cards, phase, taken, onPick }) {
       ) : (
         fan && (
           <div
+            role="group"
+            aria-label={t.pickAria}
             className="relative mx-auto animate-fade-in-fan"
             style={{ width: fan.width, height: fan.height }}
           >
             {cards.map((card, i) => (
               <button
                 key={i}
+                ref={(el) => (btnRefs.current[i] = el)}
                 type="button"
-                aria-label={t.pickAria}
+                aria-label={t.cardOf.replace("{n}", i + 1).replace("{total}", cards.length)}
+                tabIndex={i === focusable ? 0 : -1}
                 disabled={taken.has(i)}
-                onClick={() => onPick(i, card)}
+                onFocus={() => setActive(i)}
+                onKeyDown={(e) => onKeyDown(e, i)}
+                onClick={() => pick(i, card)}
                 style={{
                   "--x": fan.cards[i].x,
                   "--y": fan.cards[i].y,
@@ -119,7 +162,7 @@ export default function FanPicker({ cards, phase, taken, onPick }) {
                   taken.has(i) ? "taken" : ""
                 }`}
               >
-                <span className="text-[1.7rem] text-gold opacity-85 max-[520px]:text-[1.35rem]">
+                <span aria-hidden="true" className="text-[1.7rem] text-gold opacity-85 max-[520px]:text-[1.35rem]">
                   {card.type === "poker" ? "🂠" : "✦"}
                 </span>
               </button>

@@ -1,76 +1,78 @@
 "use client";
 
-/* ตั้งค่า — ธีมมืด + เลือกโมเดล AI
+/* ตั้งค่า — ธีม (สว่าง/อัตโนมัติ/มืด) + เลือกโมเดล AI + ความปลอดภัย + ความเป็นส่วนตัว
    (ช่องกรอก Claude API key ถูกตัดออก เพราะ key อยู่ฝั่ง backend แล้ว) */
 
 import { useApp } from "@/context/AppContext";
-import { AI_MODELS } from "@/lib/uiText";
+import { useAiModel, useConfig } from "@/context/ConfigContext";
+import { originOf, THEME_PREFS } from "@/lib/theme";
+import PrivacySettings from "./PrivacySettings";
+import SecuritySettings from "./SecuritySettings";
+import Modal from "./ui/Modal";
 
 export default function SettingsModal({ onClose }) {
-  const { t, theme, setTheme, aiModel, setAiModel } = useApp();
-  const dark = theme === "dark";
+  const { t, themePref, setTheme, setAiModel } = useApp();
+  const { config } = useConfig();
+  const { models, model } = useAiModel();
 
   return (
-    <div
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-      className="fixed inset-0 z-20 flex animate-fade-in items-center justify-center bg-[rgba(107,91,77,.32)] p-5 backdrop-blur-[3px]"
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        className="relative w-full max-w-[420px] animate-pop-in rounded-[22px] border border-cream-deep bg-surface px-6 pb-[22px] pt-[26px] text-left shadow-modal"
-      >
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="absolute right-3.5 top-3.5 text-base leading-none text-ink-soft hover:text-ink"
-        >
-          ✕
-        </button>
-
-        <h2 className="mb-[18px] pr-5 font-display text-[1.4rem] text-ink">{t.settingsHeading}</h2>
-
-        {/* ธีมมืด */}
-        <div className="flex items-center justify-between gap-3 border-t border-cream-deep py-3.5">
-          <span className="block font-display text-[1.05rem] text-ink">{t.themeLabel}</span>
-          <label className="inline-block cursor-pointer">
-            <input
-              type="checkbox"
-              className="peer pointer-events-none absolute opacity-0"
-              checked={dark}
-              onChange={(e) => setTheme(e.target.checked ? "dark" : "light")}
-            />
-            <span className="relative block h-[27px] w-12 rounded-full bg-cream-deep transition-colors duration-[250ms] peer-checked:bg-accent-deep peer-checked:[&>span]:translate-x-[21px]">
-              <span className="absolute left-[3px] top-[3px] h-[21px] w-[21px] rounded-full bg-white shadow-thumb transition-transform duration-[250ms]" />
-            </span>
-          </label>
+    <Modal onClose={onClose} title={t.settingsHeading} closeLabel={t.close} panelClassName="max-w-[440px] px-6 pb-[22px] pt-[26px]">
+      {/* ธีม: สว่าง / อัตโนมัติ / มืด */}
+      <div className="border-t border-cream-deep py-3.5">
+        <span id="settings-theme" className="mb-2.5 block font-display text-[1.05rem] text-ink">
+          {t.themeLabel}
+        </span>
+        <div role="radiogroup" aria-labelledby="settings-theme" className="inline-flex flex-wrap gap-1 rounded-full border border-cream-deep bg-cream p-1">
+          {THEME_PREFS.map((p) => (
+            <button
+              key={p}
+              type="button"
+              role="radio"
+              aria-checked={themePref === p}
+              onClick={(e) => setTheme(p, originOf(e))}
+              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-4 py-[7px] text-[.92rem] transition-all duration-200 ${
+                themePref === p ? "bg-accent-grad text-white shadow-accent" : "text-ink-soft hover:text-ink"
+              }`}
+            >
+              <span aria-hidden="true">{p === "light" ? "☀" : p === "dark" ? "☾" : "◐"}</span>
+              {t.themeOptions[p]}
+            </button>
+          ))}
         </div>
-
-        {/* โมเดล AI */}
-        <div className="border-t border-cream-deep py-3.5">
-          <span className="mb-2.5 block font-display text-[1.05rem] text-ink">{t.modelLabel}</span>
-          <div className="inline-flex gap-1 rounded-full bg-cream p-1">
-            {AI_MODELS.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setAiModel(m.id)}
-                className={`rounded-full px-4 py-[7px] text-[.92rem] transition-all duration-200 ${
-                  aiModel === m.id ? "bg-gold text-white shadow-gold-sm" : "text-ink-soft"
-                }`}
-              >
-                {m.label}
-              </button>
-            ))}
-          </div>
-          <span className="mt-2 block text-[.82rem] italic text-ink-soft">
-            {t.modelHints[aiModel] || ""}
-          </span>
-        </div>
+        {themePref === "auto" && <span className="mt-2 block text-[.82rem] italic text-ink-soft">{t.themeAutoHint}</span>}
       </div>
-    </div>
+
+      {/* โมเดล AI — แสดงเฉพาะรุ่นที่แอดมินเปิดให้ใช้ */}
+      <div className="border-t border-cream-deep py-3.5">
+        <span id="settings-model" className="mb-2.5 block font-display text-[1.05rem] text-ink">
+          {t.modelLabel}
+        </span>
+        {config.aiEnabled === false ? (
+          <p className="text-[.86rem] text-ink-soft">{t.aiUnavailable}</p>
+        ) : (
+          <>
+            <div role="group" aria-labelledby="settings-model" className="inline-flex flex-wrap gap-1 rounded-full border border-cream-deep bg-cream p-1">
+              {models.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  aria-pressed={model === m.id}
+                  onClick={() => setAiModel(m.id)}
+                  className={`min-h-[40px] rounded-full px-4 py-[7px] text-[.92rem] transition-all duration-200 ${
+                    model === m.id ? "bg-accent-grad font-medium text-white shadow-accent" : "text-ink-soft hover:text-ink"
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+            <span className="mt-2 block text-[.82rem] italic text-ink-soft">{t.modelHints[model] || ""}</span>
+          </>
+        )}
+      </div>
+
+      <SecuritySettings />
+      <PrivacySettings />
+    </Modal>
   );
 }

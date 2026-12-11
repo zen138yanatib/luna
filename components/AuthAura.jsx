@@ -1,11 +1,14 @@
 "use client";
 
+import { useApp } from "@/context/AppContext";
+import MoonPhase, { useMoon } from "./fx/MoonPhase";
+
 /* ออร่าเบื้องหลังการ์ดล็อกอิน: ดวงเรืองแสงเบลอ 3 ดวง + สัญลักษณ์ลอย + ดาวกระพริบ 16 ดวง */
 
 const ORBS = [
-  { className: "left-[-70px] top-[-90px] h-[340px] w-[340px] bg-[radial-gradient(circle,#f0d9b0,transparent_70%)]", delay: "0s" },
-  { className: "bottom-[-80px] right-[-60px] h-[300px] w-[300px] bg-[radial-gradient(circle,#f2cdbd,transparent_70%)]", delay: "-7s" },
-  { className: "left-[58%] top-[42%] h-[240px] w-[240px] bg-[radial-gradient(circle,#e8d5a8,transparent_70%)]", delay: "-13s" },
+  { className: "left-[-70px] top-[-90px] h-[340px] w-[340px] bg-[radial-gradient(circle,#ec4f80,transparent_70%)]", delay: "0s" },
+  { className: "bottom-[-80px] right-[-60px] h-[300px] w-[300px] bg-[radial-gradient(circle,#8b5cf6,transparent_70%)]", delay: "-7s" },
+  { className: "left-[58%] top-[42%] h-[240px] w-[240px] bg-[radial-gradient(circle,#38bdf8,transparent_70%)]", delay: "-13s" },
 ];
 
 const SYMBOLS = [
@@ -39,12 +42,14 @@ const ASTARS = [
 ];
 
 export default function AuthAura() {
+  const { lang } = useApp();
+  const moon = useMoon(lang);
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
       {ASTARS.map((s, i) => (
         <span
           key={`as-${i}`}
-          className="absolute animate-astar rounded-full bg-[#f6e8c8] opacity-0 shadow-[0_0_8px_1px_rgba(244,226,180,.9)]"
+          className="absolute animate-astar rounded-full bg-[var(--star-bg)] opacity-0 shadow-star"
           style={{
             top: s.top,
             left: s.left,
@@ -58,20 +63,20 @@ export default function AuthAura() {
       {ORBS.map((o, i) => (
         <span
           key={`orb-${i}`}
-          className={`absolute animate-drift rounded-full opacity-55 blur-[45px] dark:opacity-25 ${o.className}`}
+          className={`absolute animate-drift rounded-full opacity-40 blur-[50px] dark:opacity-35 ${o.className}`}
           style={{ animationDelay: o.delay }}
         />
       ))}
 
-      {/* พระจันทร์ — ดวงใหญ่เด่น เรืองแสงชัด ไม่กระพริบหาย */}
-      <span className="absolute left-[78%] top-[12%] animate-moon text-[4.4rem] text-[#f7e6b8] opacity-95 max-[560px]:left-[70%] max-[560px]:top-[6%] max-[560px]:text-[3rem]">
-        ☾
+      {/* พระจันทร์ — ตามข้างขึ้นข้างแรมจริงของวันนี้ ลอยขึ้นลงช้า ๆ */}
+      <span className="absolute left-[76%] top-[9%] animate-[moonFloat_7s_ease-in-out_infinite] drop-shadow-[0_0_28px_rgba(255,190,235,.55)] max-[560px]:left-[68%] max-[560px]:top-[4%]">
+        <MoonPhase moon={moon} size={96} className="max-[560px]:h-16 max-[560px]:w-16" />
       </span>
 
       {SYMBOLS.map((s, i) => (
         <span
           key={`sym-${i}`}
-          className="absolute animate-float text-gold opacity-0 [text-shadow:0_0_12px_rgba(216,182,106,.6)]"
+          className="absolute animate-float text-[var(--spark-color)] opacity-0 [text-shadow:var(--spark-shadow)]"
           style={{
             left: s.left,
             top: s.top,

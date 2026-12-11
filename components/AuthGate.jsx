@@ -4,24 +4,31 @@
    AuthGate — หน้ากั้นก่อนเข้าใช้งาน: เข้าสู่ระบบ / ลงทะเบียน / ลืมรหัสผ่าน / ตั้งรหัสใหม่
    ===================================================================== */
 
-import { useEffect, useState } from "react";
+import LegalModal from "./LegalModal";
+import { useEffect, useRef, useState } from "react";
 import AuthAura from "./AuthAura";
+import { Sky } from "./Background";
+import { PasswordHints, PasswordInput } from "./ui/PasswordInput";
 import { useApp } from "@/context/AppContext";
 import { baseUrl, useAuth } from "@/context/AuthContext";
+import { useConfig } from "@/context/ConfigContext";
 import { api } from "@/lib/api";
 import { AUTH_TEXT, authErrorKey, emailRe, pwPolicyOk } from "@/lib/authText";
+import LangSwitch from "./LangSwitch";
 
 const FIELD = "flex flex-col gap-[5px]";
 const LABEL = "pl-1 text-[.82rem] text-ink-soft";
 const INPUT =
-  "rounded-[14px] border border-cream-deep bg-field px-4 py-3 font-body text-[.98rem] text-ink outline-none transition-colors duration-200 focus:border-accent";
+  "w-full rounded-[14px] border border-cream-deep bg-field px-4 py-3 font-body text-[.95rem] text-ink outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-ink-soft focus:border-accent-deep focus:shadow-[0_0_0_4px_rgba(236,79,128,.18)] aria-[invalid=true]:border-rev";
 const SUBMIT =
-  "mt-1 rounded-[14px] bg-accent-grad p-[13px] font-display text-[1.08rem] text-white shadow-accent-btn [transition:transform_.15s_ease,box-shadow_.2s_ease] hover:-translate-y-0.5 hover:shadow-accent-btn-hover active:translate-y-0 active:scale-[.98]";
-const BACK = "mt-0.5 p-1.5 text-[.86rem] text-ink-soft hover:text-ink";
+  "mt-1 w-full rounded-[14px] bg-accent-grad p-[13px] font-display text-[1.02rem] font-semibold text-white shadow-accent-btn [transition:transform_.15s_ease,box-shadow_.2s_ease] enabled:hover:-translate-y-0.5 enabled:hover:shadow-accent-btn-hover enabled:active:translate-y-0 enabled:active:scale-[.98] disabled:cursor-wait disabled:opacity-75";
+const BACK = "mt-0.5 min-h-[40px] p-1.5 text-[.86rem] text-ink-soft hover:text-ink";
+const MSG_ID = "auth-msg";
 
 export default function AuthGate() {
-  const { lang, setLang } = useApp();
+  const { lang } = useApp();
   const { boot, finishAuth } = useAuth();
+  const { config } = useConfig();
 
   const tt = (key, vars) => {
     let s = AUTH_TEXT[lang][key] ?? AUTH_TEXT.en[key] ?? key;
@@ -41,10 +48,37 @@ export default function AuthGate() {
   const [regEmail, setRegEmail] = useState("");
   const [regPw, setRegPw] = useState("");
   const [regConfirm, setRegConfirm] = useState("");
+  const [acceptTerms, setAcceptTerms] = useState(false); // PDPA: ต้องติ๊กเอง ห้ามติ๊กไว้ให้
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
+  const [legalDoc, setLegalDoc] = useState(null); // "privacy" | "terms" | null
 
   const [forgotEmail, setForgotEmail] = useState("");
   const [resetPw, setResetPw] = useState("");
   const [resetConfirm, setResetConfirm] = useState("");
+
+  // กันกดส่งซ้ำ: ref กันการกดรัวก่อน state อัปเดต · busy ใช้ปิดปุ่ม + เปลี่ยนข้อความปุ่ม
+  const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
+  async function once(fn) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    try {
+      await fn();
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  }
+
+  // ข้อผิดพลาดที่ผูกกับช่องกรอก (msg.field = id ของช่อง) → ย้ายโฟกัสไปช่องนั้น
+  useEffect(() => {
+    if (msg?.type !== "error" || !msg.field) return;
+    const el = document.getElementById(msg.field);
+    el?.focus();
+  }, [msg]);
+  const invalidProps = (id) =>
+    msg?.type === "error" && msg.field === id ? { "aria-invalid": true, "aria-describedby": MSG_ID } : {};
 
   // ทุกช่องเริ่มต้นว่างเสมอ เห็นแค่ข้อความจาง ๆ (placeholder) ไม่ต้องลบก่อนพิมพ์
   // ยกเว้นตอนกลับมาจากลิงก์ยืนยันอีเมล/รีเซ็ตรหัส ที่เติมอีเมลให้เพราะรู้อยู่แล้วว่าเป็นใคร
@@ -59,26 +93,39 @@ export default function AuthGate() {
     setView(next);
     setMsg(null);
   }
+  const err = (key, field, extra) => setMsg({ type: "error", key, field, ...(extra || {}) });
 
   // ---------- ลงทะเบียน ----------
-  async function onRegister(e) {
+  function onRegister(e) {
     e.preventDefault();
+    return once(doRegister);
+  }
+  async function doRegister() {
     const name = regName.trim();
     const email = regEmail.trim().toLowerCase();
 
-    if (!name || !email || !regPw || !regConfirm) return setMsg({ type: "error", key: "fillAll" });
-    if (name.length < 2 || name.length > 60) return setMsg({ type: "error", key: "nameLen" });
-    if (!emailRe.test(email)) return setMsg({ type: "error", key: "badEmail" });
-    if (!pwPolicyOk(regPw)) return setMsg({ type: "error", key: "pwPolicy" });
-    if (regPw !== regConfirm) return setMsg({ type: "error", key: "mismatch" });
+    if (!name) return err("fillAll", "regName");
+    if (!email) return err("fillAll", "regEmail");
+    if (!regPw) return err("fillAll", "regPassword");
+    if (!regConfirm) return err("fillAll", "regConfirm");
+    if (name.length < 2 || name.length > 60) return err("nameLen", "regName");
+    if (!emailRe.test(email)) return err("badEmail", "regEmail");
+    if (!pwPolicyOk(regPw)) return err("pwPolicy", "regPassword");
+    if (regPw !== regConfirm) return err("mismatch", "regConfirm");
+    if (!acceptTerms) return err("termsRequired", "regTerms");
 
     const { ok, status, data } = await api("/api/auth/register", {
       method: "POST",
-      body: { name, email, password: regPw },
+      body: { name, email, password: regPw, acceptTerms: true, marketingOptIn, lang },
     });
-    if (!ok) return setMsg({ type: "error", key: authErrorKey(status, data) });
+    if (!ok) {
+      const code = data?.error;
+      const field =
+        code === "exists" || code === "bad_email" ? "regEmail" : code?.startsWith?.("pw_") ? "regPassword" : code?.startsWith?.("name_") ? "regName" : undefined;
+      return err(code === "terms_required" ? "termsRequired" : authErrorKey(status, data), field);
+    }
 
-    setRegName(""); setRegEmail(""); setRegPw(""); setRegConfirm("");
+    setRegName(""); setRegEmail(""); setRegPw(""); setRegConfirm(""); setAcceptTerms(false); setMarketingOptIn(false);
     // ต้องยืนยันอีเมลก่อน → ไปหน้า login แล้วโชว์ลิงก์ยืนยัน (โหมดสาธิต)
     setView("login");
     setLoginEmail(email);
@@ -95,30 +142,39 @@ export default function AuthGate() {
   }
 
   // ---------- เข้าสู่ระบบ ----------
-  async function onLogin(e) {
+  function onLogin(e) {
     e.preventDefault();
+    return once(doLogin);
+  }
+  async function doLogin() {
     const email = loginEmail.trim().toLowerCase();
-    if (!email || !loginPw) return setMsg({ type: "error", key: "fillAll" });
+    if (!email) return err("fillAll", "loginEmail");
+    if (!loginPw) return err("fillAll", "loginPassword");
 
     const { ok, status, data } = await api("/api/auth/login", {
       method: "POST",
-      body: { email, password: loginPw },
+      // remember = ให้ backend ตั้ง cookie แบบอยู่ 30 วัน (ไม่ติ๊ก = หายเมื่อปิดเบราว์เซอร์)
+      body: { email, password: loginPw, remember: remember !== false },
     });
 
     if (!ok) {
       if (status === 403 && data && data.error === "email_not_verified") {
         return setMsg({ type: "error", key: "emailNotVerified", resendEmail: email });
       }
-      return setMsg({ type: "error", key: authErrorKey(status, data) });
+      if (data?.error === "account_suspended") return err("accountSuspended", undefined, { note: data.reason || "" });
+      return err(authErrorKey(status, data), data?.error === "invalid_credentials" ? "loginPassword" : undefined);
     }
 
     setLoginEmail(""); setLoginPw("");
     setMsg({ type: "ok", key: "welcome", vars: { name: data.user.name || data.user.email } });
-    setTimeout(() => finishAuth(data, remember), 400); // ให้ทันอ่านคำต้อนรับก่อนม่านเปิด
+    // ให้ทันอ่านคำต้อนรับก่อนม่านเปิด — ปุ่มยังล็อกไว้ระหว่างรอ
+    await new Promise((r) => setTimeout(r, 400));
+    finishAuth(data, remember);
   }
 
   // อีเมลยังไม่ยืนยัน → ส่งลิงก์อีกครั้ง
-  async function resendVerify(email) {
+  const resendVerify = (email) => once(() => doResend(email));
+  async function doResend(email) {
     const { data } = await api("/api/auth/resend-verify", { method: "POST", body: { email } });
     if (data && data.verifyToken) {
       setMsg({
@@ -133,10 +189,13 @@ export default function AuthGate() {
   }
 
   // ---------- ลืมรหัสผ่าน ----------
-  async function onForgot(e) {
+  function onForgot(e) {
     e.preventDefault();
+    return once(doForgot);
+  }
+  async function doForgot() {
     const email = forgotEmail.trim().toLowerCase();
-    if (!emailRe.test(email)) return setMsg({ type: "error", key: "badEmail" });
+    if (!emailRe.test(email)) return err("badEmail", "forgotEmail");
 
     const { status, data } = await api("/api/auth/request-reset", {
       method: "POST",
@@ -155,11 +214,14 @@ export default function AuthGate() {
     }
   }
 
-  async function onReset(e) {
+  function onReset(e) {
     e.preventDefault();
+    return once(doReset);
+  }
+  async function doReset() {
     if (!resetToken) return showView("login");
-    if (!pwPolicyOk(resetPw)) return setMsg({ type: "error", key: "pwPolicy" });
-    if (resetPw !== resetConfirm) return setMsg({ type: "error", key: "mismatch" });
+    if (!pwPolicyOk(resetPw)) return err("pwPolicy", "resetPassword");
+    if (resetPw !== resetConfirm) return err("mismatch", "resetConfirm");
 
     const { ok, status, data } = await api("/api/auth/reset", {
       method: "POST",
@@ -183,37 +245,18 @@ export default function AuthGate() {
   const isPanel = view === "forgot" || view === "reset";
 
   return (
-    <div className="fixed inset-0 z-50 flex animate-fade-in-md items-center justify-center overflow-y-auto bg-auth-bg px-4 py-6">
+    <div className="fixed inset-0 z-50 flex animate-fade-in-md items-start justify-center overflow-y-auto bg-auth-bg px-4 py-6 sm:items-center">
+      <Sky />
       <AuthAura />
 
-      <div className="relative z-[2] w-full max-w-[400px] animate-pop-in-slow overflow-hidden rounded-card border border-gold/35 bg-surface px-7 pb-[26px] pt-[34px] text-center shadow-auth-card">
+      <main className="relative z-[2] my-auto w-full max-w-[400px] animate-pop-in-slow overflow-hidden rounded-[28px] border border-white/20 bg-surface px-6 pb-[26px] pt-[34px] text-center shadow-auth-card sm:px-7">
         {/* เส้นทองด้านบนการ์ด */}
         <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-gold-line" />
 
-        <div
-          role="group"
-          aria-label="Language"
-          className="absolute right-4 top-4 inline-flex gap-[3px] rounded-full bg-cream p-1"
-        >
-          {["en", "th"].map((code) => (
-            <button
-              key={code}
-              type="button"
-              onClick={() => {
-                setLang(code);
-                setMsg(null);
-              }}
-              className={`rounded-full px-2.5 py-1 text-[.8rem] ${
-                lang === code ? "bg-gold text-white" : "text-ink-soft"
-              }`}
-            >
-              {code === "en" ? "EN" : "ไทย"}
-            </button>
-          ))}
-        </div>
+        <LangSwitch className="!absolute right-4 top-4 z-[3]" onChange={() => setMsg(null)} />
 
         <div className="mb-5">
-          <span className="relative mx-auto mb-2 flex h-16 w-16 animate-pulse-soft items-center justify-center rounded-full text-[2rem] text-gold">
+          <span aria-hidden="true" className="relative mx-auto mb-2 flex h-16 w-16 animate-pulse-soft items-center justify-center rounded-full text-[2rem] text-gold">
             <span
               aria-hidden="true"
               className="absolute -z-10 animate-halo rounded-full bg-halo"
@@ -225,12 +268,12 @@ export default function AuthGate() {
             />
             ✦
           </span>
-          <h2 className="mt-1.5 font-display text-[1.7rem] text-ink">Selene</h2>
+          <h1 className="mt-1.5 font-display text-[1.9rem] font-semibold tracking-[-0.03em] text-ink">Selene</h1>
           <p className="mt-1 text-[.95rem] text-ink-soft">{tt("subtitle")}</p>
         </div>
 
         {!isPanel && (
-          <div role="tablist" className="mb-5 inline-flex gap-1 rounded-full bg-cream p-[5px]">
+          <div role="group" aria-label={tt("subtitle")} className="mb-5 inline-flex gap-1 rounded-full bg-cream p-[5px]">
             {[
               { id: "login", label: tt("login") },
               { id: "register", label: tt("register") },
@@ -238,10 +281,10 @@ export default function AuthGate() {
               <button
                 key={tab.id}
                 type="button"
-                role="tab"
+                aria-pressed={view === tab.id}
                 onClick={() => showView(tab.id)}
-                className={`rounded-full px-6 py-2 text-[.98rem] transition-all duration-200 ${
-                  view === tab.id ? "bg-accent text-white shadow-accent" : "text-ink-soft"
+                className={`min-h-[40px] rounded-full px-6 py-2 text-[.98rem] transition-all duration-200 ${
+                  view === tab.id ? "bg-accent-grad text-white shadow-accent" : "text-ink-soft"
                 }`}
               >
                 {tab.label}
@@ -256,17 +299,17 @@ export default function AuthGate() {
             <div className={FIELD}>
               <label className={LABEL} htmlFor="loginEmail">{tt("email")}</label>
               <input
-                id="loginEmail" type="email" autoComplete="off" placeholder={tt("phEmail")}
-                className={INPUT} value={loginEmail}
-                onChange={(e) => setLoginEmail(e.target.value)}
+                id="loginEmail" name="email" type="email" inputMode="email" autoComplete="username" autoCapitalize="none" spellCheck={false}
+                placeholder={tt("phEmail")} className={INPUT} value={loginEmail}
+                onChange={(e) => setLoginEmail(e.target.value)} {...invalidProps("loginEmail")}
               />
             </div>
             <div className={FIELD}>
               <label className={LABEL} htmlFor="loginPassword">{tt("password")}</label>
-              <input
-                id="loginPassword" type="password" autoComplete="off" placeholder={tt("phPassword")}
+              <PasswordInput
+                lang={lang} id="loginPassword" name="password" autoComplete="current-password" placeholder={tt("phPassword")}
                 className={INPUT} value={loginPw}
-                onChange={(e) => setLoginPw(e.target.value)}
+                onChange={(e) => setLoginPw(e.target.value)} {...invalidProps("loginPassword")}
               />
             </div>
 
@@ -281,11 +324,13 @@ export default function AuthGate() {
               <span>{tt("remember")}</span>
             </label>
 
-            <button type="submit" className={SUBMIT}>{tt("loginBtn")}</button>
+            <button type="submit" className={SUBMIT} disabled={busy} aria-busy={busy}>
+              {busy ? tt("loggingIn") : tt("loginBtn")}
+            </button>
             <button
               type="button"
               onClick={() => showView("forgot")}
-              className="-mt-1 self-end px-0.5 pt-0 text-[.82rem] text-ink-soft underline hover:text-accent-deep"
+              className="-mt-1 min-h-[36px] self-end px-0.5 pt-0 text-[.82rem] text-ink-soft underline hover:text-accent-deep"
             >
               {tt("forgotLink")}
             </button>
@@ -293,39 +338,63 @@ export default function AuthGate() {
         )}
 
         {/* ---------- ลงทะเบียน ---------- */}
-        {view === "register" && (
+        {view === "register" && config.signupsOpen === false && (
+          <p role="status" className="rounded-[14px] border border-gold/60 bg-gold/10 px-4 py-3 text-[.92rem] leading-relaxed text-ink">
+            {tt("signupsClosed")}
+          </p>
+        )}
+        {view === "register" && config.signupsOpen !== false && (
           <form className="flex flex-col gap-3 text-left" onSubmit={onRegister} noValidate>
             <div className={FIELD}>
               <label className={LABEL} htmlFor="regName">{tt("name")}</label>
               <input
-                id="regName" type="text" autoComplete="off" placeholder={tt("phName")}
-                className={INPUT} value={regName} onChange={(e) => setRegName(e.target.value)}
+                id="regName" name="name" type="text" autoComplete="name" placeholder={tt("phName")}
+                className={INPUT} value={regName} onChange={(e) => setRegName(e.target.value)} {...invalidProps("regName")}
               />
             </div>
             <div className={FIELD}>
               <label className={LABEL} htmlFor="regEmail">{tt("email")}</label>
               <input
-                id="regEmail" type="email" autoComplete="off" placeholder={tt("phEmail")}
-                className={INPUT} value={regEmail} onChange={(e) => setRegEmail(e.target.value)}
+                id="regEmail" name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false}
+                placeholder={tt("phEmail")} className={INPUT} value={regEmail} onChange={(e) => setRegEmail(e.target.value)} {...invalidProps("regEmail")}
               />
             </div>
             <div className={FIELD}>
               <label className={LABEL} htmlFor="regPassword">{tt("password")}</label>
-              <input
-                id="regPassword" type="password" autoComplete="new-password" placeholder={tt("pwHint")}
+              <PasswordInput
+                lang={lang} id="regPassword" name="new-password" autoComplete="new-password" placeholder={tt("pwHint")}
                 className={INPUT} value={regPw} onChange={(e) => setRegPw(e.target.value)}
+                {...invalidProps("regPassword")}
+                aria-describedby={`reg-rules${msg?.field === "regPassword" ? " " + MSG_ID : ""}`}
               />
+              <PasswordHints id="reg-rules" value={regPw} lang={lang} />
             </div>
             <div className={FIELD}>
               <label className={LABEL} htmlFor="regConfirm">{tt("confirm")}</label>
-              <input
-                id="regConfirm" type="password" autoComplete="new-password" placeholder={tt("phRepeat")}
-                className={INPUT} value={regConfirm} onChange={(e) => setRegConfirm(e.target.value)}
+              <PasswordInput
+                lang={lang} id="regConfirm" name="confirm-password" autoComplete="new-password" placeholder={tt("phRepeat")}
+                className={INPUT} value={regConfirm} onChange={(e) => setRegConfirm(e.target.value)} {...invalidProps("regConfirm")}
               />
             </div>
-            <button type="submit" className={SUBMIT}>{tt("regBtn")}</button>
+            <label className="flex items-start gap-2 pl-1 text-[.84rem] leading-snug text-ink">
+              <input id="regTerms" type="checkbox" className="mt-[3px] h-4 w-4 flex-none accent-[#d2366a]" checked={acceptTerms} onChange={(e) => setAcceptTerms(e.target.checked)} {...invalidProps("regTerms")} />
+              <span>
+                {tt("acceptPrefix")}{" "}
+                <button type="button" onClick={() => setLegalDoc("terms")} className="text-accent-deep underline underline-offset-2">{tt("termsLink")}</button>{" "}
+                {tt("and")}{" "}
+                <button type="button" onClick={() => setLegalDoc("privacy")} className="text-accent-deep underline underline-offset-2">{tt("privacyLink")}</button>
+              </span>
+            </label>
+            <label className="flex items-start gap-2 pl-1 text-[.84rem] leading-snug text-ink-soft">
+              <input type="checkbox" className="mt-[3px] h-4 w-4 flex-none accent-[#d2366a]" checked={marketingOptIn} onChange={(e) => setMarketingOptIn(e.target.checked)} />
+              <span>{tt("marketingOpt")}</span>
+            </label>
+            <button type="submit" className={SUBMIT} disabled={busy} aria-busy={busy}>
+              {busy ? tt("creating") : tt("regBtn")}
+            </button>
           </form>
         )}
+        {legalDoc && <LegalModal doc={legalDoc} onClose={() => setLegalDoc(null)} />}
 
         {/* ---------- ลืมรหัสผ่าน: ขอลิงก์รีเซ็ต ---------- */}
         {view === "forgot" && (
@@ -335,11 +404,14 @@ export default function AuthGate() {
             <div className={FIELD}>
               <label className={LABEL} htmlFor="forgotEmail">{tt("email")}</label>
               <input
-                id="forgotEmail" type="email" autoComplete="off" placeholder={tt("phEmail")}
-                className={INPUT} value={forgotEmail} onChange={(e) => setForgotEmail(e.target.value)}
+                id="forgotEmail" name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false}
+                placeholder={tt("phEmail")} className={INPUT} value={forgotEmail} onChange={(e) => setForgotEmail(e.target.value)}
+                {...invalidProps("forgotEmail")}
               />
             </div>
-            <button type="submit" className={SUBMIT}>{tt("sendReset")}</button>
+            <button type="submit" className={SUBMIT} disabled={busy} aria-busy={busy}>
+              {busy ? tt("sending") : tt("sendReset")}
+            </button>
             <button type="button" className={BACK} onClick={() => showView("login")}>
               {tt("backToLogin")}
             </button>
@@ -352,19 +424,25 @@ export default function AuthGate() {
             <p className="text-center font-display text-[1.15rem] text-ink">{tt("resetHeading")}</p>
             <div className={FIELD}>
               <label className={LABEL} htmlFor="resetPassword">{tt("newPassword")}</label>
-              <input
-                id="resetPassword" type="password" autoComplete="new-password" placeholder={tt("pwHint")}
+              <PasswordInput
+                lang={lang} id="resetPassword" name="new-password" autoComplete="new-password" placeholder={tt("pwHint")}
                 className={INPUT} value={resetPw} onChange={(e) => setResetPw(e.target.value)}
+                {...invalidProps("resetPassword")}
+                aria-describedby={`reset-rules${msg?.field === "resetPassword" ? " " + MSG_ID : ""}`}
               />
+              <PasswordHints id="reset-rules" value={resetPw} lang={lang} />
             </div>
             <div className={FIELD}>
               <label className={LABEL} htmlFor="resetConfirm">{tt("confirmNewPassword")}</label>
-              <input
-                id="resetConfirm" type="password" autoComplete="new-password" placeholder={tt("phRepeat")}
+              <PasswordInput
+                lang={lang} id="resetConfirm" name="confirm-password" autoComplete="new-password" placeholder={tt("phRepeat")}
                 className={INPUT} value={resetConfirm} onChange={(e) => setResetConfirm(e.target.value)}
+                {...invalidProps("resetConfirm")}
               />
             </div>
-            <button type="submit" className={SUBMIT}>{tt("doReset")}</button>
+            <button type="submit" className={SUBMIT} disabled={busy} aria-busy={busy}>
+              {busy ? tt("saving") : tt("doReset")}
+            </button>
             <button type="button" className={BACK} onClick={() => showView("login")}>
               {tt("backToLogin")}
             </button>
@@ -373,9 +451,10 @@ export default function AuthGate() {
 
         {/* ---------- ข้อความแจ้งผล ---------- */}
         <div
-          aria-live="polite"
+          id={MSG_ID}
+          role={msg?.type === "error" ? "alert" : "status"}
           className={`mb-1 mt-3 min-h-[18px] text-[.86rem] leading-[1.4] ${
-            msg?.type === "error" ? "text-[#c98a8a]" : "text-[#7ba05b]"
+            msg?.type === "error" ? "text-rev" : "text-ok"
           }`}
         >
           {msg?.noteKey ? (
@@ -395,13 +474,22 @@ export default function AuthGate() {
               <button
                 type="button"
                 onClick={() => resendVerify(msg.resendEmail)}
-                className="font-semibold text-accent-deep underline"
+                disabled={busy}
+                className="font-semibold text-accent-deep underline disabled:opacity-60"
               >
                 {tt("resendVerify")}
               </button>
             </>
           ) : msg ? (
-            tt(msg.key, msg.vars)
+            <>
+              {tt(msg.key, msg.vars)}
+              {msg.note && (
+                <>
+                  <br />
+                  {tt("suspendedReason", { reason: msg.note })}
+                </>
+              )}
+            </>
           ) : null}
         </div>
 
@@ -446,7 +534,7 @@ export default function AuthGate() {
         )}
 
         <p className="mt-[18px] text-[.76rem] leading-[1.5] text-ink-soft">{tt("foot")}</p>
-      </div>
+      </main>
     </div>
   );
 }

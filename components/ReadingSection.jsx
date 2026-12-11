@@ -1,6 +1,6 @@
 "use client";
 
-/* ส่วนดูดวงด้วยไพ่ (ทาโร่ / ไพ่ป๊อก)
+/* ส่วนดูดวงด้วยไพ่ป๊อก (เมนูไพ่ทาโร่ถูกแทนด้วย "แชทกับ AI" แล้ว — สำรับทาโร่ยังอยู่ใน lib/tarotDeck.js)
    กดสับไพ่ → อนิเมชันสับ → กางเป็นพัดให้เลือกเอง → ไพ่ที่เลือกบินมาพลิกบนกระดาน */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -8,9 +8,12 @@ import AiSection from "./AiSection";
 import FanPicker from "./FanPicker";
 import ReadingCard from "./ReadingCard";
 import { useApp } from "@/context/AppContext";
+import { useWallet } from "@/context/WalletContext";
+import TokenShort from "./ui/TokenShort";
 import { trackEvent } from "@/lib/api";
 import { POKER_DECK } from "@/lib/pokerDeck";
 import { SPREAD_LABELS, TAROT_DECK } from "@/lib/tarotDeck";
+import { tr } from "@/lib/i18n";
 
 const DECKS = { tarot: TAROT_DECK, poker: POKER_DECK };
 
@@ -26,6 +29,7 @@ function shuffle(arr) {
 
 export default function ReadingSection() {
   const { lang, t, deck } = useApp();
+  const { charge } = useWallet();
 
   const [mode, setMode] = useState(1);            // จำนวนไพ่ที่จะเปิด
   const [phase, setPhase] = useState("idle");     // idle | shuffle | fan | closing
@@ -33,33 +37,66 @@ export default function ReadingSection() {
   const [taken, setTaken] = useState(new Set());  // ใบที่ถูกหยิบไปแล้ว
   const [picks, setPicks] = useState([]);         // ไพ่ที่เลือก + ตั้ง/กลับหัว
   const [drawId, setDrawId] = useState(0);        // เปลี่ยนค่า = เริ่มรอบใหม่ (ล้างกล่อง AI)
+  const [noTokens, setNoTokens] = useState(false); // โทเคนไม่พอ (เกิดได้เมื่อเปิดระบบคิดเงินแล้ว)
+  const [isCharging, setCharging] = useState(false);
 
   const pickerRef = useRef(null);
   const boardRef = useRef(null);
+  const charging = useRef(false); // กันกด "สับไพ่" รัว ๆ แล้วโดนหักโทเคนหลายครั้ง
+  const timers = useRef([]);
+
+  // setTimeout ที่ถูกล้างเมื่อเริ่มรอบใหม่/ออกจากหน้า (ไม่ไปเปลี่ยน state หลังคอมโพเนนต์หายไป)
+  const later = useCallback((fn, ms) => {
+    const id = setTimeout(() => {
+      timers.current = timers.current.filter((x) => x !== id);
+      fn();
+    }, ms);
+    timers.current.push(id);
+  }, []);
+  const clearTimers = useCallback(() => {
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+  }, []);
+  useEffect(() => clearTimers, [clearTimers]);
 
   const reset = useCallback(() => {
+    clearTimers();
     setPhase("idle");
     setPile([]);
     setTaken(new Set());
     setPicks([]);
     setDrawId((n) => n + 1);
-  }, []);
+  }, [clearTimers]);
 
   // เปลี่ยนสำรับแล้วเริ่มใหม่
   useEffect(() => {
     reset();
   }, [deck, reset]);
 
-  // กดปุ่ม "สับไพ่" → โชว์อนิเมชันสับไพ่ แล้ววางกองให้เลือกเอง
-  function startPick() {
-    if (phase === "shuffle") return;
+  // กดปุ่ม "สับไพ่" → หักโทเคน แล้วโชว์อนิเมชันสับไพ่ ก่อนวางกองให้เลือกเอง
+  async function startPick() {
+    if (phase === "shuffle" || charging.current) return;
+
+    // คิดเงินตรงนี้ เพราะเป็นจุดที่ผู้ใช้ตัดสินใจดูดวงรอบใหม่
+    const action = (deck === "poker" ? "poker" : "tarot") + mode;
+    charging.current = true;
+    setCharging(true);
+    const ok = await charge(action);
+    charging.current = false;
+    setCharging(false);
+    if (!ok) {
+      setNoTokens(true);
+      return;
+    }
+    setNoTokens(false);
+
     reset();
     setPile(shuffle(DECKS[deck]));
     setPhase("shuffle");
     requestAnimationFrame(() =>
       pickerRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" })
     );
-    setTimeout(() => setPhase("fan"), 780);
+    later(() => setPhase("fan"), 780);
   }
 
   // ผู้ใช้แตะเลือกไพ่หนึ่งใบจากกอง → ย้ายมาที่กระดานแล้วพลิกเผยความหมาย
@@ -75,11 +112,8 @@ export default function ReadingSection() {
     if (next.length >= mode) {
       trackEvent(deck); // เก็บสถิติการดูดวง
       setPhase("closing");
-      setTimeout(() => setPhase("idle"), 560);
-      setTimeout(
-        () => boardRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }),
-        160
-      );
+      later(() => setPhase("idle"), 560);
+      later(() => boardRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 160);
     }
   }
 
@@ -99,12 +133,12 @@ export default function ReadingSection() {
     hint = t.pickRemaining.replace("{n}", mode - picks.length);
   }
 
-  const labels = SPREAD_LABELS[mode][lang];
+  const labels = tr(SPREAD_LABELS[mode], lang);
 
   return (
     <>
       <section className="mx-auto mb-2.5 mt-[30px] max-w-[480px] px-5">
-        <div role="tablist" aria-label="Choose your reading" className="inline-flex gap-1 rounded-full bg-card-bg p-1.5 shadow-deck">
+        <div role="group" aria-label={t.modeChooserAria} className="inline-flex gap-1 rounded-full bg-card-bg p-1.5 shadow-deck">
           {[
             { value: 1, label: t.mode1 },
             { value: 3, label: t.mode3 },
@@ -112,10 +146,10 @@ export default function ReadingSection() {
             <button
               key={m.value}
               type="button"
-              role="tab"
+              aria-pressed={mode === m.value}
               onClick={() => changeMode(m.value)}
-              className={`rounded-full px-[22px] py-2.5 text-base transition-all duration-[250ms] ${
-                mode === m.value ? "bg-accent text-white shadow-accent" : "text-ink-soft"
+              className={`min-h-[44px] rounded-full px-[22px] py-2.5 text-base transition-all duration-[250ms] ${
+                mode === m.value ? "bg-accent-grad text-white shadow-accent" : "text-ink-soft"
               }`}
             >
               {m.label}
@@ -123,12 +157,15 @@ export default function ReadingSection() {
           ))}
         </div>
 
-        <p className="my-4 text-[.92rem] text-ink-soft">{hint}</p>
+        <p className="my-4 text-[.92rem] text-ink-soft" aria-live="polite">{hint}</p>
+
+        {noTokens && <TokenShort className="mb-3.5" />}
 
         <button
           type="button"
           onClick={startPick}
-          disabled={phase === "shuffle"}
+          disabled={phase === "shuffle" || isCharging}
+          aria-busy={isCharging}
           className={`rounded-full bg-accent-grad px-[42px] py-3.5 font-display text-[1.25rem] text-white shadow-accent-lg [transition:transform_.15s_ease,box-shadow_.2s_ease] enabled:hover:-translate-y-0.5 enabled:hover:shadow-accent-xl enabled:active:translate-y-0 enabled:active:scale-[.97] ${
             phase === "shuffle" ? "animate-wiggle" : ""
           }`}
@@ -143,7 +180,6 @@ export default function ReadingSection() {
 
       <section
         ref={boardRef}
-        aria-live="polite"
         className="mx-auto flex max-w-board flex-wrap items-start justify-center gap-[22px] px-5 pb-[60px] pt-[34px]"
       >
         {picks.map((item, i) => (
