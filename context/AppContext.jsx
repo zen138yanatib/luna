@@ -5,12 +5,13 @@
    ทุกค่าจำไว้ใน localStorage ด้วยคีย์ชุดเดิมของเวอร์ชัน vanilla
    ===================================================================== */
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { STORE } from "@/lib/config";
 import { paintTheme, resolveTheme, timeOfDay, transitionTheme } from "@/lib/theme";
 import { AI_MODELS, DEFAULT_AI_MODEL, UI_TEXT } from "@/lib/uiText";
 import { LANG_META, isLang, normLang } from "@/lib/i18n";
+import { ensureLang, onLangPack } from "@/lib/i18nRuntime";
 
 const AppContext = createContext(null);
 
@@ -22,12 +23,19 @@ export function AppProvider({ children }) {
   const [tod, setTod] = useState("day");                 // ช่วงเวลาของวัน: dawn | day | dusk | night
   const [deck, setDeck] = useState("chat"); // chat | poker | birthday | phone | prayer | market
   const [aiModel, setModelState] = useState(DEFAULT_AI_MODEL);
+  // คำแปลจีน/ญี่ปุ่นโหลดแยก (lib/i18nRuntime.js) — เพิ่มตัวนับเมื่อมีคำแปลเติมเข้ามา ให้ทุกหน้าวาดใหม่
+  const [packVersion, bumpPack] = useReducer((n) => n + 1, 0);
+  const langReq = useRef(0); // กดเปลี่ยนภาษาเร็ว ๆ หลายครั้ง → ใช้ครั้งล่าสุดเท่านั้น
+  useEffect(() => onLangPack(bumpPack), []);
 
   // อ่านค่าที่จำไว้หลัง mount (localStorage ไม่มีตอน render ฝั่ง server)
   useEffect(() => {
     // THEME_SCRIPT ใน layout ตั้ง <html lang> จาก localStorage ไว้แล้วก่อนวาดหน้า — อ่านจากตรงนั้น
     const savedLang = document.documentElement.dataset.lang;
-    if (isLang(savedLang)) setLangState(savedLang);
+    if (isLang(savedLang)) {
+      const req = ++langReq.current;
+      ensureLang(savedLang).then(() => req === langReq.current && setLangState(savedLang));
+    }
 
     // ธีมถูกตั้งบน <html> ไปแล้วโดยสคริปต์ใน layout (กันหน้าจอกระพริบ)
     const savedTheme = localStorage.getItem(STORE.theme);
@@ -42,10 +50,12 @@ export function AppProvider({ children }) {
 
   const setLang = useCallback((value) => {
     const next = normLang(value);
-    setLangState(next);
     localStorage.setItem(STORE.lang, next);
     document.documentElement.dataset.lang = next;
     document.documentElement.lang = LANG_META[next].html;
+    // รอคำแปลของภาษานั้นให้พร้อมก่อนค่อยสลับ (ไม่มีจังหวะที่เห็นภาษาอังกฤษแวบขึ้นมา)
+    const req = ++langReq.current;
+    ensureLang(next).then(() => req === langReq.current && setLangState(next));
   }, []);
 
   /* เลือกธีม: "light" | "dark" | "auto" — ส่ง origin ({x, y}) มาด้วยถ้าอยากได้วงแสงขยายจากจุดนั้น */
@@ -89,7 +99,8 @@ export function AppProvider({ children }) {
 
   const value = useMemo(
     () => ({ lang, setLang, theme, themePref, setTheme, tod, deck, setDeck, aiModel, setAiModel, t: UI_TEXT[lang] }),
-    [lang, setLang, theme, themePref, setTheme, tod, deck, aiModel, setAiModel]
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- packVersion: วาดใหม่เมื่อคำแปลที่โหลดทีหลังมาถึง
+    [lang, setLang, theme, themePref, setTheme, tod, deck, aiModel, setAiModel, packVersion]
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

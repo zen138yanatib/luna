@@ -18,6 +18,7 @@ import {
   logoutRequest,
   setAccess,
   tryRefresh,
+  lastRefreshFailure,
 } from "@/lib/api";
 
 const AuthContext = createContext(null);
@@ -86,7 +87,24 @@ export function AuthProvider({ children }) {
       }
       const data = await tryRefresh();
       if (data && data.user) setUser(data.user);
-      else clearTokens();
+      else if (lastRefreshFailure() === "network") {
+        // ออฟไลน์/เซิร์ฟเวอร์ไม่ตอบตอนเปิดแอป: ห้ามล้าง session (ไม่งั้นต้องล็อกอินใหม่ทั้งที่ cookie ยังใช้ได้)
+        // บอกผู้ใช้ แล้วลองใหม่เองเมื่อกลับมาออนไลน์
+        setBoot((b) => ({ ...b, msg: { key: "offlineRetry", type: "error" } }));
+        const retry = async () => {
+          const again = await tryRefresh();
+          if (again && again.user) {
+            window.removeEventListener("online", retry);
+            setBoot((b) => ({ ...b, msg: null }));
+            setUser(again.user);
+          } else if (lastRefreshFailure() !== "network") {
+            window.removeEventListener("online", retry);
+            clearTokens();
+            setBoot((b) => ({ ...b, msg: null }));
+          }
+        };
+        window.addEventListener("online", retry);
+      } else clearTokens();
       setReady(true);
     })();
   }, []);

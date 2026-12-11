@@ -2,6 +2,7 @@
 
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { buildPacks } from "./scripts/i18n-packs.mjs";
 
 /* =====================================================================
    Security headers ของหน้าเว็บ
@@ -57,6 +58,9 @@ const securityHeaders = [
 const appVersion =
   process.env.NEXT_PUBLIC_APP_VERSION || JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")).version;
 
+// แพ็กภาษาจีน/ญี่ปุ่น (lib/langpacks/) สร้างใหม่ทุกครั้งที่ build/dev จากไฟล์ข้อความต้นฉบับ
+await buildPacks(fileURLToPath(new URL(".", import.meta.url)));
+
 const nextConfig = {
   reactStrictMode: true,
   // build สำหรับ Docker: .next/standalone มี server.js + node_modules เท่าที่ใช้จริง (ดู Dockerfile)
@@ -66,6 +70,18 @@ const nextConfig = {
   poweredByHeader: false, // ไม่บอกว่าใช้ Next.js (ลดข้อมูลให้ผู้โจมตี)
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
+  },
+  // production ฝั่งเบราว์เซอร์: ตัดคำแปล zh/ja ออกจาก bundle หลัก แล้วโหลดเฉพาะตอนผู้ใช้เลือกภาษานั้น
+  // (ฝั่ง server และตอนพัฒนาไม่ตัด — ไฟล์ข้อความครบทุกภาษาเหมือนเดิม) · ตรวจผลด้วย node scripts/i18n-packs-verify.mjs
+  webpack(config, { dev, isServer }) {
+    if (!dev && !isServer) {
+      config.module.rules.push({
+        test: /[\\/]lib[\\/][^\\/]+\.js$/,
+        enforce: "pre",
+        use: [{ loader: fileURLToPath(new URL("./scripts/i18n-strip-loader.cjs", import.meta.url)) }],
+      });
+    }
+    return config;
   },
 };
 

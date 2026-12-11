@@ -33,3 +33,6 @@ Thumbs.db
 # deploy — ค่าลับของ production และไฟล์สำรองข้อมูล (มีข้อมูลผู้ใช้ทั้งหมด)
 deploy/*.env
 /backups/
+
+# แพ็กภาษาจีน/ญี่ปุ่น — สร้างอัตโนมัติตอน build/dev (scripts/i18n-packs.mjs)
+lib/langpacks/
