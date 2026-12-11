@@ -1,4 +1,7 @@
 import { Anuphan, Inter, Inter_Tight } from "next/font/google";
+import { headers } from "next/headers";
+import { LANG_META, isLang } from "@/lib/i18n";
+import { siteUrl } from "@/lib/publicMarket";
 import "./globals.css";
 
 // ฟอนต์ sans สมัยใหม่: หัวข้อ = Inter Tight, เนื้อหา = Inter
@@ -19,9 +22,24 @@ const thai = Anuphan({
   variable: "--font-thai",
 });
 
+// คำอธิบายสองภาษา (อังกฤษ + ไทย) — หน้าแรกไม่ได้ผูกกับภาษาเดียว ภาษาจริงเลือกตอนเปิดแอป
+const SITE_DESCRIPTION =
+  "Moonlit fortunes — AI tarot, playing cards, birth-date readings, prayers and a market of lucky things. · ดูดวงไพ่ทาโรต์ ไพ่ป๊อก ดวงวันเกิด บทสวด และตลาดของมงคล";
+
 export const metadata = {
+  metadataBase: new URL(siteUrl()),
   title: "✦ Selene ✦",
-  description: "Moonlit fortunes — tarot, playing cards and birth-date readings.",
+  description: SITE_DESCRIPTION,
+  applicationName: "Selene",
+  alternates: { canonical: "/" },
+  // รูป OG มาจาก app/opengraph-image.jsx (Next ใส่ og:image / twitter:image ให้เอง)
+  openGraph: { type: "website", siteName: "Selene", title: "Selene", description: SITE_DESCRIPTION, url: "/" },
+  twitter: { card: "summary_large_image", title: "Selene", description: SITE_DESCRIPTION },
+  // ติดตั้งลงหน้าจอโฮมของ iPhone/iPad: เปิดเต็มจอ แถบสถานะโปร่งใสทับพื้นหลังแอป
+  appleWebApp: { capable: true, title: "Selene", statusBarStyle: "black-translucent" },
+  // Next 15 ใส่แค่ mobile-web-app-capable — iOS รุ่นก่อน 16.4 ยังต้องใช้ชื่อ apple- เดิม
+  other: { "apple-mobile-web-app-capable": "yes" },
+  formatDetection: { telephone: false },
 };
 
 // ให้แถบเบราว์เซอร์บนมือถือเข้าธีม และรองรับจอที่มีรอยบาก
@@ -46,6 +64,8 @@ try {
   var dark = p === 'dark' || (p !== 'light' && tod === 'night');
   if (dark) document.documentElement.classList.add('dark');
   // ภาษา: ที่เคยเลือกไว้ → ไม่งั้นเดาจากเบราว์เซอร์ (ตรรกะเดียวกับ detectLang ใน lib/i18n.js)
+  // หน้าสาธารณะ (/shop, /product) server เลือกภาษาไว้แล้ว (data-page-lang) — ไม่ทับ
+  if (document.documentElement.hasAttribute('data-page-lang')) throw 0;
   var l = localStorage.getItem('tarot_lang');
   if (!/^(th|en|zh|ja)$/.test(l || '')) {
     l = 'th';
@@ -60,10 +80,15 @@ try {
 } catch (e) {}
 `;
 
-export default function RootLayout({ children }) {
+export default async function RootLayout({ children }) {
+  // หน้าสาธารณะ: middleware.js ส่งภาษาที่เลือกมาทาง header → ตั้ง <html lang> ตั้งแต่ฝั่ง server
+  const pageLang = (await headers()).get("x-selene-page-lang");
+  const fixedLang = isLang(pageLang) ? pageLang : null;
   return (
     <html
-      lang="th"
+      lang={fixedLang ? LANG_META[fixedLang].html : "th"}
+      data-page-lang={fixedLang || undefined}
+      data-lang={fixedLang || undefined}
       suppressHydrationWarning
       className={`${display.variable} ${body.variable} ${thai.variable}`}
     >

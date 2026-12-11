@@ -165,6 +165,22 @@ NEXT_PUBLIC_API_BASE=https://api.example.com
 
 อย่าลืมตั้ง `CORS_ORIGIN` ใน `backend/.env` ให้ตรงกับโดเมนของ frontend ด้วย
 
+ตัวแปรอื่นของ frontend (ดูตัวอย่างใน `.env.example` ที่ราก)
+
+| ตัวแปร | ใช้ทำอะไร |
+|---|---|
+| `NEXT_PUBLIC_SITE_URL` | โดเมนจริงของหน้าเว็บ เช่น `https://selene.example.com` — ใช้ทำ canonical, OpenGraph, `robots.txt`, `sitemap.xml` (ไม่ตั้ง = `http://localhost:3000`) |
+| `API_INTERNAL_BASE` | (ไม่บังคับ) ที่อยู่ backend ที่ **server ของ Next** เรียกตอนเรนเดอร์หน้าร้าน/สินค้าสาธารณะ เช่น `http://backend:8787` ในเครือข่ายภายใน — ไม่ตั้ง = ใช้ `NEXT_PUBLIC_API_BASE` |
+
+### หน้าสาธารณะ + แอปที่ติดตั้งได้ (PWA)
+
+- `/shop/<slug>` และ `/product/<id>` — หน้าร้าน/สินค้าที่แชร์ลิงก์ได้ ไม่ต้องล็อกอิน (เรนเดอร์ฝั่ง server, มีรูปพรีวิว OpenGraph)
+  ภาษาเลือกจาก `?lang=th|en|zh|ja` หรือ `Accept-Language` · ปุ่ม "เปิดใน Selene" พาเข้าแอป (ล็อกอินก่อน แล้วเปิดสินค้านั้น)
+  ข้อมูลมาจาก `GET /api/market/public/*` — เฉพาะร้านที่อนุมัติ + สินค้าที่เปิดขาย, จำกัดความถี่ต่อ IP (`MARKET_PUBLIC_RATE_MAX` ใน `backend/.env`, ค่าเริ่มต้น 300/นาที)
+- ลิงก์ตรงเข้าส่วนต่าง ๆ ของแอป: `/?section=chat|poker|birthday|phone|prayer|market`, `/?product=<id>`, `/?shop=<slug>`
+- service worker (`public/sw.js`) ลงทะเบียนเฉพาะ `npm run build && npm start` (ไม่ทำงานตอน `npm run dev`) —
+  ไม่แคช `/api/*` หรือคำขอที่มี Authorization เด็ดขาด · ไอคอนแอปอยู่ที่ `public/icons/` (สร้างจาก `app/icon.svg`)
+
 ---
 
 ## 6. แก้ปัญหาที่เจอบ่อย
