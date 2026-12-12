@@ -95,6 +95,50 @@ jobs:
           path: e2e/artifacts/
           retention-days: 7
 
+  # สร้าง Docker image จริงทั้ง stack แล้วเปิดดูว่าใช้งานได้ (เครื่องนักพัฒนาอาจไม่มี Docker — ให้ CI ตรวจแทน)
+  # DOMAIN=localhost → Caddy ออกใบรับรองภายในของตัวเอง (ไม่ขอ Let's Encrypt) จึงทดสอบ HTTPS ผ่าน Caddy ได้ครบเส้นทาง
+  docker:
+    name: Docker stack (build + smoke test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare CI-only secrets (random, thrown away after the job)
+        run: |
+          {
+            echo "DOMAIN=localhost"
+            echo "ACME_EMAIL=ci@example.com"
+            echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)"
+            echo "INTERNAL_API_KEY=$(openssl rand -hex 32)"
+            echo "APP_VERSION=ci-${GITHUB_SHA::7}"
+          } > .env
+          cp deploy/backend.env.example deploy/backend.env
+          sed -i "s|^JWT_SECRET=.*|JWT_SECRET=$(openssl rand -hex 48)|" deploy/backend.env
+          echo "MFA_ENC_KEY=$(openssl rand -hex 32)" >> deploy/backend.env
+      - name: Validate compose file
+        run: docker compose config --quiet
+      - name: Build images
+        run: docker compose build
+      - name: Start stack
+        run: docker compose up -d --wait --wait-timeout 180
+      - name: Smoke test through Caddy (HTTPS)
+        run: |
+          set -e
+          curl -kfsS --retry 10 --retry-delay 3 --retry-all-errors https://localhost/api/health | tee /dev/stderr | grep -q '"ok":true'
+          curl -kfsS https://localhost/api/config > /dev/null
+          curl -kfsS -o /dev/null -w "frontend %{http_code}\n" https://localhost/
+          curl -kfsS https://localhost/robots.txt > /dev/null
+          # หัวความปลอดภัยต้องมาถึงผู้ใช้จริง
+          curl -kfsS -D - -o /dev/null https://localhost/ | grep -qi "content-security-policy"
+          curl -kfsS -D - -o /dev/null https://localhost/api/health | grep -qi "strict-transport-security"
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --no-color --tail=200
+      - name: Stop stack
+        if: always()
+        run: docker compose down -v
+
   audit:
     name: npm audit (advisory)
     runs-on: ubuntu-latest
