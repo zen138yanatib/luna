@@ -7,9 +7,23 @@ import { APP, PNG, openPage, closeBrowser, loginUI, makeUser, gotoSection, axe, 
 const COMMENT = "Beautiful stone, arrived well packed.";
 const REPLY = "Thank you so much for your kind words!";
 let S, buyer, order;
+const TITLE = `Review Stone ${Date.now().toString(36)}`;
+
+// เปิดหน้าสินค้าในแอปแบบผู้ใช้จริง: ค้นหา → กดการ์ด
+async function openProduct(page) {
+  await gotoSection(page, "market");
+  const browse = page.getByRole("button", { name: /^browse$/i }).first();
+  if (await browse.count()) await browse.click();
+  await page.getByRole("searchbox").fill(TITLE);
+  const card = page.getByText(TITLE).first();
+  await card.waitFor({ timeout: 10_000 });
+  await card.click();
+}
 
 before(async () => {
   S = await seedShop();
+  const ren = await call("PUT", `/api/market/seller/products/${S.product.id}`, { token: S.seller.token, body: { title: TITLE } });
+  assert.equal(ren.status, 200, JSON.stringify(ren.data));
   buyer = await makeUser("Rin Reviewer", "reviewer");
   await call("POST", "/api/admin/wallet/grant", { token: S.admin, body: { email: buyer.email, tokens: 100, note: "e2e" } });
   await call("POST", "/api/market/cart/items", { token: buyer.token, body: { productId: S.product.id, qty: 1 } });
@@ -52,7 +66,7 @@ test("ผู้ซื้อเขียนรีวิวจากหน้า�
   await page.getByText(COMMENT).first().waitFor();
 
   // หน้าสินค้าในแอป: สรุปคะแนน 5.0 + รีวิวพร้อมรูป ชื่อปิดบัง
-  await page.goto(`${APP}/?product=${encodeURIComponent(S.product.id)}`);
+  await openProduct(page);
   const reviews = page.locator("[data-product-reviews]");
   await reviews.waitFor({ timeout: 15_000 });
   await reviews.locator("[data-review-summary]").waitFor();
@@ -64,8 +78,8 @@ test("ผู้ซื้อเขียนรีวิวจากหน้า�
   assert.deepEqual(await axe(page, { include: "[data-product-reviews]" }), []);
 
   // การ์ดในแคตตาล็อกมีดาว
-  await gotoSection(page, "market");
-  await page.getByRole("searchbox").fill("Rose Quartz");
+  await page.getByRole("button", { name: /^back$/i }).first().click();
+  await page.getByRole("searchbox").fill(TITLE);
   const card = page.locator("[data-card-rating]").first();
   await card.waitFor({ timeout: 10_000 });
   assert.match((await card.getAttribute("aria-label")) || "", /5\.0 out of 5 from 1 review/);
@@ -102,7 +116,7 @@ test("ผู้ขายตอบรีวิวจากแดชบอร์�
   await list.getByText(REPLY).waitFor({ timeout: 10_000 });
   assert.deepEqual(await axe(page, { include: "[data-seller-reviews]" }), []);
 
-  await page.goto(`${APP}/?product=${encodeURIComponent(S.product.id)}`);
+  await openProduct(page);
   const reviews = page.locator("[data-product-reviews]");
   await reviews.getByText(REPLY).waitFor({ timeout: 15_000 });
   await reviews.getByText(/reply from the shop/i).waitFor();
