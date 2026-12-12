@@ -61,6 +61,7 @@ const PhoneSection = lazySection(LAZY.phone);
 const PrayerSection = lazySection(LAZY.prayer);
 const MarketSection = lazySection(LAZY.market);
 const SettingsModal = dynamic(LAZY.settings, { ssr: false });
+const HistoryHost = dynamic(() => import("./history/HistoryHost"), { ssr: false });
 const WalletModal = dynamic(LAZY.wallet, { ssr: false });
 const DeckParticles = dynamic(() => LAZY.deckFx().then((m) => m.DeckParticles), { ssr: false });
 const DeckWash = dynamic(() => LAZY.deckFx().then((m) => m.DeckWash), { ssr: false });
@@ -234,6 +235,7 @@ export default function Selene() {
 
       {settingsOpen && <SettingsModal focus={settingsOpen === "mfa" ? "mfa" : null} onClose={() => setSettingsOpen(false)} />}
       {walletOpen && <WalletModal onClose={closeWallet} />}
+      {!maintenance && <HistoryHost />}
       {adminOpen && isAdmin && (
         <AdminConsole
           onClose={() => setAdminOpen(false)}

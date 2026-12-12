@@ -7,7 +7,7 @@
 //  POST /api/me/delete          { password, confirm: "DELETE", forfeitBalance? } — ลบบัญชี
 //
 // การลบบัญชี = "ทำให้ระบุตัวตนไม่ได้" (pseudonymize) ไม่ใช่ลบทิ้งทั้งหมด:
-//   • ลบ: ชื่อ รหัสผ่าน ที่อยู่ ตะกร้า token การเข้าสู่ระบบ ที่อยู่จัดส่งในออเดอร์เก่า
+//   • ลบ: ชื่อ รหัสผ่าน ที่อยู่ ตะกร้า token การเข้าสู่ระบบ ที่อยู่จัดส่งในออเดอร์เก่า ประวัติการดูดวง/บันทึก
 //   • เก็บไว้ภายใต้ id สุ่ม: ประวัติการเงิน/ออเดอร์ (กฎหมายบัญชีและภาษีกำหนดให้เก็บ)
 //   ⚠ ระยะเวลาเก็บและถ้อยคำนโยบาย ควรให้ผู้เชี่ยวชาญกฎหมายตรวจก่อนเปิดใช้จริง
 // =====================================================================
@@ -19,6 +19,7 @@ import * as R from "../pg/repo.js";
 import { auth } from "./auth.js";
 import { verifyPassword, publicUser } from "../auth.js";
 import { LANGS } from "../validate.js";
+import { exportEntries } from "../history.js";
 
 export const TERMS_VERSION = "2026-11-06";
 export const PRIVACY_VERSION = "2026-11-06";
@@ -55,6 +56,7 @@ export function createPrivacyRouter() {
       disputes: await q(`select order_id, reason, detail, status, created_at from disputes where opened_by = $1`),
       reports: await q(`select product_id, reason, detail, status, created_at from reports where reporter_email = $1`),
       activity: await q(`select type, model, feature, ts from events where email = $1 order by ts`),
+      history: await exportEntries(db, e), // ประวัติการดูดวง + บันทึกส่วนตัว
       shop: shop ? R.fromRow("shops", shop) : null,
     };
     const stamp = new Date().toISOString().slice(0, 10);
@@ -124,6 +126,7 @@ export function createPrivacyRouter() {
       await t.q(`update orders set shipping = null, note = '' where buyer_email = $1`, [alias]);
       await t.q(`update shops set payout_info = null where owner_email = $1`, [alias]);
       await t.q(`update payouts set payout_info = null where shop_id in (select id from shops where owner_email = $1)`, [alias]);
+      await t.q(`delete from reading_history where email = $1`, [u.email]); // ประวัติการดูดวง/บันทึก = ข้อมูลส่วนตัวล้วน ไม่ต้องเก็บ (cascade ก็ลบ — เขียนชัด ๆ ไว้)
       await t.q(`delete from users where email = $1`, [u.email]); // cascade: refresh/auth tokens, ที่อยู่, ตะกร้า
       await R.audit(t, alias, "account.delete", alias, {}, "aud_" + randomBytes(8).toString("hex"));
     });

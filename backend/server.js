@@ -7,6 +7,7 @@
 //  AI:        /api/ai/*            (ด้านล่าง) · AI ในตลาดอยู่ที่ src/market/ai.js
 //  market:    /api/market/*        src/market/routes.js
 //  admin:     /api/admin/*         src/routes/admin.js
+//  history:   /api/history*        src/routes/history.js
 //  ค่าตั้งระบบที่แก้ได้ขณะรัน (เปิด/ปิด AI, ตลาด, ระบบเงิน, ประกาศ, ปิดปรับปรุง) — src/settings.js
 // =====================================================================
 
@@ -26,6 +27,7 @@ import { hashPassword, verifyToken } from "./src/auth.js";
 import { allowedOrigins, isProd, listenHost, parseTrustProxy, seedAdminEnabled } from "./src/security.js";
 import { auth, requireAdmin, createAuthRouter, findUser, setAuthHooks, sendVerifyFor } from "./src/routes/auth.js";
 import { createPrivacyRouter } from "./src/routes/privacy.js";
+import { createHistoryRouter } from "./src/routes/history.js";
 import { sendMail, demoLinks, mailMode } from "./src/mail/mailer.js";
 import { render } from "./src/mail/templates.js";
 import { createWalletRouter, chargeAction, refundCharge } from "./src/routes/wallet.js";
@@ -142,6 +144,7 @@ setAuthHooks({
 app.use("/api/auth", createAuthRouter());
 app.use("/api/auth/oauth", (await import("./src/routes/oauth.js")).createOAuthRouter()); // Google / Facebook / LINE
 app.use("/api", createPrivacyRouter());
+app.use("/api", createHistoryRouter()); // ประวัติการดูดวง + บันทึก (src/routes/history.js)
 app.use("/api", createWalletRouter());
 app.use("/api/payments", createPaymentsRouter());
 app.use("/api/client-errors", createClientErrorRouter());

@@ -10,6 +10,8 @@ import AiSection from "./AiSection";
 import FanPicker from "./FanPicker";
 import ReadingCard, { CARD_RATIO, buzz } from "./ReadingCard";
 import CardBack from "./cards/CardBack";
+import { SavedToHistory } from "./history/HistoryHost";
+import { ShareButton } from "./share/ShareSheet";
 import { reducedMotion } from "./fx/motion";
 import { colorOf } from "./shell/navItems";
 import { Button, Card, Chip, Segmented } from "./ui/kit";
@@ -17,6 +19,7 @@ import TokenShort from "./ui/TokenShort";
 import { useApp } from "@/context/AppContext";
 import { useWallet } from "@/context/WalletContext";
 import { trackEvent } from "@/lib/api";
+import { readingData, saveHistory, updateHistory } from "@/lib/historyApi";
 import { CARDS_TEXT } from "@/lib/cardsText";
 import { POKER_DECK } from "@/lib/pokerDeck";
 import { SPREAD_LABELS, TAROT_DECK } from "@/lib/tarotDeck";
@@ -108,6 +111,8 @@ export default function ReadingSection() {
   const [touch, setTouch] = useState(false);      // จอสัมผัส → คำแนะนำแบบ "ปัด/แตะ"
   const [seen, setSeen] = useState(0);            // มือถือ: ใบที่ปัดไปถึงแล้ว (เปิดเมื่อเห็น)
   const [slide, setSlide] = useState(0);
+  const [historyId, setHistoryId] = useState(null); // แถวในประวัติของรอบนี้ (บันทึกอัตโนมัติเมื่อเปิดไพ่ครบ)
+  const [aiText, setAiText] = useState("");
 
   const stageRef = useRef(null);
   const shuffleBtn = useRef(null);
@@ -117,6 +122,8 @@ export default function ReadingSection() {
   const timers = useRef([]);
   const flightSeq = useRef(0);
   const pickCount = useRef(0); // นับใบที่เลือกทันที (กันแตะรัว ๆ ก่อน state อัปเดต)
+  const savedDraw = useRef(-1); // รอบที่บันทึกลงประวัติแล้ว (กันบันทึกซ้ำ)
+  const historyRef = useRef({ draw: -1, id: null, ai: "" });
 
   // setTimeout ที่ถูกล้างเมื่อเริ่มรอบใหม่/ออกจากหน้า (ไม่ไปเปลี่ยน state หลังคอมโพเนนต์หายไป)
   const later = useCallback((fn, ms) => {
@@ -154,6 +161,8 @@ export default function ReadingSection() {
     setFlights([]);
     setSeen(0);
     setSlide(0);
+    setHistoryId(null);
+    setAiText("");
     setDrawId((n) => n + 1);
   }, [clearTimers]);
 
@@ -235,6 +244,28 @@ export default function ReadingSection() {
       });
     }, rm ? 0 : 620);
   }, [phase, picks.length, landed, mode, later]);
+
+  // เปิดไพ่ครบแล้ว → บันทึกลงประวัติ (ครั้งเดียวต่อรอบ) · คำทำนาย AI ที่ได้ก่อนบันทึกเสร็จถูกแนบไปด้วย
+  useEffect(() => {
+    if (phase !== "done" || picks.length < mode || savedDraw.current === drawId) return;
+    savedDraw.current = drawId;
+    historyRef.current = { draw: drawId, id: null, ai: "" };
+    saveHistory({ type: deck === "poker" ? "poker" : "tarot", data: readingData(picks), lang }).then((item) => {
+      const h = historyRef.current;
+      if (!item || h.draw !== drawId) return;
+      h.id = item.id;
+      setHistoryId(item.id);
+      if (h.ai) updateHistory(item.id, { aiText: h.ai });
+    });
+  }, [phase, picks, mode, drawId, deck, lang]);
+
+  function onAiDone(text) {
+    setAiText(text);
+    const h = historyRef.current;
+    if (h.draw !== drawId) return;
+    h.ai = text;
+    if (h.id) updateHistory(h.id, { aiText: text });
+  }
 
   function changeMode(next) {
     if (next === mode) return;
@@ -394,12 +425,17 @@ export default function ReadingSection() {
               key={drawId}
               picks={picks}
               deck={deck}
+              onDone={onAiDone}
               extra={
-                <Button variant="secondary" size="lg" icon={RotateCcw} onClick={startOver} data-reset="">
-                  {c.reset}
-                </Button>
+                <>
+                  <ShareButton size="lg" getEntry={() => ({ type: deck === "poker" ? "poker" : "tarot", data: readingData(picks), aiText })} />
+                  <Button variant="secondary" size="lg" icon={RotateCcw} onClick={startOver} data-reset="">
+                    {c.reset}
+                  </Button>
+                </>
               }
             />
+            <SavedToHistory id={historyId} className="mt-4" />
           </section>
         )}
       </div>

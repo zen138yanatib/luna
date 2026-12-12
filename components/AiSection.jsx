@@ -146,7 +146,8 @@ export function aiErrorText(lang, err) {
   return errorText(lang, { status: err?.status ?? 0, data: { error: err?.code || "unknown" } });
 }
 
-export default function AiSection({ picks, deck, extra = null }) {
+// onDone(text) — เรียกเมื่อได้คำทำนายครบ (หน้าดูไพ่ใช้แนบคำทำนายเข้าประวัติ)
+export default function AiSection({ picks, deck, extra = null, onDone }) {
   const { lang, t, setDeck } = useApp();
   const { refresh, wallet } = useWallet();
   const { config } = useConfig();
@@ -204,6 +205,7 @@ export default function AiSection({ picks, deck, extra = null }) {
       if (reply.trim()) {
         setStatus("done");
         setAnnounce(reply);
+        onDone?.(reply);
       } else {
         const msg = aiErrorText(lang, { status: 500, code: "ai_empty" });
         setStatus("error");
