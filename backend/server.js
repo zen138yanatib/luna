@@ -254,6 +254,8 @@ app.post("/api/ai/interpret", auth, aiLimit, wrap(async (req, res) => {
   if (!prompt || typeof prompt !== "string" || prompt.length > 8000) return res.status(400).json({ error: "bad_prompt" });
   // perk: "dailyCard" = AI อ่านไพ่ประจำวัน (สมาชิกฟรีวันละครั้ง — ตรวจสิทธิ์ฝั่ง server ใน chargeAction)
   const perk = req.body?.perk === "dailyCard" ? "dailyCard" : undefined;
+  // สิทธิ์ฟรีใช้ได้กับคำขอไพ่ประจำวันสั้น ๆ เท่านั้น (ของจริงยาว ~400 ตัวอักษร) — กันเอาสิทธิ์ฟรีไปถามเรื่องยาวอื่น
+  if (perk && (prompt.length > 800 || !/card of the day/i.test(prompt))) return res.status(400).json({ error: "bad_prompt" });
   await runAi(req, res, { feature: "reading", action: "ai", system: SYSTEM_PROMPT, prompt, maxTokens: MAX_OUTPUT.reading, perk });
 }));
 

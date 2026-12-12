@@ -51,16 +51,16 @@ async function call(method, path, { token, body, cookie, headers = {} } = {}) {
   if (token) h.Authorization = `Bearer ${token}`;
   if (cookie) h.Cookie = cookie;
   const res = await fetch(BASE + path, { method, headers: h, body: body !== undefined ? JSON.stringify(body) : undefined });
-  return { status: res.status, data: await res.json().catch(() => null), rt: cookieOf(res, "selene_rt") };
+  return { status: res.status, data: await res.json().catch(() => null), rt: cookieOf(res, "selene_rt"), bind: cookieOf(res, "selene_oauth") };
 }
 
 // เริ่ม → หน้าผู้ให้บริการ (อนุมัติทันที) → callback · คืนผลจาก fragment + cookie ที่ได้
 // hook(stage, ctx) ให้เทสต์แทรกการโจมตีระหว่างทางได้
-async function oauth(p, profile, { tamper, startPath, hook, deny } = {}) {
+async function oauth(p, profile, { tamper, startPath, hook, deny, cookie } = {}) {
   fake.next = { profile, tamper, deny };
-  const start = await fetch(BASE + (startPath || `/api/auth/oauth/${p}/start?remember=1&lang=en`), { redirect: "manual" });
+  const start = await fetch(BASE + (startPath || `/api/auth/oauth/${p}/start?remember=1&lang=en`), { redirect: "manual", headers: cookie ? { Cookie: cookie } : {} });
   assert.equal(start.status, 302);
-  const bind = cookieOf(start, "selene_oauth");
+  const bind = cookieOf(start, "selene_oauth") || cookie || "";
   const authUrl = new URL(start.headers.get("location"));
   const auth = await fetch(authUrl, { redirect: "manual" });
   let cb = auth.headers.get("location");
@@ -81,7 +81,7 @@ async function passwordUser(email, extra = {}) {
 async function signUp(p, profile, opts) {
   const r = await oauth(p, profile, opts);
   assert.equal(r.oauth, "consent", JSON.stringify(r));
-  const c = await call("POST", "/api/auth/oauth/complete", { body: { ticket: r.ticket, acceptTerms: true, lang: "en" } });
+  const c = await call("POST", "/api/auth/oauth/complete", { cookie: r.bind, body: { ticket: r.ticket, acceptTerms: true, lang: "en" } });
   assert.equal(c.status, 200, JSON.stringify(c.data));
   return c;
 }
@@ -195,16 +195,16 @@ test("สมัครใหม่ด้วย Google (อีเมลยืน�
   const r = await oauth("google", { sub: "g-new-1", email: "New.User@Gmail.com", name: "นิว ยูสเซอร์" });
   assert.equal(r.oauth, "consent");
   assert.equal(r.rt, "", "ยังไม่ออก session ก่อนยอมรับข้อกำหนด");
-  const no = await call("POST", "/api/auth/oauth/complete", { body: { ticket: r.ticket } });
+  const no = await call("POST", "/api/auth/oauth/complete", { cookie: r.bind, body: { ticket: r.ticket } });
   assert.deepEqual([no.status, no.data.error], [400, "terms_required"]);
-  const c = await call("POST", "/api/auth/oauth/complete", { body: { ticket: r.ticket, acceptTerms: true, marketingOptIn: true, lang: "th" } });
+  const c = await call("POST", "/api/auth/oauth/complete", { cookie: r.bind, body: { ticket: r.ticket, acceptTerms: true, marketingOptIn: true, lang: "th" } });
   assert.equal(c.status, 200);
   assert.ok(c.data.accessToken && c.rt);
   assert.deepEqual([c.data.user.email, c.data.user.role, c.data.user.provider, c.data.user.hasPassword, c.data.user.lang], ["new.user@gmail.com", "user", "google", false, "th"]);
   const consents = await db.q(`select kind, granted from consents where email = $1 order by kind`, ["new.user@gmail.com"]);
   assert.deepEqual(consents.map((x) => `${x.kind}:${x.granted}`), ["marketing:true", "privacy:true", "terms:true"]);
   // ตั๋วสมัครใช้ได้ครั้งเดียว
-  assert.equal((await call("POST", "/api/auth/oauth/complete", { body: { ticket: r.ticket, acceptTerms: true } })).data.error, "oauth_expired");
+  assert.equal((await call("POST", "/api/auth/oauth/complete", { cookie: r.bind, body: { ticket: r.ticket, acceptTerms: true } })).data.error, "oauth_expired");
 
   const again = await oauth("google", { sub: "g-new-1", email: "new.user@gmail.com", name: "x" });
   assert.equal(again.oauth, "ok");
@@ -325,7 +325,7 @@ test("ผูกจากหน้าตั้งค่า: ต้องใส่
   const it = await call("POST", "/api/auth/oauth/line/intent", { token, headers: H, body: { intent: "link", password: PW } });
   assert.equal(it.status, 200);
   assert.match(it.data.path, /^\/api\/auth\/oauth\/line\/start\?ticket=/);
-  const linked = await oauth("line", { sub: "U-settings", name: "S" }, { startPath: it.data.path });
+  const linked = await oauth("line", { sub: "U-settings", name: "S" }, { startPath: it.data.path, cookie: it.bind });
   assert.deepEqual([linked.oauth, linked.provider], ["linked", "line"]);
   assert.equal(linked.rt, "", "ผูกบัญชีไม่เปลี่ยน session");
   // ticket ใช้ได้ครั้งเดียว
@@ -339,7 +339,7 @@ test("ผูกจากหน้าตั้งค่า: ต้องใส่
 
   // ตัวตน Google ที่เป็นของบัญชีอื่นอยู่แล้ว
   const it2 = await call("POST", "/api/auth/oauth/google/intent", { token, headers: H, body: { intent: "link", password: PW } });
-  const taken = await oauth("google", { sub: "g-new-1", email: "new.user@gmail.com" }, { startPath: it2.data.path });
+  const taken = await oauth("google", { sub: "g-new-1", email: "new.user@gmail.com" }, { startPath: it2.data.path, cookie: it2.bind });
   assert.equal(taken.code, "oauth_already_linked");
 
   // มีรหัสผ่าน → ยกเลิกผูกบัญชีสุดท้ายได้
@@ -359,12 +359,12 @@ test("บัญชีที่ไม่มีรหัสผ่าน: ยกเ
   assert.equal((await call("POST", "/api/auth/oauth/set-password", { token, headers: H, body: { newPassword: "NewPass123", ticket: "nope" } })).data.error, "reauth_required");
   // ยืนยันซ้ำด้วยบัญชี LINE คนละคน → ไม่ผ่าน
   const it0 = await call("POST", "/api/auth/oauth/line/intent", { token, headers: H, body: { intent: "reauth" } });
-  const wrong = await oauth("line", { sub: "U-someone-else" }, { startPath: it0.data.path });
+  const wrong = await oauth("line", { sub: "U-someone-else" }, { startPath: it0.data.path, cookie: it0.bind });
   assert.equal(wrong.code, "oauth_reauth_mismatch");
   assert.equal(new URL(wrong.authUrl).searchParams.get("max_age"), "0", "ขอให้ผู้ให้บริการถามรหัสใหม่");
 
   const it = await call("POST", "/api/auth/oauth/line/intent", { token, headers: H, body: { intent: "reauth" } });
-  const re = await oauth("line", { sub: "U-only" }, { startPath: it.data.path });
+  const re = await oauth("line", { sub: "U-only" }, { startPath: it.data.path, cookie: it.bind });
   assert.equal(re.oauth, "reauth");
   const weak = await call("POST", "/api/auth/oauth/set-password", { token, headers: H, body: { newPassword: "short", ticket: re.ticket } });
   assert.equal(weak.data.error, "pw_short");
@@ -398,4 +398,30 @@ test("ลบบัญชี (cascade) ลบตัวตนที่ผูกไ
   await db.q(`delete from users where email = $1`, [s.data.user.email]);
   assert.equal((await db.q(`select 1 from oauth_identities where provider_user_id = 'g-gone'`)).length, 0);
   void makeUser;
+});
+
+// ======================================================================
+test("กัน CSRF: ลิงก์สมัคร/ลิงก์ผูกบัญชีของคนอื่นใช้ในเบราว์เซอร์เราไม่ได้", async () => {
+  // 1) ผู้โจมตีล็อกอินผู้ให้บริการจนถึงขั้นยอมรับข้อกำหนด แล้วส่ง ticket ให้เหยื่อกด → เบราว์เซอร์เหยื่อไม่มี cookie ผูก flow
+  const r = await oauth("google", { sub: "g-csrf-1", email: "attacker.csrf@gmail.com", email_verified: true });
+  assert.equal(r.oauth, "consent");
+  const victim = await call("POST", "/api/auth/oauth/complete", { body: { ticket: r.ticket, acceptTerms: true } });
+  assert.equal(victim.status, 400);
+  assert.equal(victim.data.error, "oauth_expired");
+  assert.equal(victim.rt, "", "เหยื่อต้องไม่ได้ session ของบัญชีผู้โจมตี");
+  // cookie ของเบราว์เซอร์อื่นก็ไม่ผ่าน
+  const r2 = await oauth("google", { sub: "g-csrf-2", email: "attacker.csrf2@gmail.com", email_verified: true });
+  const other = await oauth("google", { sub: "g-csrf-3", email: "someone.else@gmail.com", email_verified: true });
+  assert.equal((await call("POST", "/api/auth/oauth/complete", { cookie: other.bind === r2.bind ? "selene_oauth=" + "x".repeat(40) : other.bind, body: { ticket: r2.ticket, acceptTerms: true } })).status, 400);
+
+  // 2) ผู้โจมตีขอลิงก์ผูกบัญชีของตัวเอง แล้วส่งให้เหยื่อเปิด → ไม่มี cookie จาก /intent = ไม่เริ่ม flow
+  await passwordUser("attacker.link@x.com");
+  const token = (await call("POST", "/api/auth/login", { body: { email: "attacker.link@x.com", password: PW } })).data.accessToken;
+  const it = await call("POST", "/api/auth/oauth/google/intent", { token, headers: H, body: { intent: "link", password: PW } });
+  assert.equal(it.status, 200);
+  assert.ok(it.bind, "/intent ต้องตั้ง cookie ผูกเบราว์เซอร์");
+  const opened = await fetch(BASE + it.data.path, { redirect: "manual" });
+  assert.equal(opened.status, 302);
+  assert.equal(fragment(opened.headers.get("location")).code, "oauth_expired");
+  assert.deepEqual(await identities("attacker.link@x.com"), []);
 });

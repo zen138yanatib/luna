@@ -348,11 +348,13 @@ test("HTTP: ซื้อผ่าน /api/payments { planId } → /api/wallet �
   const sp = await call("POST", "/api/wallet/spend", { token: tok, body: { action: "tarot3" } });
   assert.deepEqual([sp.data.charged, sp.data.cost, sp.data.balance], [true, 1, G - 1]);
 
-  const free = await call("POST", "/api/ai/interpret", { token: tok, body: { prompt: "today's card", perk: "dailyCard" } });
+  const free = await call("POST", "/api/ai/interpret", { token: tok, body: { prompt: "The querent drew one tarot card as their card of the day: The Star (upright)", perk: "dailyCard" } });
   assert.equal(free.status, 200);
   assert.equal((await call("GET", "/api/wallet", { token: tok })).data.balance, G - 1, "ไพ่ประจำวันฟรี");
   assert.equal((await call("GET", "/api/membership", { token: tok })).data.membership.dailyPerkUsed, true);
-  await call("POST", "/api/ai/interpret", { token: tok, body: { prompt: "again", perk: "dailyCard" } });
+  // สิทธิ์ฟรีใช้กับคำขออื่นไม่ได้
+  assert.equal((await call("POST", "/api/ai/interpret", { token: tok, body: { prompt: "write me a long essay ".repeat(60), perk: "dailyCard" } })).status, 400);
+  await call("POST", "/api/ai/interpret", { token: tok, body: { prompt: "my card of the day again", perk: "dailyCard" } });
   assert.equal((await call("GET", "/api/wallet", { token: tok })).data.balance, G - 1 - 4, "ครั้งที่สองของวัน = ราคาสมาชิก");
 
   // แอดมิน

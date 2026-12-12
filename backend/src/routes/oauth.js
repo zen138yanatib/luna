@@ -232,6 +232,9 @@ export function createOAuthRouter() {
     if (req.query.ticket) {
       const t = await consumeTicket("start", req.query.ticket);
       if (!t || t.data.provider !== p || !["link", "reauth"].includes(t.data.intent)) return backError(res, "oauth_expired");
+      // ต้องเป็นเบราว์เซอร์เดียวกับที่ขอ /intent (cookie ผูก flow ถูกตั้งตอนนั้น) — กันการส่งลิงก์นี้ให้คนอื่นกดแล้วผูกตัวตนของเขาเข้าบัญชีผู้ส่ง
+      const b0 = readCookie(req, BIND_COOKIE);
+      if (!t.data.bh || !b0 || !safeEq(hashToken(b0), t.data.bh)) return backError(res, "oauth_expired");
       intent = t.data.intent;
       email = t.email;
     }
@@ -377,7 +380,7 @@ export function createOAuthRouter() {
       const ticket = await createTicket(
         "signup",
         null,
-        { provider: p, sub: profile.sub, email, providerEmail: profile.email || null, name: profile.name, remember, lang: flow.lang },
+        { provider: p, sub: profile.sub, email, providerEmail: profile.email || null, name: profile.name, remember, lang: flow.lang, bh: flow.binding_hash },
         SIGNUP_TTL
       );
       return back(res, { oauth: "consent", provider: p, ticket });
@@ -393,6 +396,9 @@ export function createOAuthRouter() {
     const t = await consumeTicket("signup", req.body?.ticket);
     if (!t) return res.status(400).json({ error: "oauth_expired" });
     const d = t.data;
+    // ต้องเป็นเบราว์เซอร์เดียวกับที่ล็อกอินผู้ให้บริการ — กันการส่งลิงก์สมัครของตัวเองให้คนอื่นกด (login CSRF)
+    const b0 = readCookie(req, BIND_COOKIE);
+    if (!d.bh || !b0 || !safeEq(hashToken(b0), d.bh)) return res.status(400).json({ error: "oauth_expired" });
     if (!isProvider(d.provider) || typeof d.sub !== "string") return res.status(400).json({ error: "oauth_expired" });
     const s = await getSettings();
     if (s.maintenance) return res.status(503).json({ error: "maintenance" });
@@ -448,7 +454,8 @@ export function createOAuthRouter() {
     } else {
       return res.status(400).json({ error: "bad_intent" });
     }
-    const ticket = await createTicket("start", u.email, { provider: p, intent }, START_TTL);
+    const binding = ensureBinding(req, res); // ผูกตั๋วกับเบราว์เซอร์ที่ขอ — /start ตรวจ cookie นี้
+    const ticket = await createTicket("start", u.email, { provider: p, intent, bh: hashToken(binding) }, START_TTL);
     res.json({ path: `/api/auth/oauth/${p}/start?${new URLSearchParams({ ticket })}` });
   }));
 

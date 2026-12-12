@@ -20,6 +20,9 @@ import { auth } from "./auth.js";
 import { verifyPassword, publicUser } from "../auth.js";
 import { LANGS } from "../validate.js";
 import { exportEntries } from "../history.js";
+
+// a***@gmail.com — แสดงข้อมูลของคนอื่นแบบไม่เต็ม
+const maskEmail = (m) => { const [n, d] = String(m || "").split("@"); return d ? `${n.slice(0, 1)}***@${d}` : "***"; };
 import { exportChat, deleteChatData } from "../chatMemory.js";
 
 export const TERMS_VERSION = "2026-12-12";
@@ -52,7 +55,15 @@ export function createPrivacyRouter() {
       orders: await q(`select id, shop_id, status, subtotal, shipping_fee, shipping, note, created_at from orders where buyer_email = $1 order by created_at`),
       payments: await q(`select id, method, package_id, amount_satang, tokens, status, created_at, paid_at from payments where email = $1 order by created_at`),
       ledger: await q(`select id, ts, type, status, tokens, order_id, data from ledger where email = $1 order by ts`),
-      reviews: await q(`select order_id, rating, comment, created_at from reviews where buyer_email = $1`),
+      reviews: await q(`select order_id, product_id, rating, comment, photos, status, seller_reply, created_at, edited_at from reviews where buyer_email = $1 order by created_at`),
+      reviewReports: await q(`select review_id, reason, detail, status, created_at from review_reports where reporter_email = $1 order by created_at`),
+      linkedAccounts: await q(`select provider, provider_email, display_name, created_at, last_used_at from oauth_identities where email = $1 order by created_at`),
+      notifications: await q(`select lang, tz, daily, daily_time, holy, holy_eve, orders, created_at from push_subscriptions where email = $1`),
+      membership: await db.one(`select plan_id, started_at, expires_at, grants_left, next_grant_at from memberships where email = $1`, [e]),
+      membershipEvents: await q(`select kind, plan_id, days, tokens, amount_satang, reason, expires_before, expires_after, at from membership_events where email = $1 order by at`),
+      // การชวนเพื่อน: ฝั่งเราเป็นผู้ชวน → อีเมลเพื่อนแสดงแบบปิดบางส่วน (ข้อมูลของคนอื่น)
+      referralsMade: (await q(`select referee_email, status, referrer_tokens, created_at, rewarded_at from referrals where referrer_email = $1 order by created_at`)).map(({ referee_email, ...r }) => ({ friend: maskEmail(referee_email), ...r })),
+      referredBy: await db.one(`select status, referee_tokens, created_at, rewarded_at from referrals where referee_email = $1`, [e]),
       returns: await q(`select order_id, type, status, reason, detail, amount, created_at from returns where buyer_email = $1`),
       disputes: await q(`select order_id, reason, detail, status, created_at from disputes where opened_by = $1`),
       reports: await q(`select product_id, reason, detail, status, created_at from reports where reporter_email = $1`),
@@ -121,10 +132,19 @@ export function createPrivacyRouter() {
         ["payouts", "requested_by"],
         ["audit", "actor"],
         ["consents", "email"],
+        ["membership_events", "email"],
+        ["review_reports", "reporter_email"],
+        ["review_uploads", "email"],
+        ["audit", "target"],
       ];
       await deleteChatData(t, u.email); // บทสนทนา/ความจำของแชท = ข้อมูลส่วนตัว ลบทิ้งทั้งหมด (ไม่ย้ายไปนามแฝง)
       for (const [table, col] of move) await t.q(`update ${table} set ${col} = $2 where ${col} = $1`, [u.email, alias]);
       await t.q(`update events set email = $2, name = null where email = $1`, [u.email, alias]);
+      // อีเมลในรายละเอียดบันทึกตรวจสอบ (เช่น referrer/referee ของการชวนเพื่อน) → นามแฝง (แทนเฉพาะค่าที่ตรงทั้งสตริง)
+      await t.q(
+        `update audit set detail = replace(detail::text, $1, $2)::jsonb where detail::text like '%' || $1 || '%'`,
+        [JSON.stringify(u.email), JSON.stringify(alias)]
+      );
       // ที่อยู่จัดส่งในออเดอร์เก่า = ข้อมูลส่วนบุคคล → ลบ (ออเดอร์ทั้งหมดปิดแล้ว ไม่ต้องใช้ส่งของ)
       await t.q(`update orders set shipping = null, note = '' where buyer_email = $1`, [alias]);
       await t.q(`update shops set payout_info = null where owner_email = $1`, [alias]);
