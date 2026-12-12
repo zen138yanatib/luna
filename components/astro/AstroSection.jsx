@@ -42,7 +42,7 @@ export default function AstroSection() {
     <section className="relative z-[1] mx-auto w-full max-w-[1080px] px-5 pb-12 text-left sm:px-8 motion-safe:animate-fade-in-lg" data-astro={tab}>
       <div className="mb-5">
         <Segmented
-          className="!flex w-full sm:!inline-flex sm:w-auto [&>button]:flex-1 [&>button]:justify-center [&>button]:px-2 sm:[&>button]:px-4"
+          className="!flex w-full sm:!inline-flex sm:w-auto [&>button]:min-w-0 [&>button]:flex-1 [&>button]:justify-center [&>button]:px-2 sm:[&>button]:px-4 max-sm:[&>button>svg]:hidden"
           label={t.tabsAria}
           value={tab}
           onChange={pick}

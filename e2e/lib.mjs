@@ -105,7 +105,7 @@ export async function loginUI(page, email, password = PW) {
 }
 
 // ทุกหมวดของแอป (ตรงกับ components/shell/navItems.js → DECKS)
-export const SECTIONS = ["today", "tarot", "poker", "chat", "birthday", "phone", "prayer", "market"];
+export const SECTIONS = ["today", "tarot", "poker", "chat", "astro", "birthday", "phone", "prayer", "market"];
 
 // ไปหมวดนั้นผ่านเมนูจริง (แถบข้าง / แถบล่าง / แผ่น "เพิ่มเติม" / ตัวเลือกทาโรต์–ไพ่ป๊อก) แล้วรอหน้าโหลด
 export async function gotoSection(page, id) {
