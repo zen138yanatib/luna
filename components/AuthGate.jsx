@@ -4,6 +4,9 @@
    AuthGate — หน้ากั้นก่อนเข้าใช้งาน: เข้าสู่ระบบ / ลงทะเบียน / ลืมรหัสผ่าน / ตั้งรหัสใหม่
    เปิด 2FA ไว้ → หลังรหัสผ่านถูก backend ตอบ { mfaRequired, mfaToken } (ยังไม่ออก token)
    → ขั้นที่สอง (view "mfa"): รหัส 6 หลักจากแอป หรือรหัสกู้คืน → POST /api/auth/login/mfa
+   เข้าสู่ระบบด้วย Google/Facebook/LINE (OAuthButtons) → กลับมาที่ #oauth=… (AuthContext อ่านให้)
+   • บัญชีใหม่ → view "oauthConsent": ยอมรับข้อกำหนดก่อน → POST /api/auth/oauth/complete
+   • เปิด 2FA → view "mfa" พร้อม mfaToken จาก backend (ขั้นตอนเดียวกับล็อกอินด้วยรหัสผ่าน)
    ===================================================================== */
 
 import { useEffect, useRef, useState } from "react";
@@ -23,6 +26,8 @@ import { api } from "@/lib/api";
 import { AUTH_TEXT, authErrorKey, emailRe, pwPolicyOk } from "@/lib/authText";
 import { CHROME_TEXT } from "@/lib/chromeText";
 import LangSwitch from "./LangSwitch";
+import OAuthButtons from "./OAuthButtons";
+import { OAUTH_TEXT, oauthErrorText } from "@/lib/oauthText";
 import { track } from "@/lib/analytics";
 
 const FIELD = "flex flex-col gap-1.5";
@@ -44,25 +49,6 @@ function MoonMark({ size = 44, moonSize = 32 }) {
   );
 }
 
-// โลโก้ Google / Facebook (สีของแบรนด์ — ไม่ใช่ไอคอนตกแต่ง)
-function GoogleMark() {
-  return (
-    <svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true" className="flex-none">
-      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
-      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
-      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.28-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
-      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
-    </svg>
-  );
-}
-function FacebookMark() {
-  return (
-    <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" className="flex-none">
-      <path fill="#1877F2" d="M24 12c0-6.627-5.373-12-12-12S0 5.373 0 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874V12h3.328l-.532 3.469h-2.796v8.385C19.612 22.954 24 17.99 24 12z" />
-    </svg>
-  );
-}
-
 export default function AuthGate() {
   const { lang } = useApp();
   const { boot, finishAuth } = useAuth();
@@ -70,12 +56,13 @@ export default function AuthGate() {
   const ct = CHROME_TEXT[lang];
 
   const tt = (key, vars) => {
-    let s = AUTH_TEXT[lang][key] ?? AUTH_TEXT.en[key] ?? key;
+    const ot = OAUTH_TEXT[lang] || OAUTH_TEXT.en;
+    let s = AUTH_TEXT[lang][key] ?? AUTH_TEXT.en[key] ?? oauthErrorText(lang, key) ?? (typeof ot[key] === "string" ? ot[key] : key);
     if (vars) for (const k in vars) s = s.split(`{${k}}`).join(vars[k]);
     return s;
   };
 
-  const [view, setView] = useState("login"); // login | register | forgot | reset | mfa
+  const [view, setView] = useState("login"); // login | register | forgot | reset | mfa | oauthConsent
   const [msg, setMsg] = useState(null);
   const [resetToken, setResetToken] = useState("");
 
@@ -96,6 +83,10 @@ export default function AuthGate() {
   const [mfaCode, setMfaCode] = useState("");
   const [useRecovery, setUseRecovery] = useState(false);
   const [recoveryCode, setRecoveryCode] = useState("");
+
+  // สมัครด้วยผู้ให้บริการภายนอก: ตั๋วใช้ครั้งเดียว (15 นาที) จาก backend รอให้ยอมรับข้อกำหนด
+  const [oauthTicket, setOAuthTicket] = useState("");
+  const [oauthProvider, setOAuthProvider] = useState("");
 
   const [forgotEmail, setForgotEmail] = useState("");
   const [resetPw, setResetPw] = useState("");
@@ -132,6 +123,15 @@ export default function AuthGate() {
     setMsg(boot.msg);
     setResetToken(boot.resetToken);
     if (boot.email) setLoginEmail(boot.email);
+    if (boot.mfaToken) {
+      setMfaToken(boot.mfaToken);
+      setMfaCode(""); setRecoveryCode(""); setUseRecovery(false);
+    }
+    if (boot.oauthTicket) {
+      setOAuthTicket(boot.oauthTicket);
+      setOAuthProvider(boot.oauthProvider || "");
+      setAcceptTerms(false); setMarketingOptIn(false);
+    }
   }, [boot]);
 
   function showView(next) {
@@ -283,6 +283,34 @@ export default function AuthGate() {
     }
   }
 
+  // ---------- สมัครด้วยผู้ให้บริการภายนอก: ยอมรับข้อกำหนดแล้วสร้างบัญชี ----------
+  function onOAuthConsent(e) {
+    e.preventDefault();
+    return once(doOAuthConsent);
+  }
+  async function doOAuthConsent() {
+    if (!acceptTerms) return err("termsRequired", "oauthTerms");
+    const { ok, status, data } = await api("/api/auth/oauth/complete", {
+      method: "POST",
+      body: { ticket: oauthTicket, acceptTerms: true, marketingOptIn, lang },
+    });
+    if (ok && data?.accessToken) {
+      track("signup");
+      setOAuthTicket("");
+      setAcceptTerms(false); setMarketingOptIn(false);
+      setMsg({ type: "ok", key: "welcomeNew", vars: { name: data.user.name } });
+      await new Promise((r) => setTimeout(r, 400));
+      return finishAuth(data, true);
+    }
+    const code = data?.error;
+    if (code === "terms_required") return err("termsRequired", "oauthTerms");
+    // ตั๋วหมดอายุ / ปิดรับสมัคร / สมัครซ้อน → กลับไปหน้าล็อกอินแล้วเริ่มใหม่
+    setOAuthTicket("");
+    setView("login");
+    const key = { signups_closed: "signupsClosed", maintenance: "maintenance" }[code] || (oauthErrorText(lang, code) ? code : authErrorKey(status, data));
+    return err(key);
+  }
+
   // ---------- ลืมรหัสผ่าน ----------
   function onForgot(e) {
     e.preventDefault();
@@ -337,15 +365,24 @@ export default function AuthGate() {
     setMsg({ type: "ok", key: "resetDone" });
   }
 
-  const isPanel = view === "forgot" || view === "reset" || view === "mfa";
+  const isPanel = view === "forgot" || view === "reset" || view === "mfa" || view === "oauthConsent";
   // ข้อผิดพลาดที่ผูกกับช่อง → แสดงใต้ช่องนั้น · ที่เหลือ (สำเร็จ/แจ้งเตือน/ข้อผิดพลาดทั่วไป) แสดงในกล่องด้านล่าง
   const fieldErr = (id) => (msg?.type === "error" && msg.field === id ? <FieldError id={MSG_ID}>{tt(msg.key, msg.vars)}</FieldError> : null);
   const boxMsg = msg && !(msg.type === "error" && msg.field) ? msg : null;
-  const oauth = (p) => setMsg({ type: "info", key: "oauthPhase2", vars: { p } });
+  const ot = OAUTH_TEXT[lang] || OAUTH_TEXT.en;
+  const providerName = ot.providers[oauthProvider] || oauthProvider;
+  const oauthProviders = Array.isArray(config.oauthProviders) ? config.oauthProviders : [];
 
-  const heading = { login: ct.loginTitle, register: ct.registerTitle, forgot: tt("forgotHeading"), reset: tt("resetHeading"), mfa: tt("mfaHeading") }[view];
-  const sub = { login: tt("subtitle"), register: tt("subtitle"), forgot: tt("forgotSub"), reset: "", mfa: tt(useRecovery ? "mfaRecoverySub" : "mfaSub") }[view];
-  const PanelIcon = view === "mfa" ? ShieldCheck : KeyRound;
+  const heading = { login: ct.loginTitle, register: ct.registerTitle, forgot: tt("forgotHeading"), reset: tt("resetHeading"), mfa: tt("mfaHeading"), oauthConsent: ot.consentHeading }[view];
+  const sub = {
+    login: tt("subtitle"),
+    register: tt("subtitle"),
+    forgot: tt("forgotSub"),
+    reset: "",
+    mfa: tt(useRecovery ? "mfaRecoverySub" : "mfaSub"),
+    oauthConsent: ot.consentSub.replace("{p}", providerName),
+  }[view];
+  const PanelIcon = view === "mfa" ? ShieldCheck : view === "oauthConsent" ? Sparkles : KeyRound;
   const MsgIcon = boxMsg?.type === "error" ? AlertCircle : boxMsg?.type === "ok" ? CheckCircle2 : Info;
 
   const backBtn = (onClick) => (
@@ -514,6 +551,32 @@ export default function AuthGate() {
                   {tt(useRecovery ? "mfaUseApp" : "mfaUseRecovery")}
                 </Button>
                 {backBtn(() => (setMfaToken(""), showView("login")))}
+              </form>
+            )}
+
+            {/* ---------- สมัครด้วยผู้ให้บริการภายนอก: ยอมรับข้อกำหนด (PDPA — ห้ามติ๊กไว้ให้) ---------- */}
+            {view === "oauthConsent" && (
+              <form className="flex flex-col gap-4" onSubmit={onOAuthConsent} noValidate>
+                <div className="flex flex-col gap-2.5 rounded-[18px] bg-field/60 p-3.5 shadow-e1">
+                  <div className="flex items-start gap-2.5 text-sm2 text-ink">
+                    <Checkbox id="oauthTerms" className="mt-[2px]" checked={acceptTerms} onChange={(e) => setAcceptTerms(e.target.checked)} {...invalidProps("oauthTerms")} />
+                    <span>
+                      <label htmlFor="oauthTerms" className="cursor-pointer">{tt("acceptPrefix")}</label>{" "}
+                      <button type="button" onClick={() => setLegalDoc("terms")} className="font-medium text-accent-deep underline underline-offset-2">{tt("termsLink")}</button>{" "}
+                      {tt("and")}{" "}
+                      <button type="button" onClick={() => setLegalDoc("privacy")} className="font-medium text-accent-deep underline underline-offset-2">{tt("privacyLink")}</button>
+                    </span>
+                  </div>
+                  {fieldErr("oauthTerms")}
+                  <label className="flex cursor-pointer items-start gap-2.5 text-sm2 text-ink-soft">
+                    <Checkbox className="mt-[2px]" checked={marketingOptIn} onChange={(e) => setMarketingOptIn(e.target.checked)} />
+                    <span>{tt("marketingOpt")}</span>
+                  </label>
+                </div>
+                <Button type="submit" variant="primary" size="lg" block disabled={busy} loading={busy}>
+                  {busy ? tt("creating") : ot.consentBtn}
+                </Button>
+                {backBtn(() => (setOAuthTicket(""), showView("login")))}
               </form>
             )}
 
@@ -690,29 +753,13 @@ export default function AuthGate() {
               )}
             </div>
 
-            {/* ---------- เข้าสู่ระบบด้วยผู้ให้บริการอื่น (ยังไม่เปิด — เฟส 2) ---------- */}
-            {!isPanel && (
-              <div className="mt-5">
+            {/* ---------- เข้าสู่ระบบด้วย LINE / Google / Facebook (เฉพาะที่ backend ตั้งค่าไว้) ---------- */}
+            {!isPanel && oauthProviders.length > 0 && (
+              <div className="mt-5" data-testid="oauth-providers">
                 <div className="mb-3.5 flex items-center gap-3 text-caption text-ink-soft before:h-px before:flex-1 before:bg-line-strong before:content-[''] after:h-px after:flex-1 after:bg-line-strong after:content-['']">
                   <span>{tt("or")}</span>
                 </div>
-                <div className="flex flex-col gap-2.5">
-                  {[
-                    { p: "Google", label: tt("google"), Mark: GoogleMark },
-                    { p: "Facebook", label: tt("facebook"), Mark: FacebookMark },
-                  ].map(({ p, label, Mark }) => (
-                    <button
-                      key={p}
-                      type="button"
-                      onClick={() => oauth(p)}
-                      className="flex min-h-[46px] items-center justify-center gap-2.5 rounded-full bg-field px-4 text-sm2 font-medium text-ink shadow-e1 transition-colors duration-200 hover:bg-hover"
-                    >
-                      <Mark />
-                      <span className="min-w-0 truncate">{label}</span>
-                      <span className="flex-none rounded-full bg-line px-2 py-px text-[.68rem] font-semibold uppercase tracking-[.04em] text-ink-soft">{ct.soon}</span>
-                    </button>
-                  ))}
-                </div>
+                <OAuthButtons providers={oauthProviders} lang={lang} remember={remember !== false} disabled={busy} />
               </div>
             )}
           </div>

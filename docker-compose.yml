@@ -47,6 +47,7 @@ services:
       DATABASE_URL: postgres://selene:${POSTGRES_PASSWORD}@db:5432/selene
       FRONTEND_URL: https://${DOMAIN:?set DOMAIN in .env}
       CORS_ORIGIN: https://${DOMAIN}
+      API_PUBLIC_URL: https://${DOMAIN} # redirect URI ของ Google/Facebook/LINE = https://<DOMAIN>/api/auth/oauth/<provider>/callback
       TRUST_PROXY: "1" # มี Caddy คั่นหน้า 1 ชั้น
       APP_VERSION: ${APP_VERSION:-dev}
       LOG_FORMAT: json

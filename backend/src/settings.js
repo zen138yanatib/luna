@@ -10,6 +10,7 @@
 
 import * as db from "./pg/db.js";
 import { AI_MODELS } from "./ai-models.js";
+import { enabledProviders } from "./oauth/providers.js";
 
 const CACHE_MS = 10_000;
 const MAX_ANNOUNCEMENT = 280;
@@ -142,5 +143,6 @@ export function publicSettings(s) {
     maintenance: s.maintenance,
     analyticsEnabled: s.analyticsEnabled,
     announcement: s.announcement.active ? s.announcement : null,
+    oauthProviders: enabledProviders(), // ปุ่มเข้าสู่ระบบด้วย Google/Facebook/LINE ที่ตั้งค่าไว้แล้ว (ดู oauth/providers.js)
   };
 }

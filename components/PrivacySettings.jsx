@@ -13,6 +13,7 @@ import { Download, FileText, Mail, ScrollText, Trash2 } from "lucide-react";
 import LegalModal from "./LegalModal";
 import { Checkbox, FieldError, INPUT_CLS, Label } from "./ui/Field";
 import { Button, Spinner } from "./ui/kit";
+import { OAUTH_TEXT } from "@/lib/oauthText";
 import { PasswordInput } from "./ui/PasswordInput";
 import { DANGER_TEXT, DisclosureRow, Group, Row, RowButton } from "./ui/SettingsList";
 import { useToast } from "./ui/Toast";
@@ -85,7 +86,8 @@ export default function PrivacySettings() {
       setMsg(null);
       const r = await api("/api/me/delete", { method: "POST", auth: true, body: { password: pw, confirm, forfeitBalance: forfeit } });
       if (r.ok) return logout();
-      if (r.status === 401) return setMsg({ ok: false, text: t.wrongPw });
+      // บัญชีที่สมัครด้วย LINE/Google/Facebook ยังไม่มีรหัสผ่าน → บอกให้ตั้งก่อน (ตั้งค่า → ช่องทางเข้าสู่ระบบ)
+      if (r.status === 401) return setMsg({ ok: false, text: user.hasPassword === false ? (OAUTH_TEXT[lang] || OAUTH_TEXT.en).needPassword : t.wrongPw });
       if (r.data?.blockers) {
         setBlockers(r.data.blockers);
         setWalletLeft(r.data.walletBalance || 0);

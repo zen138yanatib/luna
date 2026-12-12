@@ -136,6 +136,7 @@ setAuthHooks({
   },
 });
 app.use("/api/auth", createAuthRouter());
+app.use("/api/auth/oauth", (await import("./src/routes/oauth.js")).createOAuthRouter()); // Google / Facebook / LINE
 app.use("/api", createPrivacyRouter());
 app.use("/api", createWalletRouter());
 app.use("/api/payments", createPaymentsRouter());

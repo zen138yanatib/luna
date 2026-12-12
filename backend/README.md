@@ -103,6 +103,37 @@ curl http://localhost:8787/api/auth/me -H "Authorization: Bearer <TOKEN>"
 - `/refresh` และ `/logout` ต้องส่ง header `X-Selene-Auth: 1` (กัน CSRF — บังคับให้เบราว์เซอร์ถาม CORS ก่อน)
 - หน้าเว็บกับ API ควรอยู่ **โดเมนหลักเดียวกัน** (เช่น `selene.com` + `api.selene.com`) ถ้าคนละโดเมนต้องตั้ง `COOKIE_SAMESITE=none`
 
+### เข้าสู่ระบบด้วย Google / Facebook / LINE
+
+ตั้ง `GOOGLE_CLIENT_ID/SECRET`, `FACEBOOK_APP_ID/SECRET`, `LINE_CHANNEL_ID/SECRET` (ครบคู่ = เปิดใช้) + `API_PUBLIC_URL`
+→ `GET /api/config` บอกหน้าเว็บใน `oauthProviders` ว่าเปิดเจ้าไหน (ปุ่มที่ไม่ได้ตั้งค่าจะไม่แสดง) · วิธีขอค่า: `DEPLOY.md` หัวข้อ 3.6
+
+- **flow**: authorization code + **PKCE (S256)** + `state` (สุ่ม เก็บแบบ hash ใช้ครั้งเดียว อายุ 10 นาที ผูกกับเบราว์เซอร์ด้วย cookie `selene_oauth`) + `nonce`
+  แลก code ฝั่ง server ด้วย client secret · Google/LINE ตรวจ **ID token** เอง (`node:crypto` + JWKS · LINE เว็บล็อกอินเป็น HS256 ด้วย channel secret)
+  ครบ: อัลกอริทึม, ลายเซ็น, `iss`, `aud`, `exp`, `nonce` · Facebook ดึง `/me?fields=id,name,email` พร้อม `appsecret_proof`
+- **ผลลัพธ์** กลับหน้าเว็บทาง fragment `#oauth=…` (ไม่ถูกส่งไปเซิร์ฟเวอร์/ไม่ติด Referer) — ไม่มี token อายุยาวใน URL:
+  ล็อกอินสำเร็จ = callback ตั้ง refresh cookie แล้วหน้าเว็บเรียก `/api/auth/refresh` เอง ·
+  เปิด 2FA = `mfaToken` (5 นาที) แล้วใช้ `/api/auth/login/mfa` ตามปกติ · บัญชีใหม่ = ตั๋วสมัคร (15 นาที) รอยอมรับข้อกำหนด
+- **ผูกบัญชี**: ตัวตนเคยผูกแล้ว → เข้าบัญชีนั้น · อีเมลที่ผู้ให้บริการ*ยืนยันแล้ว* (Google `email_verified`, Facebook/LINE ที่ส่งอีเมลมา) ตรงกับบัญชีเดิม → ผูกให้
+  (ยกเว้นบัญชีแอดมิน/`ADMIN_EMAILS` — ต้องล็อกอินด้วยรหัสผ่านแล้วผูกจากหน้าตั้งค่า · บัญชีเดิมที่ยังไม่ยืนยันอีเมลถูกล้างรหัสผ่านก่อนผูก กันการสมัครดัก)
+  · อีเมลยังไม่ยืนยันแต่มีบัญชีอยู่ → ไม่ผูก · ไม่ตรงใคร → สมัครใหม่ (ยอมรับข้อกำหนดก่อน, role `user` เสมอ, อีเมลใน `ADMIN_EMAILS` สมัครทางนี้ไม่ได้,
+  ไม่มีอีเมล/อีเมลไม่ยืนยัน → ใช้อีเมลแทน `…@users.oauth.invalid`)
+- การล็อกอินทางนี้**ไม่ยกสิทธิ์แอดมิน**ตาม `ADMIN_EMAILS` · บันทึกใน `login_history` (`oauth_<provider>`) · ผูก/ยกเลิก/สมัคร/ตั้งรหัสผ่าน บันทึกใน audit
+- บัญชีที่ไม่มีรหัสผ่าน: ยืนยันตัวตนซ้ำกับผู้ให้บริการ (`max_age=0` / `auth_type=reauthenticate`) แล้วตั้งรหัสผ่านได้
+  — หลังจากนั้นเปลี่ยนรหัส / ลบบัญชี / เปิด 2FA / เปลี่ยนบัญชีรับเงินร้าน ทำได้ตามปกติ · ยกเลิกการผูกช่องทางสุดท้ายไม่ได้
+
+| Method | Path | ต้อง token | หน้าที่ |
+|---|---|---|---|
+| GET  | `/api/auth/oauth/:provider/start` | – | เริ่มล็อกอิน (`?remember=1&lang=th`) หรือผูก/ยืนยันซ้ำ (`?ticket=`) → 302 ไปหน้าผู้ให้บริการ |
+| GET  | `/api/auth/oauth/:provider/callback` | – | ผู้ให้บริการส่งกลับ → 302 ไป `FRONTEND_URL/#oauth=ok\|mfa\|consent\|linked\|reauth\|error` |
+| POST | `/api/auth/oauth/complete` | – | `{ ticket, acceptTerms, marketingOptIn, lang }` สร้างบัญชีใหม่ → `{ accessToken, user }` |
+| POST | `/api/auth/oauth/:provider/intent` | ✅ + `X-Selene-Auth` | `{ intent: "link", password }` หรือ `{ intent: "reauth" }` → `{ path }` |
+| GET  | `/api/auth/oauth/identities` | ✅ | `{ identities, hasPassword, providers }` |
+| DELETE | `/api/auth/oauth/identities/:provider` | ✅ + `X-Selene-Auth` | ยกเลิกการผูก (409 `last_sign_in_method` ถ้าเป็นช่องทางสุดท้าย) |
+| POST | `/api/auth/oauth/set-password` | ✅ + `X-Selene-Auth` | `{ ticket, newPassword }` (ticket จาก `#oauth=reauth`) |
+
+เทสต์: `test/oauth.test.js` ใช้ผู้ให้บริการจำลองในเครื่อง (`test/fake-oauth.js` — ออก ID token เซ็นด้วย RSA ที่สร้างตอนรัน + JWKS)
+
 ## Endpoints
 
 | Method | Path | ต้อง token | หน้าที่ |

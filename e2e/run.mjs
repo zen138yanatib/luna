@@ -6,6 +6,8 @@
      npm run test:nobuild                         # ใช้ .next ที่ build ไว้แล้ว
      node run.mjs --only=a11y                     # รันเฉพาะไฟล์ที่ชื่อมีคำนี้
    ตัวแปร: E2E_API_PORT (8790) · E2E_APP_PORT (3290) · E2E_BROWSER (msedge|chrome|chromium)
+   เข้าสู่ระบบด้วย LINE/Google ชี้ไปผู้ให้บริการจำลองในเครื่อง (backend/test/fake-oauth.js) · Facebook ปิดไว้
+   (เทสต์ว่าปุ่มของผู้ให้บริการที่ไม่ได้ตั้งค่าต้องไม่แสดง)
    ===================================================================== */
 
 import { spawn, spawnSync } from "node:child_process";
@@ -13,6 +15,7 @@ import { createServer } from "node:net";
 import { readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { startFakeProvider, fakeOAuthEnv } from "../backend/test/fake-oauth.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..");
@@ -88,6 +91,9 @@ if (!noBuild) {
 }
 
 console.log(`▸ backend :${API_PORT} · frontend :${APP_PORT}`);
+// ผู้ให้บริการ OAuth จำลอง — หน้าเว็บที่เปิดด้วย 127.0.0.1 อยู่ "เว็บเดียวกัน" กับ API (cookie SameSite=Lax ไปถึง)
+const fakeOAuth = await startFakeProvider();
+const APP_SAME_SITE = `http://127.0.0.1:${APP_PORT}`;
 const backend = start("backend", "node", ["server.js"], {
   cwd: join(ROOT, "backend"),
   env: {
@@ -95,7 +101,10 @@ const backend = start("backend", "node", ["server.js"], {
     NODE_ENV: "development",
     DATA_DIR: "memory",
     PORT: String(API_PORT),
-    CORS_ORIGIN: APP,
+    CORS_ORIGIN: `${APP},${APP_SAME_SITE}`,
+    ...fakeOAuthEnv(fakeOAuth.base, ["google", "line"]),
+    API_PUBLIC_URL: API,
+    FRONTEND_URL: APP_SAME_SITE,
     SEED_ADMIN: "on",
     MARKET_RATE_LIMIT: "off",
     SMTP_URL: "",
@@ -115,11 +124,12 @@ console.log("▸ specs:", specs.join(", "));
 const t = spawn(process.execPath, ["--test", "--test-concurrency=1", "--test-reporter=spec", ...specs], {
   cwd: HERE,
   stdio: "inherit",
-  env: { ...process.env, E2E_API: API, E2E_APP: APP },
+  env: { ...process.env, E2E_API: API, E2E_APP: APP, E2E_APP_SAME_SITE: APP_SAME_SITE, E2E_OAUTH: fakeOAuth.base },
 });
 const code = await new Promise((r) => t.on("exit", r));
 if (code !== 0) {
   console.error("\n── backend log (ท้าย) ──\n" + backend.log().slice(-3000));
 }
 stopAll();
+await fakeOAuth.close();
 process.exit(code ?? 1);

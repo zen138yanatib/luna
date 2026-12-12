@@ -73,5 +73,6 @@ export function publicUser(u) {
     lang: u.lang || "th",
     marketingOptIn: !!u.marketingOptIn,
     status: u.status || "active",
+    hasPassword: !!u.passHash, // บัญชีที่สมัครด้วย Google/Facebook/LINE อาจไม่มีรหัสผ่าน
   };
 }

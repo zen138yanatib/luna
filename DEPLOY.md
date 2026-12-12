@@ -126,6 +126,54 @@ stack นี้ให้หน้าเว็บและ API อยู่**โ�
 ถ้าแยก API ไปอีกโดเมนย่อย (เช่น `api.example.com`): ตั้ง `NEXT_PUBLIC_API_BASE=https://api.example.com`, `CORS_ORIGIN=https://example.com`
 (โดเมนหลักเดียวกัน cookie แบบ `COOKIE_SAMESITE=lax` ใช้ได้ · คนละโดเมนจริง ๆ ต้อง `none` ซึ่ง Safari อาจบล็อก — ไม่แนะนำ)
 
+### 3.6 เข้าสู่ระบบด้วย LINE / Google / Facebook (ไม่บังคับ)
+
+ตั้งค่าเจ้าไหน ปุ่มของเจ้านั้นจึงแสดงบนหน้าล็อกอิน (ไม่ตั้ง = ซ่อน) · ใส่ค่าใน `deploy/backend.env` แล้ว `docker compose up -d backend`
+`API_PUBLIC_URL` ตั้งใน `docker-compose.yml` ให้แล้ว (`https://<DOMAIN>` — ต้องเป็น origin เดียวกับ `NEXT_PUBLIC_API_BASE`)
+**Callback URL** (ลงทะเบียนกับผู้ให้บริการ — ต้องตรงทุกตัวอักษร, https, ไม่มี `/` ท้าย):
+
+| ผู้ให้บริการ | Callback URL | ค่าใน `deploy/backend.env` |
+|---|---|---|
+| LINE | `https://<DOMAIN>/api/auth/oauth/line/callback` | `LINE_CHANNEL_ID`, `LINE_CHANNEL_SECRET` |
+| Google | `https://<DOMAIN>/api/auth/oauth/google/callback` | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
+| Facebook | `https://<DOMAIN>/api/auth/oauth/facebook/callback` | `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` |
+
+**LINE** (ผู้ใช้ไทยใช้มากที่สุด)
+1. [LINE Developers Console](https://developers.line.biz/console/) → สร้าง Provider (ชื่อบริษัท/แบรนด์) → **Create a new channel → LINE Login**
+2. App types: เลือก **Web app** · กรอกชื่อ/ไอคอน/อีเมล · ยอมรับข้อตกลง
+3. แท็บ **LINE Login** → Callback URL: ใส่ `https://<DOMAIN>/api/auth/oauth/line/callback`
+4. แท็บ **Basic settings** → คัดลอก **Channel ID** → `LINE_CHANNEL_ID` และ **Channel secret** → `LINE_CHANNEL_SECRET`
+5. (แนะนำ) ขอสิทธิ์อีเมล: Basic settings → **OpenID Connect → Email address permission → Apply** (แนบภาพหน้านโยบายความเป็นส่วนตัวที่บอกว่าเก็บอีเมล)
+   — ไม่ได้สิทธิ์นี้ก็ใช้ได้ แต่บัญชีจะไม่มีอีเมลจริง (ระบบใช้อีเมลแทน `…@users.oauth.invalid`) และผูกกับบัญชีเดิมอัตโนมัติไม่ได้
+6. สถานะ channel ต้องเป็น **Published** (ตอน Developing ล็อกอินได้เฉพาะ admin/tester ของ channel)
+
+**Google**
+1. [Google Cloud Console](https://console.cloud.google.com/) → เลือก/สร้างโปรเจกต์
+2. **APIs & Services → OAuth consent screen**: User type = External · ชื่อแอป, อีเมลติดต่อ, โลโก้, ลิงก์นโยบายความเป็นส่วนตัว/ข้อกำหนด · Scopes: `openid`, `email`, `profile` (ไม่ต้องผ่าน verification เพราะเป็น scope พื้นฐาน)
+   แล้วกด **Publish app** (ตอน Testing ล็อกอินได้เฉพาะ test users)
+3. **Credentials → Create credentials → OAuth client ID** → Application type = **Web application**
+   - Authorized redirect URIs: `https://<DOMAIN>/api/auth/oauth/google/callback`
+   - (Authorized JavaScript origins ไม่ต้องใส่ — ระบบแลก code ฝั่ง server)
+4. คัดลอก **Client ID** → `GOOGLE_CLIENT_ID` · **Client secret** → `GOOGLE_CLIENT_SECRET`
+
+**Facebook**
+1. [Meta for Developers](https://developers.facebook.com/apps/) → **Create app** → Use case **Authenticate and request data from users with Facebook Login**
+2. **Use cases → Facebook Login → Customize**: เพิ่มสิทธิ์ `email` (มี `public_profile` อยู่แล้ว)
+3. **Facebook Login → Settings**: Valid OAuth Redirect URIs = `https://<DOMAIN>/api/auth/oauth/facebook/callback` · เปิด *Client OAuth login*, *Web OAuth login*, *Enforce HTTPS*, *Use Strict Mode for redirect URIs*
+4. **App settings → Basic**: ใส่ Privacy Policy URL, Terms URL, User data deletion (ลิงก์หน้าวิธีลบบัญชี), หมวดหมู่, ไอคอน · คัดลอก **App ID** → `FACEBOOK_APP_ID` และ **App secret** → `FACEBOOK_APP_SECRET`
+5. เปลี่ยนแอปเป็น **Live** (ตอน Development ล็อกอินได้เฉพาะคนที่มีบทบาทในแอป)
+
+**ตรวจหลังตั้งค่า**
+- `curl -s https://<DOMAIN>/api/config | grep oauthProviders` → ต้องเห็นชื่อเจ้าที่ตั้งไว้
+- หน้าเว็บ → ปุ่ม "เข้าสู่ระบบด้วย LINE/Google/Facebook" → ล็อกอิน → บัญชีใหม่ต้องเจอขั้น "ยอมรับข้อกำหนด" ก่อนเข้าแอป
+- ตั้งค่า → ความปลอดภัย → **ช่องทางเข้าสู่ระบบ**: เชื่อม/ยกเลิกการเชื่อม และ "ตั้งรหัสผ่าน" สำหรับบัญชีที่สมัครผ่านผู้ให้บริการ
+- error `redirect_uri_mismatch` / `Invalid redirect_uri` = Callback URL ที่ลงทะเบียนไม่ตรงกับ `API_PUBLIC_URL` + path ด้านบน
+- เซิร์ฟเวอร์ไม่ยอมเปิดเพราะ `API_PUBLIC_URL` = ตั้งผู้ให้บริการแล้วแต่ไม่ได้ตั้ง/ไม่ใช่ https · ตั้ง id แต่ลืม secret (หรือกลับกัน) = ขึ้นคำเตือนและปุ่มไม่แสดง
+- เก็บ secret เฉพาะใน `deploy/backend.env` (อย่า commit) · เปลี่ยน secret ที่หน้าคอนโซลแล้วต้องอัปเดตค่าและรีสตาร์ต backend
+
+ความปลอดภัย (สรุป): authorization code + PKCE + state ผูกเบราว์เซอร์ + nonce · ตรวจลายเซ็น ID token กับ JWKS ของผู้ให้บริการ ·
+บัญชีแอดมินไม่ถูกผูกอัตโนมัติ และการเข้าสู่ระบบผ่านผู้ให้บริการไม่ให้สิทธิ์แอดมิน · บัญชีที่เปิด 2FA ยังต้องกรอกรหัส 2FA · รายละเอียด: `backend/README.md`
+
 ## 4. HTTPS
 
 - Caddy ขอใบรับรอง Let's Encrypt ให้เองตอนเริ่ม และต่ออายุเอง — ต้องมี DNS ชี้ถูก + พอร์ต 80/443 เปิดก่อน
