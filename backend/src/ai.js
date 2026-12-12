@@ -73,6 +73,10 @@ function checkStop(msg) {
 // ---------------------------------------------------------------------
 // โควตาต่อวัน (DAILY_LIMIT ใน .env, 0 = ไม่จำกัด) — นับทุกการเรียก AI · สมาชิก Selene Plus ได้มากขึ้น (membership.dailyLimitFor)
 // ---------------------------------------------------------------------
+// งานเบื้องหลังที่ผู้ใช้ไม่ได้สั่งเอง (สกัดความจำแชท — src/chatMemory.js) บันทึกเป็นการใช้ AI ให้แอดมินเห็นค่าใช้จ่าย
+// แต่ไม่นับเข้าโควตารายวันของผู้ใช้
+const QUOTA_FILTER = `and coalesce(feature, '') <> 'chatMemory'`;
+
 const dayStartMs = () => {
   const start = new Date();
   start.setHours(0, 0, 0, 0);
@@ -82,7 +86,7 @@ const dayStartMs = () => {
 export async function overQuota(email) {
   const limit = await dailyLimitFor(email);
   if (!limit) return false;
-  const r = await db.one(`select count(*)::int as n from events where email = $1 and type = 'ai' and ts >= $2`, [email, dayStartMs()]);
+  const r = await db.one(`select count(*)::int as n from events where email = $1 and type = 'ai' and ts >= $2 ${QUOTA_FILTER}`, [email, dayStartMs()]);
   return r.n >= limit;
 }
 
@@ -100,7 +104,7 @@ export async function reserveAiUse(user, model, feature) {
   const limit = await dailyLimitFor(user.email);
   if (limit) {
     // นับเฉพาะแถวที่จองก่อนหน้าเรา (id น้อยกว่า) → คำขอที่มาพร้อมกันตัดสินได้ตรงกันเสมอ
-    const r = await db.one(`select count(*)::int as n from events where email = $1 and type = 'ai' and ts >= $2 and id <= $3`, [user.email, dayStartMs(), row.id]);
+    const r = await db.one(`select count(*)::int as n from events where email = $1 and type = 'ai' and ts >= $2 and id <= $3 ${QUOTA_FILTER}`, [user.email, dayStartMs(), row.id]);
     if (r.n > limit) {
       await releaseAiUse(row.id);
       return null;

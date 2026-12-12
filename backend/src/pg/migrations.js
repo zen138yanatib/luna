@@ -678,4 +678,44 @@ update shops s set
   rating_avg = coalesce((select round(avg(r.rating)::numeric, 2) from reviews r where r.shop_id = s.id and r.status = 'visible'), 0),
   rating_count = (select count(*) from reviews r where r.shop_id = s.id and r.status = 'visible')`,
   },
+  {
+    id: "020_chat_memory", // แชทกับ AI ที่จำข้ามวัน: บทสนทนา/ข้อความ (เข้ารหัส) · ความจำระยะยาว · ค่าตั้งเปิด/ปิดความจำ — ดู src/chatMemory.js
+    sql: `
+create table chat_conversations (
+  id text primary key,
+  email text not null references users(email) on delete cascade,
+  title_enc text not null,
+  summary_enc text,
+  message_count integer not null default 0 check (message_count >= 0),
+  extracted_count integer not null default 0 check (extracted_count >= 0),
+  created_at bigint not null,
+  updated_at bigint not null
+);
+create index chat_conversations_email on chat_conversations (email, updated_at);
+create table chat_messages (
+  id bigserial primary key,
+  conversation_id text not null references chat_conversations(id) on delete cascade,
+  email text not null references users(email) on delete cascade,
+  role text not null check (role in ('user','assistant')),
+  content_enc text not null,
+  ts bigint not null
+);
+create index chat_messages_conversation on chat_messages (conversation_id, id);
+create index chat_messages_email on chat_messages (email);
+create table chat_memory (
+  id text primary key,
+  email text not null references users(email) on delete cascade,
+  category text not null,
+  text_enc text not null,
+  source_conversation text,
+  created_at bigint not null,
+  updated_at bigint not null
+);
+create index chat_memory_email on chat_memory (email, updated_at);
+create table chat_settings (
+  email text primary key references users(email) on delete cascade,
+  memory_enabled boolean not null default true,
+  updated_at bigint not null
+)`,
+  },
 ];

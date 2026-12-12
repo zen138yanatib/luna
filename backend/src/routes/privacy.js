@@ -7,7 +7,7 @@
 //  POST /api/me/delete          { password, confirm: "DELETE", forfeitBalance? } — ลบบัญชี
 //
 // การลบบัญชี = "ทำให้ระบุตัวตนไม่ได้" (pseudonymize) ไม่ใช่ลบทิ้งทั้งหมด:
-//   • ลบ: ชื่อ รหัสผ่าน ที่อยู่ ตะกร้า token การเข้าสู่ระบบ ที่อยู่จัดส่งในออเดอร์เก่า ประวัติการดูดวง/บันทึก
+//   • ลบ: ชื่อ รหัสผ่าน ที่อยู่ ตะกร้า token การเข้าสู่ระบบ ที่อยู่จัดส่งในออเดอร์เก่า ประวัติการดูดวง/บันทึก บทสนทนา/ความจำของแชท AI
 //   • เก็บไว้ภายใต้ id สุ่ม: ประวัติการเงิน/ออเดอร์ (กฎหมายบัญชีและภาษีกำหนดให้เก็บ)
 //   ⚠ ระยะเวลาเก็บและถ้อยคำนโยบาย ควรให้ผู้เชี่ยวชาญกฎหมายตรวจก่อนเปิดใช้จริง
 // =====================================================================
@@ -20,6 +20,7 @@ import { auth } from "./auth.js";
 import { verifyPassword, publicUser } from "../auth.js";
 import { LANGS } from "../validate.js";
 import { exportEntries } from "../history.js";
+import { exportChat, deleteChatData } from "../chatMemory.js";
 
 export const TERMS_VERSION = "2026-12-12";
 export const PRIVACY_VERSION = "2026-12-12";
@@ -58,6 +59,7 @@ export function createPrivacyRouter() {
       activity: await q(`select type, model, feature, ts from events where email = $1 order by ts`),
       history: await exportEntries(db, e), // ประวัติการดูดวง + บันทึกส่วนตัว
       shop: shop ? R.fromRow("shops", shop) : null,
+      chat: await exportChat(e), // บทสนทนากับ Selene + สิ่งที่ Selene จำไว้ (ถอดรหัสแล้ว)
     };
     const stamp = new Date().toISOString().slice(0, 10);
     res.setHeader("Content-Disposition", `attachment; filename="selene-my-data-${stamp}.json"`);
@@ -120,6 +122,7 @@ export function createPrivacyRouter() {
         ["audit", "actor"],
         ["consents", "email"],
       ];
+      await deleteChatData(t, u.email); // บทสนทนา/ความจำของแชท = ข้อมูลส่วนตัว ลบทิ้งทั้งหมด (ไม่ย้ายไปนามแฝง)
       for (const [table, col] of move) await t.q(`update ${table} set ${col} = $2 where ${col} = $1`, [u.email, alias]);
       await t.q(`update events set email = $2, name = null where email = $1`, [u.email, alias]);
       // ที่อยู่จัดส่งในออเดอร์เก่า = ข้อมูลส่วนบุคคล → ลบ (ออเดอร์ทั้งหมดปิดแล้ว ไม่ต้องใช้ส่งของ)

@@ -6,10 +6,12 @@
 //   "refusal" ตอบ stop_reason: "refusal"
 //   "401"     ตอบ authentication_error
 // ทุกคำขอเก็บไว้ที่ fake.requests ให้เทสต์ตรวจ (model, fallbacks, output_config ...)
+// ตัวสกัดความจำแชท (prompt มี <transcript>): ตอบ fake.memoryReply ถ้าตั้งไว้ ไม่งั้นสกัดจากข้อความผู้ใช้
+//   "my name is X" → name · "remember: ..." → other · สรุป = "Talked about: <คำถามแรก>"
 import http from "node:http";
 
 export function startFakeClaude(port = 0) {
-  const fake = { mode: "ok", requests: [], url: "", close: null };
+  const fake = { mode: "ok", requests: [], url: "", close: null, memoryReply: null };
 
   const server = http.createServer((req, res) => {
     let raw = "";
@@ -25,7 +27,18 @@ export function startFakeClaude(port = 0) {
 
       const prompt = String(body.messages?.[0]?.content || "");
       let text;
-      if (body.output_config?.format) {
+      const transcript = /<transcript>\n([\s\S]*?)\n<\/transcript>/.exec(prompt);
+      if (body.output_config?.format && transcript) {
+        const turns = JSON.parse(transcript[1]).filter((m) => m.role === "user");
+        const facts = [];
+        for (const m of turns) {
+          const name = /my name is (\S+)/i.exec(m.text);
+          if (name) facts.push({ category: "name", text: `Prefers to be called ${name[1]}` });
+          const rem = /remember: (.+)/i.exec(m.text);
+          if (rem) facts.push({ category: "other", text: rem[1] });
+        }
+        text = JSON.stringify(fake.memoryReply || { facts, summary: `Talked about: ${(turns[0]?.text || "").slice(0, 60)}` });
+      } else if (body.output_config?.format) {
         // ผู้ช่วยเลือกของ: หยิบ id แรกจาก catalog จริง + ใส่ id ปลอม/ซ้ำ ให้เซิร์ฟเวอร์ต้องกรองทิ้ง
         const m = prompt.match(/<catalog>\n([\s\S]*?)\n<\/catalog>/);
         const catalog = m ? JSON.parse(m[1]) : [];
