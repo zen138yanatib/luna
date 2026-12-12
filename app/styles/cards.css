@@ -21,10 +21,28 @@
     0 2px 6px rgba(12, 6, 32, 0.25);
   color: #ffe3a6;
 }
+/* ไพ่ป๊อก: ไวน์แดงอมพลัม แสงปะการังจาง ๆ ตามธีมหน้าไพ่ป๊อก — มินิมอล ไม่มีลายตาราง ใช้วงแหวนบาง ๆ แทน */
 .card-back[data-tone="poker"] {
-  --cb-a: #6b1f2b;
-  --cb-b: #230914;
-  --cb-glow: rgba(255, 128, 92, 0.45);
+  --cb-a: #5c1638;
+  --cb-b: #1d0818;
+  --cb-glow: rgba(255, 122, 92, 0.32);
+  --cb-line: rgba(255, 214, 190, 0.5);
+  color: #ffd9c2;
+  background:
+    radial-gradient(120% 60% at 50% -12%, rgba(255, 160, 130, 0.28), transparent 60%),
+    radial-gradient(circle at 50% 50%, var(--cb-glow) 0, transparent 55%),
+    linear-gradient(165deg, var(--cb-a) 0%, #3a0f2c 55%, var(--cb-b) 100%);
+}
+.card-back[data-tone="poker"]::before {
+  inset: 6%;
+  border-radius: 8px;
+  opacity: 0.7;
+}
+.card-back[data-tone="poker"]::after {
+  opacity: 0.22;
+  background: repeating-radial-gradient(circle at 50% 50%, rgba(255, 214, 190, 0.5) 0 0.6px, transparent 0.6px 10px);
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent 30%, #000 48%, transparent 78%);
+  mask-image: radial-gradient(circle at 50% 50%, transparent 30%, #000 48%, transparent 78%);
 }
 /* เส้นขอบทองด้านใน + ลายตารางจาง ๆ */
 .card-back::before {

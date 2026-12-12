@@ -118,7 +118,8 @@ for (const k of CASES) {
       const card = results.nth(i);
       const name = (await card.locator("h3").innerText()).trim();
       assert.ok(name.length > 0, "ต้องเห็นชื่อไพ่");
-      assert.equal(await card.locator("img").getAttribute("alt"), name);
+      // หน้าไพ่ (ทาโรต์ = <img alt> · ไพ่ป๊อก = <svg role=img aria-label>) ต้องมีชื่อเดียวกับหัวข้อ
+      assert.equal(await card.getByRole("img").first().getAttribute(k.deck === "poker" ? "aria-label" : "alt"), name);
       if (k.lang === "zh") assert.doesNotMatch(name, THAI);
     }
     if (k.device === "desktop") {

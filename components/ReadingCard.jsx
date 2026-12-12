@@ -7,6 +7,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import CardBack from "./cards/CardBack";
+import PokerFace from "./cards/PokerFace";
 import { canHoverFx, reducedMotion } from "./fx/motion";
 import { colorOf } from "./shell/navItems";
 import { useApp } from "@/context/AppContext";
@@ -28,16 +29,6 @@ export const buzz = (ms = 12) => {
     /* บางเบราว์เซอร์ไม่อนุญาต — ไม่เป็นไร */
   }
 };
-
-function PokerPip({ card }) {
-  const tone = card.color === "red" ? "text-[#c8203f]" : card.color === "joker" ? "text-[#8a5a00]" : "text-[#1b1530]";
-  return (
-    <div className={`flex h-full w-full items-center justify-center gap-1 bg-[#fbf8f2] font-display leading-none ${tone}`}>
-      <span className="text-[2.6rem] font-semibold">{card.rank}</span>
-      <span className="text-[2.2rem]">{card.symbol}</span>
-    </div>
-  );
-}
 
 export default function ReadingCard({ item, label, deck, layout = "triple", revealDelay = 0 }) {
   const { lang } = useApp();
@@ -150,18 +141,18 @@ export default function ReadingCard({ item, label, deck, layout = "triple", reve
                 )}
               </div>
 
-              {/* หน้าไพ่ (รูปจริง) — ถ้ารูปโหลดไม่ได้ ใช้สัญลักษณ์แทน */}
+              {/* หน้าไพ่: ไพ่ป๊อกวาดเป็น SVG มินิมอล · ทาโรต์ใช้รูปจริง (โหลดไม่ได้ → สัญลักษณ์แทน) */}
               <div className="flip-face card-face-shadow absolute inset-0 overflow-hidden rounded-[16px] bg-[#fbf8f2] [transform:rotateY(180deg)]">
-                {!artFailed ? (
+                {isPoker ? (
+                  <PokerFace card={card} title={name} />
+                ) : !artFailed ? (
                   <img
-                    src={isPoker ? card.img : tarotArt(card)}
+                    src={tarotArt(card)}
                     alt={name}
                     draggable="false"
                     onError={() => setArtFailed(true)}
                     className={`block h-full w-full object-cover ${reversed ? "rotate-180" : ""}`}
                   />
-                ) : isPoker ? (
-                  <PokerPip card={card} />
                 ) : (
                   <div className="flex h-full w-full items-center justify-center text-[3rem]">{card.emoji}</div>
                 )}

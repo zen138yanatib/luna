@@ -200,9 +200,11 @@ export default function ReadingSection() {
     setPicks((prev) => [...prev, { card, reversed }]);
     buzz(12);
 
-    // โหลดรูปหน้าไพ่ล่วงหน้า ตอนพลิกจะได้ไม่ว่าง
-    const img = new Image();
-    img.src = card.type === "poker" ? card.img : "/assets/tarot/" + String(card.n).padStart(2, "0") + ".jpg";
+    // โหลดรูปหน้าไพ่ทาโรต์ล่วงหน้า ตอนพลิกจะได้ไม่ว่าง (ไพ่ป๊อกวาดเป็น SVG ไม่ต้องโหลด)
+    if (card.type !== "poker") {
+      const img = new Image();
+      img.src = "/assets/tarot/" + String(card.n).padStart(2, "0") + ".jpg";
+    }
 
     const target = slotRefs.current[slot]?.getBoundingClientRect();
     if (!from || !target || reducedMotion()) setLanded((n) => n + 1);
