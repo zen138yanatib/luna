@@ -136,7 +136,11 @@ export function SettingsPanel({ onSaved }) {
       </Section>
 
       <Section title={c.sMoney}>
-        <Card className="px-4 py-1">{T("billingEnabled")}</Card>
+        <Card className="px-4 py-1">
+          {T("billingEnabled")}
+          {T("membershipEnabled")}
+          {T("referralEnabled")}
+        </Card>
       </Section>
 
       <Section title={c.sAnnounce}>
