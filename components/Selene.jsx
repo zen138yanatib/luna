@@ -4,27 +4,16 @@
 
 import AutoReveal from "./fx/AutoReveal";
 import Celebrate from "./fx/Celebrate";
-import CursorTrail from "./fx/CursorTrail";
-import { DeckTheme, DeckParticles, DeckWash, FxLayer } from "./fx/DeckFx";
+import { DeckTheme } from "./fx/DeckTheme";
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { api } from "@/lib/api";
-import AuthGate from "./AuthGate";
 import Background from "./Background";
-import BirthdaySection from "./BirthdaySection";
-import ChatSection from "./ChatSection";
-import PhoneSection from "./PhoneSection";
-import PrayerSection from "./PrayerSection";
-import MarketSection from "./market/MarketSection";
-import ReadingSection from "./ReadingSection";
-import SettingsModal from "./SettingsModal";
 import TopControls from "./TopControls";
-import WalletModal from "./WalletModal";
 import AnnouncementBanner from "./AnnouncementBanner";
 import ErrorBoundary from "./ui/ErrorBoundary";
 import AppNav, { MobileLogo } from "./shell/AppNav";
 import DeckHeader from "./shell/DeckHeader";
-import TodaySection from "./today/TodaySection";
 import { SHELL_TEXT } from "@/lib/shellText";
 import { useApp } from "@/context/AppContext";
 import { useAuth } from "@/context/AuthContext";
@@ -36,6 +25,56 @@ import MoonPhase, { useMoon } from "./fx/MoonPhase";
 
 // คอนโซลแอดมินโหลดเมื่อเปิดเท่านั้น — สมาชิกทั่วไปไม่ต้องดาวน์โหลดโค้ดส่วนนี้
 const AdminConsole = dynamic(() => import("./admin/AdminConsole"), { ssr: false });
+
+// โหลดทีหลัง (ให้หน้าแรกเปิดเร็วบนมือถือ): หน้าอื่นนอกจาก "วันนี้" · หน้าต่างตั้งค่า/กระเป๋าเงิน · ลูกเล่นฉากหลัง
+// หลังแอปเปิดเสร็จและเครื่องว่าง จะโหลดเตรียมไว้ล่วงหน้าทั้งหมด (preloadLazy) → ตอนกดเปลี่ยนหน้าไม่ต้องรอ
+const LAZY = {
+  today: () => import("./today/TodaySection"),
+  reading: () => import("./ReadingSection"),
+  chat: () => import("./ChatSection"),
+  birthday: () => import("./BirthdaySection"),
+  phone: () => import("./PhoneSection"),
+  prayer: () => import("./PrayerSection"),
+  market: () => import("./market/MarketSection"),
+  settings: () => import("./SettingsModal"),
+  wallet: () => import("./WalletModal"),
+  deckFx: () => import("./fx/DeckFx"),
+  cursor: () => import("./fx/CursorTrail"),
+};
+function SectionLoading() {
+  return (
+    <div role="status" aria-busy="true" className="mx-auto max-w-5xl px-5 pt-4">
+      <div className="h-40 animate-pulse rounded-3xl bg-raised/60" />
+      <div className="mt-4 h-24 animate-pulse rounded-3xl bg-raised/40" />
+    </div>
+  );
+}
+const lazySection = (load) => dynamic(load, { ssr: false, loading: SectionLoading });
+const TodaySection = lazySection(LAZY.today);
+// หน้าล็อกอิน: โหลดเมื่อรู้แล้วว่ายังไม่ได้ล็อกอิน (ระหว่างนั้นยังเห็นดวงจันทร์หน้าโหลด) — คนที่ล็อกอินค้างไว้จึงไม่ต้องโหลดโค้ดส่วนนี้
+const loadAuthGate = () => import("./AuthGate");
+const AuthGate = dynamic(loadAuthGate, { ssr: false, loading: () => <Splash label="Selene" /> });
+const ReadingSection = lazySection(LAZY.reading);
+const ChatSection = lazySection(LAZY.chat);
+const BirthdaySection = lazySection(LAZY.birthday);
+const PhoneSection = lazySection(LAZY.phone);
+const PrayerSection = lazySection(LAZY.prayer);
+const MarketSection = lazySection(LAZY.market);
+const SettingsModal = dynamic(LAZY.settings, { ssr: false });
+const WalletModal = dynamic(LAZY.wallet, { ssr: false });
+const DeckParticles = dynamic(() => LAZY.deckFx().then((m) => m.DeckParticles), { ssr: false });
+const DeckWash = dynamic(() => LAZY.deckFx().then((m) => m.DeckWash), { ssr: false });
+const FxLayer = dynamic(() => LAZY.deckFx().then((m) => m.FxLayer), { ssr: false });
+const CursorTrail = dynamic(LAZY.cursor, { ssr: false });
+
+let preloaded = false;
+function preloadLazy() {
+  if (preloaded) return;
+  preloaded = true;
+  const run = () => Object.values(LAZY).forEach((load) => load().catch(() => {}));
+  if ("requestIdleCallback" in window) window.requestIdleCallback(run, { timeout: 4000 });
+  else setTimeout(run, 1500);
+}
 
 // ระหว่างเช็ค session ตอนเปิดหน้า: ดวงจันทร์ (ข้างขึ้นข้างแรมจริงของวันนี้) เรืองแสงกลางจอ
 function Splash({ label }) {
@@ -93,6 +132,11 @@ export default function Selene() {
   }, [deck, inApp]);
   const [settingsOpen, setSettingsOpen] = useState(false); // false | true | "mfa" (เปิดตรงส่วนตั้งค่า 2FA)
   const [adminOpen, setAdminOpen] = useState(false);
+
+  // ล็อกอินแล้ว → โหลดหน้าอื่น ๆ เตรียมไว้ตอนเครื่องว่าง
+  useEffect(() => {
+    if (user) preloadLazy();
+  }, [user]);
 
   // ล็อกเอาต์แล้วปิดหน้าต่างที่ค้างอยู่
   useEffect(() => {

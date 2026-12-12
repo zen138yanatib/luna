@@ -11,15 +11,8 @@ import { useEffect, useRef, useState } from "react";
 import { reducedMotion } from "./motion";
 import { navOf } from "../shell/navItems";
 
-export function DeckTheme({ deck }) {
-  useEffect(() => {
-    const el = document.documentElement;
-    if (deck) el.setAttribute("data-deck", deck);
-    else el.removeAttribute("data-deck");
-    return () => el.removeAttribute("data-deck");
-  }, [deck]);
-  return null;
-}
+// DeckTheme แยกไปไฟล์ของตัวเอง (โหลดทันที) — ไฟล์นี้โหลดทีหลังเพื่อให้เปิดหน้าแรกเร็ว
+export { DeckTheme } from "./DeckTheme";
 
 // สัญลักษณ์ของแต่ละหน้า (เป็นตัวอักษร จึงไม่ต้องโหลดรูป)
 const GLYPHS = {
