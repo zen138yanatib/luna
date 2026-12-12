@@ -509,4 +509,34 @@ create table oauth_tickets (
 );
 create index oauth_tickets_expires on oauth_tickets (expires)`,
   },
+  {
+    id: "014_push", // Web Push: การสมัครรับแจ้งเตือนต่ออุปกรณ์ + ค่าที่เลือก · บันทึกที่ส่งแล้ว (กันส่งซ้ำข้ามรีสตาร์ต/หลายเครื่อง) — src/push/
+    sql: `
+create table push_subscriptions (
+  id bigserial primary key,
+  endpoint text not null unique check (endpoint like 'https://%' and length(endpoint) <= 1500),
+  p256dh text not null check (length(p256dh) <= 200),
+  auth text not null check (length(auth) <= 100),
+  email text not null references users(email) on delete cascade,
+  lang text not null default 'th' check (lang in ('th','en','zh','ja')),
+  tz text not null default 'Asia/Bangkok' check (length(tz) <= 64),
+  daily boolean not null default true,
+  daily_time text not null default '08:00' check (daily_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'),
+  holy boolean not null default true,
+  holy_eve boolean not null default false,
+  orders boolean not null default true,
+  failures integer not null default 0,
+  created_at bigint not null,
+  last_success_at bigint
+);
+create index push_subscriptions_email on push_subscriptions (email);
+create table push_sent (
+  sub_id bigint not null references push_subscriptions(id) on delete cascade,
+  kind text not null,
+  day text not null,
+  sent_at bigint not null,
+  primary key (sub_id, kind, day)
+);
+create index push_sent_at on push_sent (sent_at)`,
+  },
 ];

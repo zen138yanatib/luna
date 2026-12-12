@@ -45,6 +45,8 @@ import { noteServerError } from "./src/ops/errors.js";
 import { clientErrorBody, createClientErrorRouter, createOpsAdminRouter } from "./src/routes/ops.js";
 import { createAdminOpsRouter } from "./src/routes/adminOps.js";
 import { analyticsBody, createAnalyticsRouter } from "./src/analytics.js";
+import { createPushRouter } from "./src/push/routes.js";
+import { pushConfig, pushPublicConfig, startPushScheduler } from "./src/push/service.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -101,7 +103,8 @@ app.use("/api", (req, res, next) => (internalCaller(req) ? next() : apiIpLimit(r
 // ================= health / ค่าตั้งสาธารณะ =================
 // health ตอบแค่ว่ายังมีชีวิต — รายละเอียดระบบ (ฐานข้อมูล, key, อีเมล) ดูได้ที่ /api/admin/system เท่านั้น
 app.get("/api/health", (req, res) => res.json({ ok: true, time: Date.now() }));
-app.get("/api/config", wrap(async (req, res) => res.json(publicSettings(await getSettings()))));
+// push = { publicKey } เมื่อตั้ง VAPID ครบ (ไม่ตั้ง = null → หน้าเว็บซ่อนการตั้งค่าแจ้งเตือน)
+app.get("/api/config", wrap(async (req, res) => res.json({ ...publicSettings(await getSettings()), push: pushPublicConfig() })));
 
 // ---------- ปิดปรับปรุง ----------
 // ผู้ใช้ทั่วไปเรียก API ไม่ได้ (ยกเว้นล็อกอิน/ค่าตั้ง/health) · แอดมินใช้ได้ตามปกติเพื่อแก้ไขระบบ
@@ -141,6 +144,7 @@ app.use("/api", createPrivacyRouter());
 app.use("/api", createWalletRouter());
 app.use("/api/payments", createPaymentsRouter());
 app.use("/api/client-errors", createClientErrorRouter());
+app.use("/api/push", createPushRouter()); // แจ้งเตือน Web Push (src/push/)
 
 // ================= สถิติการใช้งานแบบรวมยอด (ไม่ระบุตัวตน — ไม่ต้องล็อกอิน) =================
 app.use("/api", createAnalyticsRouter());
@@ -380,6 +384,8 @@ async function start() {
 
   // ยกเลิกออเดอร์ที่ผู้ขายไม่รับใน 48 ชม. / ปิดออเดอร์ที่ผู้ซื้อไม่ยืนยันใน 7 วัน / คืนสินค้า / เติมเงินที่ค้าง / รูปที่ไม่ได้ใช้
   setInterval(sweepAll, 60 * 1000).unref();
+  // แจ้งเตือน Web Push ตามเวลา (ไพ่ประจำวัน / วันพระ) — ส่งซ้ำไม่ได้เพราะจองในตาราง push_sent ก่อนส่ง
+  if (pushConfig().enabled) startPushScheduler({ onResult: (r) => recordJob("push", r) });
 
   const host = listenHost();
   server = app.listen(PORT, host, () => {
@@ -387,6 +393,7 @@ async function start() {
     console.log(`  ✦ อีเมล: ${mailMode()}${mailMode() === "outbox" ? " (ยังไม่ตั้ง SMTP_URL — อีเมลถูกเขียนลง data/outbox และแสดงลิงก์บนหน้าจอแทน)" : ""}`);
     const pc = paymentConfig();
     console.log(pc.provider ? `  ✦ เติมเงิน: ${pc.provider} (${pc.methods.join(", ")})` : "  ✦ เติมเงิน: ปิดอยู่ (ตั้ง PAYMENT_PROVIDER=mock เพื่อทดลอง หรือ omise เพื่อใช้จริง)");
+    console.log(pushConfig().enabled ? "  ✦ แจ้งเตือน Web Push: เปิด" : "  ✦ แจ้งเตือน Web Push: ปิดอยู่ (ตั้ง VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY / VAPID_SUBJECT — ดู README)");
     if (!process.env.ANTHROPIC_API_KEY) {
       console.warn("  ⚠ ยังไม่ได้ตั้ง ANTHROPIC_API_KEY ใน .env — ฟีเจอร์ AI จะยังใช้ไม่ได้");
     }

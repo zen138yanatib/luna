@@ -2,11 +2,12 @@
 
 /* =====================================================================
    หน้า "วันนี้" — หน้าแรกหลังล็อกอิน: เหตุผลที่คนเปิดแอปทุกวัน
-   คำทักทาย + ดวงจันทร์ · ไพ่ประจำวัน (ฟรี) · พลังของวัน · บทสวดประจำวัน · ทางลัดทุกศาสตร์
+   คำทักทาย + ดวงจันทร์ · ไพ่ประจำวัน (ฟรี) · พลังของวัน · บทสวดประจำวัน · ปฏิทินมงคล · ทางลัดทุกศาสตร์
    จอใหญ่ = ตารางสองคอลัมน์ (ไพ่เด่นด้านซ้าย) · มือถือ = คอลัมน์เดียว ไพ่อยู่สูง
    ===================================================================== */
 
 import { useAuth } from "@/context/AuthContext";
+import AuspiciousCard from "./AuspiciousCard";
 import DailyCard from "./DailyCard";
 import DayEnergyCard from "./DayEnergyCard";
 import GreetingHero from "./GreetingHero";
@@ -32,6 +33,9 @@ export default function TodaySection() {
         </div>
         <DayEnergyCard day={dayNumber(now)} />
         <PrayerOfDay dayKey={key} />
+        <div className="md:col-span-2">
+          <AuspiciousCard now={now} />
+        </div>
         <div className="md:col-span-2">
           <QuickTools />
         </div>

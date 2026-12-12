@@ -2,9 +2,11 @@
 
 /* ส่วนหัวของหน้า "วันนี้": คำทักทายตามเวลา + ชื่อ · วันที่ (ปฏิทินพุทธศักราชสำหรับภาษาไทย) · ดวงจันทร์คืนนี้ · วันต่อเนื่อง */
 
-import { CalendarDays, Flame } from "lucide-react";
+import { CalendarDays, Flame, Moon } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { TODAY_TEXT } from "@/lib/todayText";
+import { CALENDAR_TEXT } from "@/lib/calendarText";
+import { lunarDate } from "@/lib/thaiCalendar";
 import { localeOf } from "@/lib/i18n";
 import MoonPhase, { useMoon } from "../fx/MoonPhase";
 import { partOfDay } from "./todayLogic";
@@ -26,6 +28,8 @@ export default function GreetingHero({ name, now, streak }) {
   const moon = useMoon(lang);
   const part = partOfDay(now.getHours());
   const first = String(name || "").trim().split(/\s+/)[0];
+  // วันพระ (ปฏิทินจันทรคติไทย — lib/thaiCalendar.js)
+  const holy = !!lunarDate(now.getFullYear(), now.getMonth() + 1, now.getDate())?.holy;
 
   return (
     <section
@@ -54,6 +58,12 @@ export default function GreetingHero({ name, now, streak }) {
               <span className={PILL} data-today-streak>
                 <Flame aria-hidden="true" className="h-4 w-4 text-[#e0582f] dark:text-[#ff9a6b]" strokeWidth={2} />
                 <span className="tabular-nums">{tx.streak(streak)}</span>
+              </span>
+            )}
+            {holy && (
+              <span className={`${PILL} !bg-[#fff1d6] !text-[#734500] dark:!bg-[#3d2c0c] dark:!text-[#ffd58a]`} data-today-holy-pill>
+                <Moon aria-hidden="true" className="h-4 w-4 fill-[#f5b13d] text-[#c27c0e]" strokeWidth={2} />
+                {CALENDAR_TEXT[lang].holyToday}
               </span>
             )}
             <span className={PILL}>
