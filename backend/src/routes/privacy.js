@@ -21,8 +21,8 @@ import { verifyPassword, publicUser } from "../auth.js";
 import { LANGS } from "../validate.js";
 import { exportEntries } from "../history.js";
 
-export const TERMS_VERSION = "2026-11-06";
-export const PRIVACY_VERSION = "2026-11-06";
+export const TERMS_VERSION = "2026-12-12";
+export const PRIVACY_VERSION = "2026-12-12";
 
 export async function recordConsent(c, email, kind, granted, ip, version = kind === "terms" ? TERMS_VERSION : PRIVACY_VERSION) {
   await c.q(`insert into consents (email, kind, version, granted, ip) values ($1,$2,$3,$4,$5)`, [email, kind, version, granted, ip || null]);
