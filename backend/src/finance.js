@@ -4,6 +4,8 @@
 // ทุกตัวเลขคำนวณจาก ledger / payments / payouts (แหล่งเดียวกับตรวจยอด) — ไม่มีตัวเลขที่พิมพ์เอง
 //
 //  เงินเข้า        เติมเงิน (บาท แยกตามช่องทาง: mock / omise / manual = แอดมินยืนยันโอนนอกระบบ)
+//                 สมาชิก Selene Plus (บาท แยกตามแผน — ledger type membership)
+//  โทเคนโปรโมชัน    โทเคนรายเดือนของสมาชิก (member_grant) + รางวัลชวนเพื่อน (referral_reward − referral_revoke)
 //  การใช้โทเคน     AI (ai + chat) / ดูดวงอื่น ๆ — สุทธิหลังคืนเงินเมื่อ AI ล้มเหลว
 //  ตลาด           GMV (ยอดที่ผู้ซื้อจ่ายเข้า escrow) · ค่าคอม · คืนเงินผู้ซื้อ · ปล่อยให้ร้าน · จ่ายถอนแล้ว
 //  หนี้สินคงค้าง    ณ สิ้นเดือน (หรือ ณ ตอนนี้ถ้าเป็นเดือนปัจจุบัน):
@@ -67,12 +69,18 @@ async function bucketed(bounds) {
   const ledgerTypes = await db.q(
     `select width_bucket(ts, ${B}) as b, type, coalesce(sum(tokens), 0)::bigint as tokens,
             count(distinct order_id)::int as orders
-       from ledger where type in ('market_hold','market_refund','market_release','market_fee','grant') and ts >= $2 and ts < $3 group by 1, 2`,
+       from ledger where type in ('market_hold','market_refund','market_release','market_fee','grant','member_grant','referral_reward','referral_revoke') and ts >= $2 and ts < $3 group by 1, 2`,
     p
   );
   const payouts = await db.q(
     `select width_bucket(${msOf("processed_at")}, ${B}) as b, count(*)::int as n, coalesce(sum(amount), 0)::bigint as amount
        from payouts where status = 'paid' and ${msOf("processed_at")} >= $2 and ${msOf("processed_at")} < $3 group by 1`,
+    p
+  );
+  const members = await db.q(
+    `select width_bucket(ts, ${B}) as b, coalesce(data->>'planId', '?') as plan,
+            count(*)::int as n, coalesce(sum((data->>'amount')::numeric), 0)::float8 as baht
+       from ledger where type = 'membership' and status = 'paid' and ts >= $2 and ts < $3 group by 1, 2`,
     p
   );
   const ai = await db.q(`select width_bucket(ts, ${B}) as b, count(*)::int as n from events where type = 'ai' and ts >= $2 and ts < $3 group by 1`, p);
@@ -83,6 +91,8 @@ async function bucketed(bounds) {
     market: { gmv: 0, orders: 0, refunds: 0, released: 0, commission: 0 },
     grants: 0,
     payouts: { paid: 0, count: 0 },
+    membership: { baht: 0, count: 0, byPlan: {} },
+    promo: { memberGrants: 0, referralRewards: 0 },
   }));
   const at = (b) => out[Number(b) - 1];
   for (const r of topups) {
@@ -114,6 +124,17 @@ async function bucketed(bounds) {
     else if (r.type === "market_release") x.market.released += t;
     else if (r.type === "market_fee") x.market.commission += t;
     else if (r.type === "grant") x.grants += t;
+    else if (r.type === "member_grant") x.promo.memberGrants += t;
+    else if (r.type === "referral_reward" || r.type === "referral_revoke") x.promo.referralRewards += t;
+  }
+  for (const r of members) {
+    const x = at(r.b);
+    if (!x) continue;
+    x.membership.baht = money(x.membership.baht + n(r.baht));
+    x.membership.count += r.n;
+    const pl = (x.membership.byPlan[r.plan] ||= { baht: 0, count: 0 });
+    pl.baht = money(pl.baht + n(r.baht));
+    pl.count += r.n;
   }
   for (const r of payouts) {
     const x = at(r.b);
@@ -165,6 +186,8 @@ export async function monthlyReport(month, { now = new Date() } = {}) {
     market: cur.market,
     grants: cur.grants,
     payouts: cur.payouts,
+    membership: cur.membership,
+    promo: cur.promo,
     liabilities,
     reconciliation: {
       ok: check.ok && market.balanced,
@@ -178,6 +201,7 @@ export async function monthlyReport(month, { now = new Date() } = {}) {
       month: monthKey(new Date(bounds[i])),
       topupBaht: x.topup.baht,
       topupCount: x.topup.count,
+      membershipBaht: x.membership.baht,
       aiSpend: x.spend.ai,
       readingSpend: x.spend.readings,
       gmv: x.market.gmv,
@@ -202,6 +226,7 @@ const CSV_LABELS = {
     wallets: "โทเคนในกระเป๋าผู้ใช้", shops: "ยอดค้างจ่ายร้านค้า", escrow: "เงินพักใน escrow", payoutsPending: "ถอนเงินที่รอโอน", total: "รวม", asOf: "ณ วันที่",
     recon: "สถานะ", ok: "ตรงกันทั้งหมด", bad: "พบยอดไม่ตรง", mismatches: "บัญชีที่ไม่ตรง",
     baht: "บาท", tokens: "โทเคน", count: "รายการ",
+    sMember: "สมาชิก Selene Plus", memberRevenue: "รายได้ค่าสมาชิก", memberCount: "จำนวนการซื้อ/ต่ออายุ", plan: (p) => `แผน ${p}`, memberGrants: "โทเคนรายเดือนของสมาชิก", referralRewards: "รางวัลชวนเพื่อน (สุทธิ)",
   },
   en: {
     section: "Section", metric: "Metric", value: "Value", unit: "Unit", month: "Month",
@@ -213,6 +238,7 @@ const CSV_LABELS = {
     wallets: "User wallet balances", shops: "Shop balances", escrow: "Held in escrow", payoutsPending: "Payouts awaiting transfer", total: "Total", asOf: "As of",
     recon: "Status", ok: "All balanced", bad: "Mismatch found", mismatches: "Mismatched accounts",
     baht: "THB", tokens: "tokens", count: "count",
+    sMember: "Selene Plus membership", memberRevenue: "Membership revenue", memberCount: "Purchases / renewals", plan: (p) => `Plan ${p}`, memberGrants: "Member monthly tokens", referralRewards: "Referral rewards (net)",
   },
   zh: {
     section: "类别", metric: "项目", value: "数值", unit: "单位", month: "月份",
@@ -224,6 +250,7 @@ const CSV_LABELS = {
     wallets: "用户钱包余额", shops: "店铺余额", escrow: "托管中金额", payoutsPending: "待转账提现", total: "合计", asOf: "截至",
     recon: "状态", ok: "全部一致", bad: "发现不一致", mismatches: "不一致账户",
     baht: "泰铢", tokens: "代币", count: "笔",
+    sMember: "Selene Plus 会员", memberRevenue: "会员收入", memberCount: "购买/续订次数", plan: (p) => `方案 ${p}`, memberGrants: "会员每月代币", referralRewards: "邀请奖励（净额）",
   },
   ja: {
     section: "区分", metric: "項目", value: "値", unit: "単位", month: "月",
@@ -235,6 +262,7 @@ const CSV_LABELS = {
     wallets: "ユーザーのウォレット残高", shops: "ショップ残高", escrow: "エスクロー保留中", payoutsPending: "振込待ちの出金", total: "合計", asOf: "時点",
     recon: "状態", ok: "すべて一致", bad: "不一致あり", mismatches: "不一致のアカウント",
     baht: "バーツ", tokens: "トークン", count: "件",
+    sMember: "Selene Plus メンバーシップ", memberRevenue: "メンバーシップ売上", memberCount: "購入・更新件数", plan: (p) => `プラン ${p}`, memberGrants: "メンバーの月次トークン", referralRewards: "紹介特典（純額）",
   },
 };
 
@@ -252,6 +280,11 @@ export function financeCsv(rep, lang = "th") {
   add(L.sTopup, L.topupTotal, rep.topups.baht, L.baht);
   add(L.sTopup, L.topupCount, rep.topups.count, L.count);
   for (const [p, v] of Object.entries(rep.topups.byProvider)) add(L.sTopup, L.provider(p), v.baht, L.baht);
+  add(L.sMember, L.memberRevenue, rep.membership.baht, L.baht);
+  add(L.sMember, L.memberCount, rep.membership.count, L.count);
+  for (const [p, v] of Object.entries(rep.membership.byPlan)) add(L.sMember, L.plan(p), v.baht, L.baht);
+  add(L.sMember, L.memberGrants, rep.promo.memberGrants, L.tokens);
+  add(L.sMember, L.referralRewards, rep.promo.referralRewards, L.tokens);
   add(L.sSpend, L.aiSpend, rep.spend.ai, L.tokens);
   add(L.sSpend, L.aiCalls, rep.spend.aiCalls, L.count);
   add(L.sSpend, L.readingSpend, rep.spend.readings, L.tokens);
@@ -270,9 +303,9 @@ export function financeCsv(rep, lang = "th") {
 
   const lines = rows.map((r) => r.map(csvEsc).join(","));
   lines.push("", csvEsc(L.sTrend));
-  lines.push([L.month, L.topupTotal, L.topupCount, L.aiSpend, L.readingSpend, L.gmv, L.commission, L.refunds, L.payoutsPaid].map(csvEsc).join(","));
+  lines.push([L.month, L.topupTotal, L.topupCount, L.memberRevenue, L.aiSpend, L.readingSpend, L.gmv, L.commission, L.refunds, L.payoutsPaid].map(csvEsc).join(","));
   for (const t of rep.trend) {
-    lines.push([t.month, t.topupBaht, t.topupCount, t.aiSpend, t.readingSpend, t.gmv, t.commission, t.refunds, t.payoutsPaid].map(csvEsc).join(","));
+    lines.push([t.month, t.topupBaht, t.topupCount, t.membershipBaht, t.aiSpend, t.readingSpend, t.gmv, t.commission, t.refunds, t.payoutsPaid].map(csvEsc).join(","));
   }
   return "﻿" + lines.join("\r\n");
 }

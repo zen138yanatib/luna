@@ -2,7 +2,7 @@
 // routes/payments.js — เติมเงิน (Lab 12) · mount ที่ /api/payments
 // ---------------------------------------------------------------------
 //  GET  /config                 วิธีจ่ายที่เปิดอยู่ + แพ็กเกจ
-//  POST /                       สร้างคำสั่งเติมเงิน { packageId, method, cardToken? }
+//  POST /                       สร้างคำสั่งเติมเงิน { packageId, method, cardToken? } · สมาชิก Selene Plus { planId, method, cardToken? }
 //  GET  /                       ประวัติของฉัน
 //  GET  /:id                    สถานะ (ถาม gateway ใหม่ถ้ายังรอจ่าย)
 //  POST /webhook/omise          gateway แจ้งผล (ไม่ต้องล็อกอิน — เราไปเช็คสถานะจริงเอง)
@@ -11,7 +11,7 @@
 
 import { Router } from "express";
 import { auth } from "./auth.js";
-import { publicPackages, CURRENCY } from "../billing.js";
+import { publicPackages, publicPlans, CURRENCY } from "../billing.js";
 import { paymentConfig, PaymentError } from "../payments/providers.js";
 import * as PAY from "../payments/service.js";
 import { rateLimit } from "../market/ratelimit.js";
@@ -35,10 +35,11 @@ const h = (fn) => async (req, res) => {
 export function createPaymentsRouter() {
   const r = Router();
 
-  r.get("/config", (req, res) => res.json({ ...paymentConfig(), packages: publicPackages(), currency: CURRENCY }));
+  r.get("/config", (req, res) => res.json({ ...paymentConfig(), packages: publicPackages(), plans: publicPlans(), currency: CURRENCY }));
 
   r.post("/", auth, createLimit, h(async (req, res) => {
-    const pay = await PAY.createTopup(req.user, req.body || {});
+    const body = req.body || {};
+    const pay = body.planId !== undefined ? await PAY.createMembershipPayment(req.user, body) : await PAY.createTopup(req.user, body);
     res.status(201);
     return { payment: PAY.publicPayment(pay) };
   }));

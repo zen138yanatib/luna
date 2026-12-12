@@ -9,7 +9,8 @@ import { randomBytes } from "node:crypto";
 import { Router } from "express";
 import * as db from "../pg/db.js";
 import * as R from "../pg/repo.js";
-import { COSTS, CURRENCY, publicPackages } from "../billing.js";
+import { COSTS, CURRENCY, publicPackages, actionCost, costTable, publicPlans, publicBenefits } from "../billing.js";
+import * as MEM from "../membership.js";
 import { getSettings } from "../settings.js";
 import { auth, requireAdmin, findUser } from "./auth.js";
 import { otherActiveAdmins } from "../market/service.js";
@@ -36,16 +37,22 @@ export async function creditTopup(t, ledgerId) {
 // คืน { charged:false } เมื่อระบบคิดเงินปิด/ราคา 0 · { short:true, balance } เมื่อยอดไม่พอ
 // · { charged:true, ledgerId, balance } เมื่อหักแล้ว (ใช้ ledgerId คืนเงินได้ถ้างานล้มเหลว)
 // ---------------------------------------------------------------------
-export async function chargeAction(email, action) {
-  const cost = COSTS[action];
-  if (cost === undefined) throw new Error("unknown action " + action);
-  if (!(await getSettings()).billingEnabled || cost === 0) return { charged: false, cost };
+// ราคาคิดจาก actionCost() (billing.js) ที่เดียว — สมาชิก Selene Plus ได้ส่วนลดอัตโนมัติ
+// perk "dailyCard" (AI อ่านไพ่ประจำวัน): สมาชิกได้ฟรีวันละครั้ง → { charged:false, cost:0, perk } (ล้มเหลวให้คืนด้วย MEM.releaseDailyPerk)
+// ---------------------------------------------------------------------
+export async function chargeAction(email, action, { perk } = {}) {
+  const base = COSTS[action];
+  if (base === undefined) throw new Error("unknown action " + action);
+  if (!(await getSettings()).billingEnabled || base === 0) return { charged: false, cost: base };
+  const member = await MEM.isMember(email);
+  if (perk === "dailyCard" && action === "ai" && member && (await MEM.claimDailyPerk(email))) return { charged: false, cost: 0, perk };
+  const cost = actionCost(action, { member });
   return db.tx(async (t) => {
     const w = await R.lockWallet(t, email);
     if (w.balance < cost) return { short: true, cost, balance: w.balance };
     const after = await R.addToWallet(t, email, -cost);
     const ledgerId = newId("txn");
-    await R.addLedger(t, { id: ledgerId, email, type: "spend", status: "done", action, tokens: -cost, ts: Date.now() });
+    await R.addLedger(t, { id: ledgerId, email, type: "spend", status: "done", action, tokens: -cost, ...(cost !== base ? { baseCost: base, member: true } : {}), ts: Date.now() });
     return { charged: true, cost, ledgerId, balance: after.balance };
   });
 }
@@ -69,12 +76,20 @@ export function createWalletRouter() {
   // ยอดคงเหลือ + แพ็กเกจ + ราคาต่อครั้ง + ประวัติล่าสุด
   r.get("/wallet", auth, wrap(async (req, res) => {
     const wallet = await R.ensureWallet(db, req.user.email);
+    const s = await getSettings();
+    const membership = MEM.publicMembership(await MEM.getMembership(db, req.user.email));
     res.json({
-      enabled: (await getSettings()).billingEnabled,
+      enabled: s.billingEnabled,
       currency: CURRENCY,
       balance: wallet.balance,
       packages: publicPackages(),
-      costs: COSTS,
+      costs: costTable({ member: membership.active }), // ราคาที่ผู้ใช้คนนี้จ่ายจริง
+      baseCosts: COSTS,
+      membership,
+      plans: publicPlans(),
+      benefits: publicBenefits(),
+      membershipOpen: s.billingEnabled && s.membershipEnabled,
+      referralEnabled: s.referralEnabled,
       ledger: await R.ledgerWhere(db, "email = $1", [req.user.email], "order by ts desc, id desc limit 30"),
     });
   }));
@@ -87,19 +102,13 @@ export function createWalletRouter() {
 
     // AI/แชทคิดเงินฝั่ง server ตอนเรียก AI เอง — ห้ามหักซ้ำผ่านทางนี้
     if (action === "ai" || action === "chat") return res.status(400).json({ error: "charged_by_server" });
-    if (!(await getSettings()).billingEnabled || cost === 0) {
+    const out = await chargeAction(req.user.email, action);
+    if (out.short) return res.status(402).json({ error: "insufficient_tokens", cost: out.cost, balance: out.balance });
+    if (!out.charged) {
       const w = await R.ensureWallet(db, req.user.email);
-      return res.json({ ok: true, charged: false, cost, balance: w.balance });
+      return res.json({ ok: true, charged: false, cost: out.cost, balance: w.balance });
     }
-    const out = await db.tx(async (t) => {
-      const w = await R.lockWallet(t, req.user.email);
-      if (w.balance < cost) return { short: true, balance: w.balance };
-      const after = await R.addToWallet(t, req.user.email, -cost);
-      await R.addLedger(t, { id: newId("txn"), email: req.user.email, type: "spend", status: "done", action, tokens: -cost, ts: Date.now() });
-      return { balance: after.balance };
-    });
-    if (out.short) return res.status(402).json({ error: "insufficient_tokens", cost, balance: out.balance });
-    res.json({ ok: true, charged: true, cost, balance: out.balance });
+    res.json({ ok: true, charged: true, cost: out.cost, balance: out.balance });
   }));
 
   // แอดมินเติม/หักโทเคน (ทดสอบระบบ / ชดเชย / โอนเงินนอกระบบ)
