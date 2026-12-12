@@ -1,0 +1,60 @@
+/* แชทกับ AI (components/ChatSection.jsx) */
+
+/* กล่องแชทสูงพอดีจอที่เหลือ: --vvh = ความสูงส่วนที่มองเห็น, --chat-top = ระยะจากบนสุดของเอกสาร (วัดด้วย JS)
+   มือถือ: หักแถบเมนูล่าง (62px + safe-area) · จอกลางขึ้นไปไม่มีแถบล่าง */
+.chat-fit {
+  height: max(440px, calc(var(--vvh, 100dvh) - var(--chat-top, 180px) - 62px - env(safe-area-inset-bottom) - 10px));
+}
+@media (min-width: 768px) {
+  .chat-fit {
+    height: max(520px, calc(var(--vvh, 100dvh) - var(--chat-top, 200px) - 20px));
+  }
+}
+/* คีย์บอร์ดมือถือเปิด: แถบล่างถูกคีย์บอร์ดบัง → กล่องสูงเท่าส่วนที่มองเห็น */
+.chat-fit[data-kb="1"] {
+  height: max(260px, calc(var(--vvh) - 12px));
+}
+
+/* ข้อความใหม่ค่อย ๆ ลอยขึ้น */
+@keyframes chatIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.chat-in {
+  animation: chatIn 0.32s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+/* จุดสามจุดระหว่างรอคำตอบ */
+@keyframes chatDot {
+  0%, 80%, 100% { opacity: 0.3; transform: translateY(0); }
+  40% { opacity: 0.95; transform: translateY(-3px); }
+}
+.chat-dot {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: currentColor;
+  animation: chatDot 1.2s ease-in-out infinite;
+}
+
+/* ไอคอนการ์ดคำถามแนะนำ: สีประจำหัวข้อ (--tint) บนพื้นจางของสีเดียวกัน */
+.chat-card-icon {
+  color: var(--tint);
+  background: color-mix(in srgb, var(--tint) 13%, transparent);
+}
+html.dark .chat-card-icon {
+  color: color-mix(in srgb, var(--tint) 45%, white);
+  background: color-mix(in srgb, var(--tint) 26%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-in { animation: none; }
+  .chat-dot { animation: none; opacity: 0.6; }
+}
+
+/* ช่องพิมพ์: วงโฟกัสอยู่ที่กรอบรอบนอก (focus-within) แทน — ไม่ซ้อนวงสี่เหลี่ยมในกล่องมน */
+.chat-input:focus-visible,
+html.dark .chat-input:focus-visible {
+  outline: none;
+}

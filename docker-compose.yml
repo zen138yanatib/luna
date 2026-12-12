@@ -1,0 +1,110 @@
+# =====================================================================
+# Selene — production stack (ดูขั้นตอนเต็มใน DEPLOY.md)
+#   cp .env.example .env                          # โดเมน / รหัสผ่านฐานข้อมูล
+#   cp deploy/backend.env.example deploy/backend.env   # ค่าลับของ backend
+#   docker compose up -d --build
+#
+#   Internet ──443──► caddy ──/api/*, /uploads/*──► backend:8787 ──► db:5432
+#                          └──── ทุกอย่างอื่น ─────► frontend:3000
+# ฐานข้อมูลและ backend ไม่เปิดพอร์ตออกนอกเครื่อง — เข้าได้ผ่าน Caddy เท่านั้น
+# =====================================================================
+name: selene
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: selene
+      POSTGRES_USER: selene
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U selene -d selene"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    logging: *logging
+    networks: [internal]
+
+  backend:
+    build: ./backend
+    image: selene-backend:${APP_VERSION:-latest}
+    restart: unless-stopped
+    init: true # ส่ง SIGTERM ถึง node ให้ปิดอย่างนุ่มนวล (รอคำขอค้างจบ)
+    env_file: deploy/backend.env
+    # ค่าด้านล่าง "ทับ" ค่าใน deploy/backend.env — ผูกกับโครงสร้างของ stack นี้
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://selene:${POSTGRES_PASSWORD}@db:5432/selene
+      FRONTEND_URL: https://${DOMAIN:?set DOMAIN in .env}
+      CORS_ORIGIN: https://${DOMAIN}
+      API_PUBLIC_URL: https://${DOMAIN} # redirect URI ของ Google/Facebook/LINE = https://<DOMAIN>/api/auth/oauth/<provider>/callback
+      TRUST_PROXY: "1" # มี Caddy คั่นหน้า 1 ชั้น
+      APP_VERSION: ${APP_VERSION:-dev}
+      LOG_FORMAT: json
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?set INTERNAL_API_KEY in .env} # ให้หน้าสาธารณะ (SSR) มีโควตาแยกจากผู้ใช้
+    volumes:
+      - uploads:/app/uploads
+      - backend-data:/app/data # outbox อีเมล (กรณียังไม่ตั้ง SMTP)
+    depends_on:
+      db:
+        condition: service_healthy
+    logging: *logging
+    networks: [internal]
+
+  frontend:
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_API_BASE: https://${DOMAIN}
+        NEXT_PUBLIC_APP_VERSION: ${APP_VERSION:-}
+    image: selene-frontend:${APP_VERSION:-latest}
+    restart: unless-stopped
+    init: true
+    environment:
+      API_INTERNAL_BASE: http://backend:8787 # หน้าสาธารณะ (SSR) เรียก backend ตรงในเครือข่ายภายใน
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY}
+    depends_on:
+      backend:
+        condition: service_healthy
+    logging: *logging
+    networks: [internal]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp" # HTTP/3
+    environment:
+      DOMAIN: ${DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data # ใบรับรอง HTTPS — ห้ามลบ (ขอใหม่บ่อยจะติด rate limit ของ Let's Encrypt)
+      - caddy_config:/config
+    depends_on:
+      - frontend
+      - backend
+    logging: *logging
+    networks: [internal]
+
+volumes:
+  pgdata:
+  uploads:
+  backend-data:
+  caddy_data:
+  caddy_config:
+
+networks:
+  internal:

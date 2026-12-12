@@ -24,9 +24,7 @@
 
 ## 0. สิ่งที่ต้องมีก่อน
 
-- **Node.js 18.17 ขึ้นไป** — เช็คด้วย `node -v`
-  (โปรเจกต์นี้ตรึงไว้ที่ Next 14.2 + Tailwind 3.4 เพราะเครื่องที่พัฒนาใช้ Node 18.17.0
-  ถ้าอัปเป็น Node 20+ แล้วอยากขยับเป็น Next 15 / Tailwind 4 ก็ทำได้ภายหลัง)
+- **Node.js 20 ขึ้นไป** (แนะนำ 22) — เช็คด้วย `node -v` · โปรเจกต์ใช้ Next 15 + React 19 + Tailwind 3.4
 - **npm** (ติดมากับ Node อยู่แล้ว)
 
 ---
@@ -37,19 +35,19 @@
 
 ```powershell
 # 1.1 ติดตั้ง dependency ของ frontend
-cd "D:\Users\zen\project test 1"
+cd "D:\Users\zen\selene"
 npm install
 ```
 
 ```powershell
 # 1.2 ติดตั้ง dependency ของ backend
-cd "D:\Users\zen\project test 1\backend"
+cd "D:\Users\zen\selene\backend"
 npm install
 ```
 
 ```powershell
 # 1.3 สร้างไฟล์ตั้งค่าของ backend จากตัวอย่าง
-cd "D:\Users\zen\project test 1\backend"
+cd "D:\Users\zen\selene\backend"
 Copy-Item .env.example .env
 ```
 
@@ -74,7 +72,7 @@ ANTHROPIC_API_KEY=sk-ant-...
 ### เทอร์มินัลที่ 1 — Backend
 
 ```powershell
-cd "D:\Users\zen\project test 1\backend"
+cd "D:\Users\zen\selene\backend"
 npm run dev
 ```
 
@@ -88,14 +86,14 @@ npm run dev
 ### เทอร์มินัลที่ 2 — Frontend
 
 ```powershell
-cd "D:\Users\zen\project test 1"
+cd "D:\Users\zen\selene"
 npm run dev
 ```
 
 รอจนขึ้น
 
 ```
-▲ Next.js 14.2.15
+▲ Next.js 15.x
 - Local:  http://localhost:3000
 ✓ Ready
 ```
@@ -143,6 +141,8 @@ npm run dev
 | `npm run build` | build เวอร์ชัน production ลงโฟลเดอร์ `.next/` |
 | `npm start` | รันเวอร์ชันที่ build แล้ว (ต้อง `npm run build` ก่อน) |
 | `npm run lint` | ตรวจโค้ดด้วย ESLint |
+| `node scripts/i18n-check.mjs` | ตรวจคำแปล: ทุกภาษามีคีย์ครบ ไม่มีอักษรไทยหลุดในจีน/ญี่ปุ่น |
+| `node scripts/i18n-packs-verify.mjs` | ตรวจระบบแยกภาษา: bundle ที่ตัด zh/ja + แพ็กภาษา = ต้นฉบับทุกตัวอักษร |
 
 ### Backend (`backend/`)
 
@@ -150,6 +150,25 @@ npm run dev
 |---|---|
 | `npm run dev` | รันพร้อม `--watch` (แก้โค้ดแล้ว restart เอง) |
 | `npm start` | รันแบบธรรมดา |
+| `npm test` | เทสต์ทั้งหมดของ backend (ฐานข้อมูลในหน่วยความจำ) |
+
+### เทสต์ E2E ด้วยเบราว์เซอร์จริง (`e2e/`)
+
+| คำสั่ง | ทำอะไร |
+|---|---|
+| `npm install` | ครั้งแรกครั้งเดียว (playwright-core + axe-core — ใช้ Edge/Chrome ที่มีในเครื่อง) |
+| `npm test` | build แล้วเปิด backend + หน้าเว็บให้เอง → สมัคร/ยืนยัน/ล็อกอิน/2FA, ทุกหมวดบน iPhone/iPad/คอม ทั้งสองธีม, ทุกภาษา, ตลาด, แอดมิน, accessibility (axe WCAG 2.1 AA) |
+| `npm run test:nobuild` | เหมือนข้างบนแต่ใช้ build เดิม |
+| `node run.mjs --only=market` | รันเฉพาะไฟล์ที่ชื่อมีคำนี้ |
+
+พอร์ต 8790 / 3290 ต้องว่าง (ตั้ง `E2E_API_PORT` / `E2E_APP_PORT` ได้) · รูปตอนเทสต์อยู่ที่ `e2e/artifacts/`
+
+### ภาษา (ไทย / English / 中文 / 日本語)
+
+ข้อความทุกภาษาอยู่ในไฟล์ `lib/*Text.js` (และข้อมูลไพ่/บทสวดใน `lib/`) แบบ `{ en, th, zh, ja }` — แก้ที่นั่นที่เดียว
+ตอน build production คำแปลจีน/ญี่ปุ่นถูกแยกออกจาก bundle หลักอัตโนมัติ (`scripts/i18n-strip-loader.cjs`)
+และโหลดเฉพาะเมื่อผู้ใช้เลือกภาษานั้น (`lib/langpacks/` สร้างใหม่ทุกครั้งที่ build — ไม่ต้อง commit)
+ข้อจำกัดเดียว: ฟังก์ชันในคำแปล (เช่น `count: (n) => ...`) ต้องไม่อ้างตัวแปรอื่นในไฟล์ — ถ้าอ้าง build จะแจ้งตำแหน่งให้แก้
 
 ---
 
@@ -164,6 +183,24 @@ NEXT_PUBLIC_API_BASE=https://api.example.com
 แล้ว **restart** `npm run dev` (ตัวแปร `NEXT_PUBLIC_*` ถูกฝังตอน build)
 
 อย่าลืมตั้ง `CORS_ORIGIN` ใน `backend/.env` ให้ตรงกับโดเมนของ frontend ด้วย
+
+> ขึ้นระบบจริง (Docker + PostgreSQL + Caddy/HTTPS, สำรองข้อมูล, log, แจ้งเตือน) ดู **[DEPLOY.md](DEPLOY.md)**
+
+ตัวแปรอื่นของ frontend (ดูตัวอย่างใน `.env.example` ที่ราก)
+
+| ตัวแปร | ใช้ทำอะไร |
+|---|---|
+| `NEXT_PUBLIC_SITE_URL` | โดเมนจริงของหน้าเว็บ เช่น `https://selene.example.com` — ใช้ทำ canonical, OpenGraph, `robots.txt`, `sitemap.xml` (ไม่ตั้ง = `http://localhost:3000`) |
+| `API_INTERNAL_BASE` | (ไม่บังคับ) ที่อยู่ backend ที่ **server ของ Next** เรียกตอนเรนเดอร์หน้าร้าน/สินค้าสาธารณะ เช่น `http://backend:8787` ในเครือข่ายภายใน — ไม่ตั้ง = ใช้ `NEXT_PUBLIC_API_BASE` |
+
+### หน้าสาธารณะ + แอปที่ติดตั้งได้ (PWA)
+
+- `/shop/<slug>` และ `/product/<id>` — หน้าร้าน/สินค้าที่แชร์ลิงก์ได้ ไม่ต้องล็อกอิน (เรนเดอร์ฝั่ง server, มีรูปพรีวิว OpenGraph)
+  ภาษาเลือกจาก `?lang=th|en|zh|ja` หรือ `Accept-Language` · ปุ่ม "เปิดใน Selene" พาเข้าแอป (ล็อกอินก่อน แล้วเปิดสินค้านั้น)
+  ข้อมูลมาจาก `GET /api/market/public/*` — เฉพาะร้านที่อนุมัติ + สินค้าที่เปิดขาย, จำกัดความถี่ต่อ IP (`MARKET_PUBLIC_RATE_MAX` ใน `backend/.env`, ค่าเริ่มต้น 300/นาที)
+- ลิงก์ตรงเข้าส่วนต่าง ๆ ของแอป: `/?section=chat|poker|birthday|phone|prayer|market`, `/?product=<id>`, `/?shop=<slug>`
+- service worker (`public/sw.js`) ลงทะเบียนเฉพาะ `npm run build && npm start` (ไม่ทำงานตอน `npm run dev`) —
+  ไม่แคช `/api/*` หรือคำขอที่มี Authorization เด็ดขาด · ไอคอนแอปอยู่ที่ `public/icons/` (สร้างจาก `app/icon.svg`)
 
 ---
 
@@ -184,16 +221,13 @@ NEXT_PUBLIC_API_BASE=https://api.example.com
 
 ## 7. แคปหน้าจออัตโนมัติ
 
-ต้องเปิด `npm run dev` ค้างไว้ก่อน แล้วรันในอีกเทอร์มินัล
-
 ```powershell
-cd "D:\Users\zen\project test 1\screenshots"
-npm install
-node capture.mjs
+cd "D:\Users\zen\selene\screenshots"
+npm run shots
 ```
 
 ได้รูปทุกหน้า ทั้งธีมสว่างและมืด ใน `screenshots/light/` และ `screenshots/dark/`
-(สคริปต์จำลอง API ให้เอง จึงไม่ต้องเปิด backend) — รายละเอียดใน `screenshots/README.md`
+สคริปต์เปิด backend + หน้าเว็บจริงและใส่ข้อมูลตัวอย่างให้เอง (ไม่ต้องเปิดอะไรไว้ก่อน) — รายละเอียดใน `screenshots/README.md`
 
 ---
 

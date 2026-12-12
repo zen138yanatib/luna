@@ -10,108 +10,298 @@
    boxShadow) จึงเรียกใช้ผ่านคลาส Tailwind ปกติได้ เช่น bg-surface, text-ink
    ===================================================================== */
 @layer base {
+  /* ---------- ธีมสว่าง: "รุ่งอรุณ" — พาสเทลพีช / ชมพู / ม่วงไลแลค / ฟ้า ---------- */
   :root {
-    --cream: #fbf3e4;
-    --cream-deep: #f4e7d0;
-    --card-bg: #fffaf0;
-    --ink: #6b5b4d;
-    --ink-soft: #9b8a78;
-    --shadow: rgba(176, 148, 120, 0.25);
+    /* ชมพูเข้มประจำแอป (r g b) — ธีมสว่างเข้มขึ้นให้ตัวหนังสือขาวบนพื้นนี้อ่านชัด (WCAG) */
+    --accent-deep-rgb: 210 54 106;
+    /* พื้นทึบที่มีตัวหนังสือขาว (ปุ่ม/ชิปที่เลือก) — ใช้ค่าเดียวทั้งสองธีม ให้คอนทราสต์ ≥ 4.5:1 เสมอ
+       (accent-deep ในธีมมืดสว่างขึ้นเพื่อใช้เป็นสีตัวหนังสือบนพื้นมืด จึงไม่เหมาะเป็นพื้นของตัวหนังสือขาว) */
+    --accent-fill-rgb: 210 54 106;
+    --cream: #f7f3ff;
+    --cream-deep: rgba(96, 64, 180, 0.18);
+    --card-bg: rgba(255, 255, 255, 0.64);
+    --ink: #1c1236;
+    --ink-soft: #564a7a;
+    --shadow: rgba(88, 52, 170, 0.18);
+    --shadow-strong: rgba(60, 30, 130, 0.3);
+    --glass-edge: rgba(255, 255, 255, 0.75);
+    --glass-blur: 18px;
 
-    --page-bg: radial-gradient(circle at 20% 10%, #fdf6ea 0%, transparent 45%),
-      radial-gradient(circle at 85% 80%, #f7ebd6 0%, transparent 40%),
-      linear-gradient(var(--cream), var(--cream));
-    --surface: linear-gradient(165deg, #fffdf7 0%, #f6ead2 100%);
-    --surface-soft: linear-gradient(165deg, #fffdf7 0%, #f9efdb 100%);
-    --deck-back: linear-gradient(160deg, #fff7ea 0%, #f4e3c6 100%);
-    --animal-on: linear-gradient(160deg, #fff4e6 0%, #f7e2c4 100%);
-    --auth-mark-core: radial-gradient(circle, #fffdf7 55%, transparent 78%);
+    /* ออโรราหลายสี สดและอิ่ม: ชมพูแมเจนตา · ส้มพีช · ม่วงไฟฟ้า · ฟ้าไซแอน · เขียวมิ้นต์ */
+    --sky-base: #e7d9ff;
+    --blob-1: #ff3d9a; /* ชมพูแมเจนตา */
+    --blob-2: #ff9a3c; /* ส้มพีชทอง */
+    --blob-3: #7b4dff; /* ม่วงไฟฟ้า */
+    --blob-4: #19b8f0; /* ฟ้าไซแอน */
+    --blob-5: #16d19c; /* เขียวมิ้นต์ */
+    --blob-opacity: 0.9;
+    --dot-color: rgba(90, 50, 200, 0.55);
+    --mist: rgba(255, 232, 246, 0.32);
+    --grain-opacity: 0.06;
+    --meteor-head: #ffffff;
+    --meteor-glow: rgba(236, 79, 128, 0.85);
+    --meteor-tail: linear-gradient(90deg, #fff 0%, #ff8fc0 18%, rgba(139, 92, 246, 0.55) 55%, transparent 100%);
 
-    --field: #fffdf8;
+    --page-bg: radial-gradient(60% 50% at 12% 8%, rgba(255, 61, 154, 0.42) 0%, transparent 70%),
+      radial-gradient(55% 45% at 88% 18%, rgba(123, 77, 255, 0.45) 0%, transparent 70%),
+      radial-gradient(55% 45% at 15% 90%, rgba(25, 184, 240, 0.38) 0%, transparent 70%),
+      radial-gradient(60% 50% at 82% 92%, rgba(22, 209, 156, 0.32) 0%, transparent 70%),
+      linear-gradient(var(--sky-base), var(--sky-base));
+    --auth-bg: var(--page-bg);
+    --surface: linear-gradient(160deg, rgba(255, 255, 255, 0.82) 0%, rgba(255, 245, 252, 0.62) 100%);
+    --surface-soft: linear-gradient(160deg, rgba(255, 255, 255, 0.74) 0%, rgba(246, 240, 255, 0.56) 100%);
+    /* แผงที่ลอยทับเนื้อหา (ปฏิทิน / ตัวเลือก) — ทึบกว่ากระจกปกติ ไม่งั้นมองทะลุเห็นตัวหนังสือด้านหลัง */
+    --popover-bg: linear-gradient(160deg, rgba(255, 255, 255, 0.97) 0%, rgba(250, 243, 255, 0.95) 100%);
+    --deck-back: linear-gradient(155deg, #ffd6e4 0%, #e3d6ff 55%, #cfe9ff 100%);
+    --animal-on: linear-gradient(160deg, #ffe4ef 0%, #e8deff 100%);
+    --auth-mark-core: radial-gradient(circle, #ffffff 55%, transparent 78%);
+
+    --field: rgba(255, 255, 255, 0.72);
     --front-bg: #ffffff;
-    --front-border: #ece2d0;
-    --pos-label-bg: #fceee6;
-    --pip-black: #6b5b4d;
-    --hover-surface: #fffdf7;
-    --ok: #7ba05b;
-    --ok-bg: #eef4e3;
-    --rev: #c98a8a;
-    --rev-bg: #f8eaea;
+    --front-border: #e6defa;
+    --pos-label-bg: #ffe3ee;
+    --pip-black: #22183d;
+    --hover-surface: rgba(255, 255, 255, 0.92);
+    --ok: #0f9d7a;
+    --ok-bg: #d9f7ee;
+    --rev: #e5486f;
+    --rev-bg: #ffe4ec;
 
-    /* จุดดาวจาง ๆ บนพื้นหลัง */
-    --dots-opacity: 0.6;
-    --dots-bg: radial-gradient(2px 2px at 10% 20%, #e8cfa8 50%, transparent 51%),
-      radial-gradient(2px 2px at 80% 15%, #ecd8b6 50%, transparent 51%),
-      radial-gradient(3px 3px at 30% 70%, #f0dcc0 50%, transparent 51%),
-      radial-gradient(2px 2px at 65% 60%, #e8cfa8 50%, transparent 51%),
-      radial-gradient(2px 2px at 50% 35%, #ecd8b6 50%, transparent 51%),
-      radial-gradient(3px 3px at 90% 50%, #f0dcc0 50%, transparent 51%);
+    --dots-opacity: 0.5;
+    --dots-bg: none;
 
-    /* ดาวระยิบ / ประกาย / ดาวตก ที่ขอบซ้าย-ขวา
-       ธีมสว่างใช้โทนน้ำตาลทองเข้ม เพื่อให้เห็นชัดบนพื้นครีม */
-    --star-bg: #a86a16;
-    --star-shadow: 0 0 8px 1px rgba(168, 106, 22, 0.55);
-    --spark-color: #9c6212;
-    --spark-shadow: 0 0 12px rgba(156, 98, 18, 0.5);
-    --shoot-bg: linear-gradient(
-      90deg,
-      rgba(160, 108, 30, 0) 0%,
-      rgba(150, 98, 22, 0.8) 55%,
-      #6f4a12 100%
-    );
-    --shoot-drop: 0 0 6px rgba(130, 86, 20, 0.55);
+    --star-bg: #8b5cf6;
+    --star-shadow: 0 0 10px 2px rgba(139, 92, 246, 0.55);
+    --spark-color: #ec4f80;
+    --spark-shadow: 0 0 14px rgba(236, 79, 128, 0.55);
+    --shoot-bg: var(--meteor-tail);
+    --shoot-drop: 0 0 6px rgba(236, 79, 128, 0.6);
+    /* ---- ระบบดีไซน์ v2: เส้น / พื้นยก / พื้นกลับสี / แถบเมนู ---- */
+    --line: rgba(44, 24, 100, 0.1);
+    --line-strong: rgba(44, 24, 100, 0.18);
+    --raised: rgba(255, 255, 255, 0.94);
+    --inverse: #1c1236;
+    --on-inverse: #ffffff;
+    --nav-bg: rgba(255, 255, 255, 0.78);
   }
 
+  /* ---------- ธีมมืด: "ออโรราเที่ยงคืน" — กรมท่าเข้ม + แมเจนตา / ม่วง / ฟ้า ---------- */
   html.dark {
-    --cream: #2b2420;
-    --cream-deep: #463b32;
-    --card-bg: #342d27;
-    --ink: #efe5d6;
-    --ink-soft: #b7a88f;
-    --shadow: rgba(0, 0, 0, 0.5);
+    --accent-deep-rgb: 230 69 121;
+    --cream: #0a0d24;
+    --cream-deep: rgba(255, 255, 255, 0.12);
+    --card-bg: rgba(22, 12, 48, 0.55);
+    --ink: #f3f0ff;
+    --ink-soft: #aab0d9;
+    --shadow: rgba(2, 4, 20, 0.55);
+    --shadow-strong: rgba(0, 0, 10, 0.7);
+    --glass-edge: rgba(255, 255, 255, 0.1);
 
-    --page-bg: radial-gradient(circle at 20% 10%, #342b24 0%, transparent 45%),
-      radial-gradient(circle at 85% 80%, #2f2823 0%, transparent 40%),
-      linear-gradient(var(--cream), var(--cream));
-    --surface: linear-gradient(165deg, #3a322b 0%, #2c2520 100%);
-    --surface-soft: linear-gradient(165deg, #3a322b 0%, #2c2520 100%);
-    --deck-back: linear-gradient(160deg, #3c332b 0%, #2c2520 100%);
-    --animal-on: linear-gradient(160deg, #46392c 0%, #38302a 100%);
-    --auth-mark-core: radial-gradient(circle, #37302a 55%, transparent 78%);
+    --sky-base: #07041a;
+    --blob-1: #e879f9; /* ฟูเชีย */
+    --blob-2: #f472b6; /* ชมพู */
+    --blob-3: #8b5cf6; /* ม่วงไวโอเล็ต */
+    --blob-4: #a855f7; /* ม่วง */
+    --blob-5: #6366f1; /* ครามม่วง */
+    --blob-opacity: 0.36;
+    --dot-color: rgba(255, 255, 255, 0.7);
+    --mist: rgba(200, 120, 255, 0.16);
+    --grain-opacity: 0.09;
+    --meteor-head: #ffffff;
+    --meteor-glow: rgba(255, 200, 255, 0.95);
+    --meteor-tail: linear-gradient(90deg, #fff 0%, #ffd1f0 12%, rgba(236, 79, 128, 0.75) 35%, rgba(139, 92, 246, 0.4) 65%, transparent 100%);
 
-    --field: #2a231e;
-    --front-bg: #38322b;
-    --front-border: #4a3d33;
-    --pos-label-bg: #4a3d33;
-    --pip-black: #ece0cc;
-    --hover-surface: #3c332b;
-    --ok: #aecb8b;
-    --ok-bg: #333f29;
-    --rev: #e2a5a5;
-    --rev-bg: #45302f;
+    --page-bg: radial-gradient(55% 45% at 15% 10%, rgba(139, 92, 246, 0.24) 0%, transparent 70%),
+      radial-gradient(50% 45% at 85% 20%, rgba(236, 72, 153, 0.18) 0%, transparent 70%),
+      radial-gradient(60% 50% at 60% 95%, rgba(168, 85, 247, 0.2) 0%, transparent 70%),
+      linear-gradient(var(--sky-base), var(--sky-base));
+    --surface: linear-gradient(160deg, rgba(52, 30, 100, 0.64) 0%, rgba(20, 12, 46, 0.76) 100%);
+    --surface-soft: linear-gradient(160deg, rgba(46, 28, 92, 0.54) 0%, rgba(20, 12, 46, 0.64) 100%);
+    --popover-bg: linear-gradient(160deg, rgba(38, 22, 78, 0.97) 0%, rgba(18, 10, 42, 0.97) 100%);
+    --deck-back: linear-gradient(155deg, #3b1f7a 0%, #1b1550 55%, #0f2a5c 100%);
+    --animal-on: linear-gradient(160deg, #3a2470 0%, #1f1b55 100%);
+    --auth-mark-core: radial-gradient(circle, #151a45 55%, transparent 78%);
 
-    --dots-opacity: 0.2;
+    --field: rgba(255, 255, 255, 0.06);
+    --front-bg: #161a40;
+    --front-border: rgba(255, 255, 255, 0.12);
+    --pos-label-bg: rgba(236, 79, 128, 0.22);
+    --pip-black: #f3f0ff;
+    --hover-surface: rgba(255, 255, 255, 0.12);
+    --ok: #5eead4;
+    --ok-bg: rgba(45, 212, 191, 0.14);
+    --rev: #ff8fab;
+    --rev-bg: rgba(236, 79, 128, 0.16);
 
-    --star-bg: #fff4dd;
-    --star-shadow: 0 0 12px 2px rgba(245, 225, 180, 1);
-    --spark-color: #d8b66a;
-    --spark-shadow: 0 0 16px rgba(216, 182, 106, 0.85);
-    --shoot-bg: linear-gradient(
-      90deg,
-      rgba(240, 220, 192, 0) 0%,
-      rgba(240, 220, 192, 0.9) 60%,
-      #ffffff 100%
-    );
-    --shoot-drop: 0 0 8px rgba(232, 207, 168, 0.95);
+    --dots-opacity: 0.6;
+
+    --star-bg: #ffffff;
+    --star-shadow: 0 0 12px 2px rgba(200, 180, 255, 1);
+    --spark-color: #ffc46b;
+    --spark-shadow: 0 0 16px rgba(255, 196, 107, 0.85);
+    --line: rgba(255, 255, 255, 0.09);
+    --line-strong: rgba(255, 255, 255, 0.17);
+    --raised: rgba(30, 18, 64, 0.94);
+    --inverse: #f3f0ff;
+    --on-inverse: #140c30;
+    --nav-bg: rgba(14, 9, 36, 0.78);
+  }
+
+  html {
+    background: var(--sky-base);
+    color-scheme: light;
+    /* ฟอนต์จีน/ญี่ปุ่นของระบบ — อักษรจีนกับคันจิใช้รหัสเดียวกันแต่รูปตัวต่างกัน จึงเลือกตามภาษาที่แสดง */
+    --font-cjk: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC";
+  }
+  html:lang(ja) {
+    --font-cjk: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo UI", "Meiryo", "Noto Sans CJK JP", "Noto Sans JP";
+  }
+  /* ข้อความภาษาจีน/ญี่ปุ่น: ตัดบรรทัดได้ทุกตัวอักษรแต่ไม่ขึ้นบรรทัดใหม่ด้วยวรรคตอน */
+  html:lang(zh-Hans),
+  html:lang(ja) {
+    line-break: strict;
+  }
+  html.dark {
+    color-scheme: dark;
   }
 
   body {
-    @apply min-h-screen overflow-x-hidden text-center font-body text-ink;
+    @apply min-h-screen overflow-x-hidden text-center font-body text-ink antialiased;
     background: var(--page-bg);
+    background-attachment: fixed;
+    font-feature-settings: "cv11", "ss01";
+  }
+
+  h1, h2, h3, h4 {
+    letter-spacing: -0.02em;
+  }
+  html[lang="th"] h1, html[lang="th"] h2, html[lang="th"] h3, html[lang="th"] h4 {
+    letter-spacing: 0;
+  }
+
+  ::selection {
+    background: rgba(236, 79, 128, 0.35);
+  }
+
+  /* แถบเลื่อน: Firefox ใช้ scrollbar-color, Chrome/Edge/Safari ใช้ ::-webkit-scrollbar ด้านล่าง
+     (ถ้าใส่ scrollbar-color ให้ Chrome ด้วย มันจะไม่สน ::-webkit-scrollbar และบน Windows
+      บางเวอร์ชันยังวาดแถบสีขาวของระบบ) */
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(139, 92, 246, 0.45) transparent;
+    }
+  }
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(139, 92, 246, 0.45);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(139, 92, 246, 0.7);
+  }
+  ::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+}
+
+/* ---- กระจกฝ้า (glassmorphism) ----
+   พื้นผิวโปร่งแสงทุกชิ้นได้เบลอฉากหลังอัตโนมัติ
+   (อยู่นอก @layer เพื่อไม่ให้ Tailwind ตัดทิ้งเมื่อไม่มีคลาสนี้ในโค้ด) */
+.bg-card-bg,
+.bg-surface,
+.bg-surface-soft,
+.bg-field {
+  -webkit-backdrop-filter: blur(var(--glass-blur, 18px)) saturate(160%);
+  backdrop-filter: blur(var(--glass-blur, 18px)) saturate(160%);
+}
+
+/* ข้อความไล่สีสำหรับหัวข้อใหญ่ */
+.text-gradient {
+  background-image: linear-gradient(100deg, var(--ink) 0%, var(--ink) 30%, #ff8fa3 50%, #a78bfa 68%, var(--ink) 88%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .motion-safe-only {
+    display: none !important;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
   }
 }
 
 @layer components {
+  /* ---- กล่องพับ/กาง (<details class="disclosure">) — ซ่อนสามเหลี่ยม ▶ ของเบราว์เซอร์
+     แล้ววาดลูกศรเส้นบางที่หมุนตอนกาง (เหมือนกันทุกเบราว์เซอร์) ---- */
+  .disclosure > summary {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    cursor: pointer;
+    user-select: none;
+  }
+  .disclosure > summary::-webkit-details-marker {
+    display: none;
+  }
+  .disclosure > summary::after {
+    content: "";
+    flex: none;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-right: 0.3rem;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    opacity: 0.65;
+    transform: translateY(-2px) rotate(45deg);
+    transition: transform 0.25s ease;
+  }
+  .disclosure[open] > summary::after {
+    transform: translateY(2px) rotate(-135deg);
+  }
+  .disclosure[open] > summary + * {
+    animation: fadeIn 0.25s ease both;
+  }
+
+  /* ---- แถวที่เลื่อนซ้าย-ขวาได้ (แถบเมนู / ชิปหมวด) — ขอบจางลงบอกว่ายังมีต่อ ---- */
+  .scroll-fade-x {
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 22px, #000 calc(100% - 22px), transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 22px, #000 calc(100% - 22px), transparent 100%);
+  }
+  .scroll-fade-x::-webkit-scrollbar {
+    display: none;
+  }
+  .scroll-fade-x[data-edge="start"] {
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent 100%);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent 100%);
+  }
+  .scroll-fade-x[data-edge="end"] {
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 28px);
+    mask-image: linear-gradient(90deg, transparent 0, #000 28px);
+  }
+  .scroll-fade-x[data-edge="none"] {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
   /* ---- การ์ดพลิก 3 มิติ (Tailwind ไม่มี utility ของ preserve-3d / backface) ---- */
   .flip-scene {
     perspective: 1000px;
@@ -158,4 +348,477 @@
   50% {
     transform: translateX(var(--x)) rotate(var(--r)) translateY(-14px);
   }
+}
+
+/* =====================================================================
+   ลูกเล่น (effects)
+   ===================================================================== */
+
+/* ---- 1. แสงโฮโลแกรมบนหน้าไพ่ (ตำแหน่งตามเมาส์ผ่าน --mx / --my) ---- */
+.holo {
+  pointer-events: none;
+  opacity: var(--holo-o, 0);
+  transition: opacity 0.45s ease;
+  background:
+    radial-gradient(farthest-corner circle at var(--mx, 50%) var(--my, 50%),
+      rgba(255, 255, 255, 0.7) 0%, rgba(255, 255, 255, 0.18) 22%, transparent 52%),
+    repeating-linear-gradient(115deg,
+      rgba(255, 140, 200, 0.22) 0%, rgba(192, 132, 252, 0.22) 5%,
+      rgba(124, 192, 255, 0.22) 10%, rgba(111, 240, 214, 0.2) 15%,
+      rgba(255, 226, 138, 0.22) 20%, rgba(255, 140, 200, 0.22) 25%);
+  background-size: 100% 100%, 260% 260%;
+  background-position: center, var(--mx, 50%) var(--my, 50%);
+}
+/* ธีมมืด: ใช้ color-dodge ให้สีรุ้งเรืองบนพื้นเข้ม แต่คุมความแรงและจำกัดแถบรุ้ง
+   ไว้รอบ ๆ ตำแหน่งเมาส์ ไม่ให้กลบตัวหนังสือ */
+html.dark .holo {
+  mix-blend-mode: color-dodge;
+  opacity: calc(var(--holo-o, 0) * 0.6);
+  background:
+    radial-gradient(farthest-corner circle at var(--mx, 50%) var(--my, 50%),
+      rgba(255, 255, 255, 0.35) 0%, rgba(255, 255, 255, 0.06) 25%, transparent 50%),
+    repeating-linear-gradient(115deg,
+      rgba(255, 140, 200, 0.55) 0%, rgba(192, 132, 252, 0.55) 5%,
+      rgba(124, 192, 255, 0.5) 10%, rgba(111, 240, 214, 0.45) 15%,
+      rgba(255, 226, 138, 0.5) 20%, rgba(255, 140, 200, 0.55) 25%);
+  background-size: 100% 100%, 260% 260%;
+  background-position: center, var(--mx, 50%) var(--my, 50%);
+  -webkit-mask-image: radial-gradient(circle at var(--mx, 50%) var(--my, 50%), #000 0%, rgba(0, 0, 0, 0.45) 35%, rgba(0, 0, 0, 0.12) 70%);
+  mask-image: radial-gradient(circle at var(--mx, 50%) var(--my, 50%), #000 0%, rgba(0, 0, 0, 0.45) 35%, rgba(0, 0, 0, 0.12) 70%);
+}
+/* ประกายระยิบบนผิวไพ่ — จุดเล็ก ๆ ที่เลื่อนสวนทางกับแสง */
+.holo-glint {
+  pointer-events: none;
+  opacity: calc(var(--holo-o, 0) * 0.9);
+  transition: opacity 0.45s ease;
+  background-image:
+    radial-gradient(circle, rgba(255, 255, 255, 0.95) 0.8px, transparent 1.6px),
+    radial-gradient(circle, rgba(255, 220, 245, 0.8) 0.6px, transparent 1.4px);
+  background-size: 23px 29px, 37px 31px;
+  background-position: calc(var(--mx, 50%) * -0.4) calc(var(--my, 50%) * -0.4),
+    calc(var(--mx, 50%) * 0.3) calc(var(--my, 50%) * 0.3);
+  -webkit-mask-image: radial-gradient(circle at var(--mx, 50%) var(--my, 50%), #000 0%, transparent 45%);
+  mask-image: radial-gradient(circle at var(--mx, 50%) var(--my, 50%), #000 0%, transparent 45%);
+  mix-blend-mode: screen;
+}
+
+/* ---- 2. ประกายดาวระเบิดตอนพลิกไพ่ ---- */
+@keyframes burstOut {
+  0% { transform: translate(-50%, -50%) scale(0.2) rotate(0deg); opacity: 0; }
+  12% { opacity: 1; }
+  100% {
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(var(--s)) rotate(var(--rot));
+    opacity: 0;
+  }
+}
+@keyframes burstRing {
+  0% { transform: translate(-50%, -50%) scale(0.12); opacity: 0.95; }
+  100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
+}
+@keyframes burstFlash {
+  0% { transform: translate(-50%, -50%) scale(0.3); opacity: 0; }
+  25% { opacity: 0.9; }
+  100% { transform: translate(-50%, -50%) scale(1.4); opacity: 0; }
+}
+.burst-p {
+  position: absolute;
+  left: 0;
+  top: 0;
+  line-height: 1;
+  animation: burstOut var(--dur, 0.9s) cubic-bezier(0.12, 0.75, 0.3, 1) var(--delay, 0s) both;
+}
+.burst-ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 9999px;
+  border: 2px solid rgba(255, 140, 200, 0.75);
+  box-shadow: 0 0 34px rgba(192, 132, 252, 0.6), inset 0 0 26px rgba(255, 140, 200, 0.45);
+  animation: burstRing 0.95s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+.burst-flash {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 260px;
+  height: 260px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0%, rgba(255, 140, 200, 0.55) 30%, rgba(192, 132, 252, 0.25) 55%, transparent 70%);
+  animation: burstFlash 0.7s ease-out both;
+}
+
+/* ---- 3. คำทำนาย AI ค่อย ๆ ปรากฏทีละคำ ---- */
+@keyframes wordIn {
+  0% { opacity: 0; filter: blur(6px); transform: translateY(0.3em); text-shadow: 0 0 14px rgba(236, 79, 128, 0.9); }
+  60% { opacity: 1; filter: blur(0); transform: translateY(0); }
+  100% { opacity: 1; filter: blur(0); transform: translateY(0); text-shadow: 0 0 0 transparent; }
+}
+.ai-word {
+  display: inline-block;
+  white-space: pre-wrap;
+  animation: wordIn 0.7s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+@keyframes caretPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+.ai-caret {
+  display: inline-block;
+  width: 3px;
+  height: 1.15em;
+  margin-left: 3px;
+  vertical-align: -0.2em;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #ff8cc8, #c084fc);
+  box-shadow: 0 0 10px rgba(236, 79, 128, 0.8), 0 0 20px rgba(192, 132, 252, 0.6);
+  animation: caretPulse 0.9s ease-in-out infinite;
+}
+.ai-skeleton {
+  background: linear-gradient(90deg, var(--cream-deep) 0%, rgba(236, 79, 128, 0.28) 40%, rgba(192, 132, 252, 0.28) 60%, var(--cream-deep) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+}
+@keyframes orbit {
+  to { transform: rotate(360deg); }
+}
+.ai-orbit {
+  animation: orbit 2.4s linear infinite;
+}
+
+
+/* ---- 10. โทนฉากหลังตามช่วงเวลาของวัน (เฉพาะธีมสว่าง — data-tod ตั้งโดย lib/theme.js) ----
+   ใช้ html:not(.dark) เพื่อไม่ให้ไปทับค่าของธีมมืด */
+html:not(.dark)[data-tod="dawn"] {
+  /* รุ่งเช้า: ส้มพีช ทองอำพัน ชมพูกุหลาบ ฟ้าใส ม่วงลาเวนเดอร์ */
+  --sky-base: #ffe9dc;
+  --blob-1: #ff7a45;
+  --blob-2: #ffc130;
+  --blob-3: #ff4f9a;
+  --blob-4: #3fb8ff;
+  --blob-5: #9b7bff;
+  --blob-opacity: 0.85;
+  --mist: rgba(255, 236, 222, 0.4);
+}
+html:not(.dark)[data-tod="dusk"] {
+  /* พลบค่ำ: แมเจนตา ส้มคอรัล ม่วงไฟฟ้า น้ำเงินคราม ชมพูเข้ม */
+  --sky-base: #f1dcff;
+  --blob-1: #ff2e88;
+  --blob-2: #ff6a3d;
+  --blob-3: #8a3dff;
+  --blob-4: #4361ff;
+  --blob-5: #ff5fc1;
+  --blob-opacity: 0.88;
+  --mist: rgba(255, 214, 236, 0.35);
+}
+
+/* ---- 9. สลับธีมแบบวงแสงขยาย (View Transitions API) ---- */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(root) {
+  z-index: 1;
+}
+::view-transition-new(root) {
+  z-index: 2;
+}
+
+/* ---- 7. ค่อย ๆ โผล่ขึ้นมาเมื่อเลื่อนถึง ([data-reveal] + components/fx/AutoReveal.jsx) ----
+   ซ่อนไว้ก็ต่อเมื่อสคริปต์พร้อมแล้วเท่านั้น (html.reveal-ready) — ถ้า JS ไม่ทำงาน เนื้อหายังแสดงปกติ */
+html.reveal-ready [data-reveal]:not([data-revealed]) {
+  opacity: 0;
+  transform: translateY(28px) scale(0.985);
+  filter: blur(8px);
+}
+html.reveal-ready [data-reveal][data-revealing] {
+  transition:
+    opacity 0.9s cubic-bezier(0.2, 0.7, 0.2, 1),
+    transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1),
+    filter 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+
+/* ---- 6. ประกายวิ่งผ่านพื้นไฮไลต์เมนูตอนเปลี่ยนหมวด ---- */
+@keyframes pillShine {
+  from { transform: translateX(0); opacity: 0; }
+  20% { opacity: 1; }
+  to { transform: translateX(400%); opacity: 0; }
+}
+
+@keyframes moonFloat {
+  0%, 100% { transform: translateY(0) rotate(-4deg); }
+  50% { transform: translateY(-10px) rotate(3deg); }
+}
+
+/* ---- 11. ยอดเหรียญวิ่ง: เด้ง + เรืองตอนยอดเพิ่ม และป้าย "+N" ลอยขึ้น ---- */
+@keyframes coinPop {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+.coin-pop {
+  display: inline-block;
+  animation: coinPop 0.6s cubic-bezier(0.34, 1.6, 0.5, 1);
+  background: linear-gradient(90deg, #ffd166, #ff8cc8, #c084fc);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+@keyframes gainFloat {
+  0% { opacity: 0; transform: translate(-50%, 6px) scale(0.8); }
+  15% { opacity: 1; transform: translate(-50%, -4px) scale(1.05); }
+  100% { opacity: 0; transform: translate(-50%, -46px) scale(1); }
+}
+.gain-float {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: gainFloat 1.8s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+/* ---- 12. โครงจาง ๆ ระหว่างโหลด (skeleton) — แถบแสงชมพู-ม่วงกวาดผ่าน ---- */
+.skel {
+  position: relative;
+  overflow: hidden;
+  background: var(--cream-deep);
+  border-radius: 10px;
+}
+.skel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(100deg,
+    transparent 20%,
+    rgba(255, 140, 200, 0.28) 40%,
+    rgba(255, 255, 255, 0.45) 50%,
+    rgba(192, 132, 252, 0.28) 60%,
+    transparent 80%);
+  animation: skelSweep 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation-delay: var(--skel-delay, 0s);
+}
+html.dark .skel::after {
+  background: linear-gradient(100deg,
+    transparent 20%,
+    rgba(255, 140, 200, 0.16) 40%,
+    rgba(255, 255, 255, 0.14) 50%,
+    rgba(192, 132, 252, 0.16) 60%,
+    transparent 80%);
+}
+@keyframes skelSweep {
+  to { transform: translateX(100%); }
+}
+
+/* =====================================================================
+   การเลือกข้อความ
+   ---------------------------------------------------------------------
+   ผู้ใช้เลือก/คัดลอกข้อความ (เช่น คำทำนาย) ได้ตามปกติ
+   กันลากเลือกเฉพาะปุ่มและชิ้นตกแต่ง (รูปไพ่ ดาว ไอคอน) ที่ลากแล้วเป็นแถบไฮไลต์น่ารำคาญ
+   ===================================================================== */
+button,
+[role="button"],
+.fan-card,
+[aria-hidden="true"] {
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* ลากรูป (เช่น รูปไพ่) ออกไปบันทึกไม่ได้ */
+img {
+  -webkit-user-drag: none;
+}
+
+/* =====================================================================
+   วงโฟกัสจากคีย์บอร์ด — เห็นชัดทั้งสองธีม (ใช้สีชมพูประจำแอป)
+   เมาส์คลิกไม่ขึ้นวง (:focus-visible) · ช่องกรอกที่มีเงาโฟกัสของตัวเองก็ยังได้วงนี้เสริม
+   ===================================================================== */
+:focus-visible {
+  outline: 2.5px solid rgb(var(--accent-deep-rgb));
+  outline-offset: 2px;
+}
+html.dark :focus-visible {
+  outline-color: #ff8fb4;
+}
+/* ไพ่ในพัด: ยกขึ้นตอนโฟกัสอยู่แล้ว เสริมวงให้เห็นชัด */
+.fan-card:focus-visible {
+  outline: 2.5px solid rgb(var(--accent-deep-rgb)) !important;
+  outline-offset: 3px;
+}
+
+/* ฉากหลังหยุดเคลื่อนไหวเมื่อแท็บถูกซ่อน (components/Background.jsx ตั้ง data-paused) */
+.sky-layer[data-paused] *,
+.sky-layer[data-paused] {
+  animation-play-state: paused !important;
+}
+
+/* ซ่อนจากสายตาแต่โปรแกรมอ่านหน้าจอยังอ่านได้ */
+.sr-only-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ลดการเคลื่อนไหว: ตัด transition ยาว ๆ (เช่น พื้นไฮไลต์เมนูที่เลื่อน) ให้เปลี่ยนทันที */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.001ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---- แถบเลื่อนในแผงตัวเลือก (ThemedSelect) ---- */
+@supports not selector(::-webkit-scrollbar) {
+  .themed-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(236, 79, 128, 0.55) transparent;
+  }
+}
+.themed-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.themed-scroll::-webkit-scrollbar-track {
+  background: transparent;
+  margin: 8px 0; /* ไม่ให้แถบชนมุมโค้งของแผง */
+}
+.themed-scroll::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #f472b6, #a78bfa);
+  border-radius: 999px;
+  border: 0;
+}
+.themed-scroll::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #ec4f80, #8b5cf6);
+}
+
+/* ---- <select> ของเบราว์เซอร์ (เช่น ตัวกรองในตลาด): ให้รายการที่เด้งลงมาเข้าธีม ---- */
+select option {
+  background-color: var(--sky-base);
+  color: var(--ink);
+}
+select option:checked {
+  background-color: #ec4f80;
+  color: #fff;
+}
+
+/* แผงลอย (ปฏิทิน / ตัวเลือกเดือน-ปี): พื้นเกือบทึบ + เบลอฉากหลังเล็กน้อย */
+.bg-popover {
+  background-image: var(--popover-bg);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
+}
+
+/* เส้นโยงในวงล้อวันเกิด (DayMatch) — ค่อย ๆ ปรากฏทีละเส้น */
+.line-draw {
+  animation: lineIn 0.5s ease both;
+}
+@keyframes lineIn {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .line-draw {
+    animation: none;
+  }
+}
+
+/* =====================================================================
+   อุปกรณ์สัมผัส (iPhone / iPad / Android) — ลื่นไหลก่อนสวย
+   ---------------------------------------------------------------------
+   • backdrop-filter บนชิ้นเล็กจำนวนมาก (ชิป ปุ่ม ช่องกรอก) ต้องเบลอท้องฟ้าที่ขยับอยู่ใหม่ทุกเฟรม
+     → เครื่องมือถือกระตุกตอนเลื่อน: ตัดเบลอเฉพาะชิ้นเล็ก แล้วใช้พื้นทึบขึ้นแทน การ์ดใหญ่ยังเบลอ (รัศมีเล็กลง)
+   • เอฟเฟกต์โผล่ขึ้นตอนเลื่อนไม่ใช้ filter: blur (แพงบน GPU มือถือ) เหลือแค่จาง + เลื่อน
+   ===================================================================== */
+@media (hover: none), (pointer: coarse) {
+  :root {
+    --glass-blur: 10px;
+    --card-bg: rgba(255, 255, 255, 0.84);
+    --field: rgba(255, 255, 255, 0.9);
+  }
+  html.dark {
+    --card-bg: rgba(34, 20, 70, 0.86);
+    --field: rgba(255, 255, 255, 0.08);
+  }
+  .bg-card-bg,
+  .bg-field {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  /* แสงวิ่งบนหัวข้อใหญ่ = วาดตัวอักษรใหม่ทุกเฟรม — บนมือถือเล่นรอบเดียวตอนเปลี่ยนหมวด แล้วหยุด */
+  h1 .animate-shimmer {
+    animation-iteration-count: 1;
+  }
+  html.reveal-ready [data-reveal]:not([data-revealed]) {
+    filter: none;
+  }
+  html.reveal-ready [data-reveal][data-revealing] {
+    transition:
+      opacity 0.7s cubic-bezier(0.2, 0.7, 0.2, 1),
+      transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  /* iOS ซูมหน้าเองเมื่อแตะช่องกรอกที่ตัวอักษรเล็กกว่า 16px — บังคับขั้นต่ำ 16px บนจอสัมผัส */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea,
+  select {
+    font-size: max(16px, 1em) !important;
+  }
+}
+
+/* แตะแล้วตอบสนองทันที: ไม่มีกรอบสีเทาของ iOS และไม่รอ 300ms เผื่อแตะสองครั้งเพื่อซูม */
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+button,
+a,
+summary,
+label,
+[role="button"],
+[role="option"],
+[role="menuitem"],
+[role="switch"],
+[role="tab"] {
+  touch-action: manipulation;
+}
+/* จอมีรอยบาก (iPhone แนวนอน): เนื้อหาไม่จมใต้รอยบาก */
+body {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+/* =====================================================================
+   ระบบดีไซน์ v2 — โครงแอป (แถบเมนูข้าง/ล่าง) + การเปลี่ยนหน้า
+   ===================================================================== */
+/* เนื้อหาหมวดใหม่ค่อย ๆ เลื่อนขึ้น+จางเข้า (ไม่กระโดด) — ปิดเมื่อผู้ใช้ขอลดภาพเคลื่อนไหว */
+@keyframes pageIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+/* backwards: หลังจบไม่ทิ้ง transform ค้าง (ไม่งั้น position:fixed ในหน้าจะยึดหน้าแทนจอ) */
+.page-enter { animation: pageIn .42s cubic-bezier(.2,.7,.2,1) backwards; }
+@media (prefers-reduced-motion: reduce) {
+  .page-enter { animation: none; }
+}
+/* แผ่นล่าง (bottom sheet) บนมือถือ */
+@keyframes sheetIn {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+.sheet-enter { animation: sheetIn .32s cubic-bezier(.2,.8,.2,1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .sheet-enter { animation: none; }
+}
+/* เว้นที่ใต้เนื้อหาให้แถบเมนูล่าง (มือถือ) + รอยบาก/แถบโฮมของ iPhone */
+.pb-tabbar { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+@media (min-width: 768px) {
+  .pb-tabbar { padding-bottom: 0; }
 }

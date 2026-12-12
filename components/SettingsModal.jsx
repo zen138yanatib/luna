@@ -1,76 +1,62 @@
 "use client";
 
-/* ตั้งค่า — ธีมมืด + เลือกโมเดล AI
+/* ตั้งค่า v2 — รายการแบบกลุ่ม: การแสดงผล (ธีม) · โมเดล AI · การแจ้งเตือน · ความปลอดภัย · ความเป็นส่วนตัว · พื้นที่อันตราย
    (ช่องกรอก Claude API key ถูกตัดออก เพราะ key อยู่ฝั่ง backend แล้ว) */
 
+import { useRef } from "react";
+import { Cpu, Monitor, Moon, Palette, Sun } from "lucide-react";
 import { useApp } from "@/context/AppContext";
-import { AI_MODELS } from "@/lib/uiText";
+import { useAiModel, useConfig } from "@/context/ConfigContext";
+import { CHROME_TEXT } from "@/lib/chromeText";
+import { originOf, THEME_PREFS } from "@/lib/theme";
+import PrivacySettings from "./PrivacySettings";
+import PushSettings from "./PushSettings";
+import SecuritySettings from "./SecuritySettings";
+import { Segmented } from "./ui/kit";
+import Modal from "./ui/Modal";
+import { Group, Row } from "./ui/SettingsList";
 
-export default function SettingsModal({ onClose }) {
-  const { t, theme, setTheme, aiModel, setAiModel } = useApp();
-  const dark = theme === "dark";
+const THEME_ICONS = { light: Sun, auto: Monitor, dark: Moon };
+
+export default function SettingsModal({ onClose, focus = null }) {
+  const { t, lang, themePref, setTheme, setAiModel } = useApp();
+  const { config } = useConfig();
+  const { models, model } = useAiModel();
+  const ct = CHROME_TEXT[lang];
+  const origin = useRef(null);
 
   return (
-    <div
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-      className="fixed inset-0 z-20 flex animate-fade-in items-center justify-center bg-[rgba(107,91,77,.32)] p-5 backdrop-blur-[3px]"
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        className="relative w-full max-w-[420px] animate-pop-in rounded-[22px] border border-cream-deep bg-surface px-6 pb-[22px] pt-[26px] text-left shadow-modal"
-      >
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="absolute right-3.5 top-3.5 text-base leading-none text-ink-soft hover:text-ink"
-        >
-          ✕
-        </button>
-
-        <h2 className="mb-[18px] pr-5 font-display text-[1.4rem] text-ink">{t.settingsHeading}</h2>
-
-        {/* ธีมมืด */}
-        <div className="flex items-center justify-between gap-3 border-t border-cream-deep py-3.5">
-          <span className="block font-display text-[1.05rem] text-ink">{t.themeLabel}</span>
-          <label className="inline-block cursor-pointer">
-            <input
-              type="checkbox"
-              className="peer pointer-events-none absolute opacity-0"
-              checked={dark}
-              onChange={(e) => setTheme(e.target.checked ? "dark" : "light")}
+    <Modal onClose={onClose} title={t.settingsHeading} closeLabel={t.close} size="md">
+      <Group title={ct.appearance}>
+        <Row icon={Palette} tint="violet" label={t.themeLabel} hint={themePref === "auto" ? t.themeAutoHint : null} stacked>
+          {/* จำตำแหน่งปุ่มที่กด → วงแสงเปลี่ยนธีมขยายออกจากปุ่มนั้น */}
+          <div onClickCapture={(e) => (origin.current = originOf({ currentTarget: e.target.closest("button") }))}>
+            <Segmented
+              label={t.themeLabel}
+              value={themePref}
+              onChange={(p) => setTheme(p, origin.current)}
+              className="flex w-full [&>button]:flex-1 [&>button]:justify-center"
+              options={THEME_PREFS.map((p) => ({ id: p, label: t.themeOptions[p], icon: THEME_ICONS[p] }))}
             />
-            <span className="relative block h-[27px] w-12 rounded-full bg-cream-deep transition-colors duration-[250ms] peer-checked:bg-accent-deep peer-checked:[&>span]:translate-x-[21px]">
-              <span className="absolute left-[3px] top-[3px] h-[21px] w-[21px] rounded-full bg-white shadow-thumb transition-transform duration-[250ms]" />
-            </span>
-          </label>
-        </div>
-
-        {/* โมเดล AI */}
-        <div className="border-t border-cream-deep py-3.5">
-          <span className="mb-2.5 block font-display text-[1.05rem] text-ink">{t.modelLabel}</span>
-          <div className="inline-flex gap-1 rounded-full bg-cream p-1">
-            {AI_MODELS.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setAiModel(m.id)}
-                className={`rounded-full px-4 py-[7px] text-[.92rem] transition-all duration-200 ${
-                  aiModel === m.id ? "bg-gold text-white shadow-gold-sm" : "text-ink-soft"
-                }`}
-              >
-                {m.label}
-              </button>
-            ))}
           </div>
-          <span className="mt-2 block text-[.82rem] italic text-ink-soft">
-            {t.modelHints[aiModel] || ""}
-          </span>
-        </div>
-      </div>
-    </div>
+        </Row>
+        {/* โมเดล AI — แสดงเฉพาะรุ่นที่แอดมินเปิดให้ใช้ */}
+        <Row icon={Cpu} tint="sky" label={t.modelLabel} hint={config.aiEnabled === false ? t.aiUnavailable : t.modelHints[model] || null} stacked={config.aiEnabled !== false}>
+          {config.aiEnabled !== false && (
+            <Segmented
+              label={t.modelLabel}
+              value={model}
+              onChange={setAiModel}
+              className="flex w-full flex-wrap [&>button]:flex-1 [&>button]:justify-center"
+              options={models.map((m) => ({ id: m.id, label: m.label }))}
+            />
+          )}
+        </Row>
+      </Group>
+
+      <PushSettings />
+      <SecuritySettings focus={focus} />
+      <PrivacySettings />
+    </Modal>
   );
 }

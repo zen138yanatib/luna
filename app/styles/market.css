@@ -1,0 +1,72 @@
+/* =====================================================================
+   market.css — ส่วนเสริมของหน้าตลาด (Tailwind ทำไม่ได้/ยาวเกิน)
+   • แถบติดบน (sticky) ที่กลายเป็นกระจกเมื่อเลื่อน · รูปการ์ดขยายเบา ๆ ตอนชี้
+   • พื้นรูปสำรอง · ไอคอนสถานะว่าง · View Transitions (การ์ด → หน้าสินค้า)
+   ===================================================================== */
+
+/* แถบติดบน: ปกติโปร่ง · เลื่อนลงแล้ว (data-stuck) เป็นกระจก + เงาบาง */
+.market-sticky {
+  transition: background-color 0.25s ease-out, box-shadow 0.25s ease-out, backdrop-filter 0.25s ease-out;
+}
+.market-sticky[data-stuck="true"] {
+  background-color: var(--nav-bg);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
+  box-shadow: 0 12px 28px -18px var(--shadow-strong), 0 1px 0 var(--line);
+}
+
+/* รูปการ์ดขยายเบา ๆ เฉพาะอุปกรณ์ที่มีเมาส์ (ไม่กระตุกบนจอสัมผัส) */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .market-card .market-card-img {
+    transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .market-card:hover .market-card-img {
+    transform: scale(1.045);
+  }
+}
+
+/* พื้นรูปสำรอง (สินค้าที่ยังไม่มีรูป) — ไล่สีจาง ๆ สีหมวดตลาด */
+.market-ph {
+  color: #0284c7;
+  background: radial-gradient(120% 90% at 30% 20%, rgba(56, 189, 248, 0.22), transparent 60%),
+    radial-gradient(110% 90% at 80% 90%, rgba(124, 58, 237, 0.18), transparent 60%), var(--hover-surface);
+}
+html.dark .market-ph {
+  color: #7dd3fc;
+}
+.market-empty-icon {
+  color: #fff;
+  background: linear-gradient(135deg, #0284c7, #4f46e5 55%, #7c3aed);
+  box-shadow: 0 12px 28px -12px rgba(56, 189, 248, 0.55);
+}
+
+/* แกลเลอรีรูปสินค้า: ปัดซ้าย-ขวา หยุดทีละรูป */
+.market-gallery {
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.market-gallery::-webkit-scrollbar {
+  display: none;
+}
+.market-gallery > * {
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+}
+
+/* View Transitions: รูปที่ชื่อขึ้นต้น mk- เคลื่อนจากการ์ดไปหน้าสินค้า (และย้อนกลับ) */
+html.market-vt::view-transition-group(*) {
+  animation-duration: 0.36s;
+  animation-timing-function: cubic-bezier(0.2, 0.75, 0.2, 1);
+}
+html.market-vt::view-transition-old(root),
+html.market-vt::view-transition-new(root) {
+  animation-duration: 0.22s;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

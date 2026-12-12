@@ -1,0 +1,90 @@
+/* =====================================================================
+   today.css — หน้า "วันนี้": ไพ่ประจำวัน (พลิก 3 มิติ + เอียงตามเมาส์ + แสงเรือง)
+   ===================================================================== */
+
+/* เวที: มุมมอง 3 มิติ */
+.today-stage {
+  perspective: 1200px;
+}
+
+/* ชั้นเอียงตามเมาส์ — ค่าองศามาจาก --rx / --ry (ตั้งด้วย JS เฉพาะอุปกรณ์ที่มีเมาส์) */
+.today-tilt {
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transform-style: preserve-3d;
+  transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
+  will-change: transform;
+}
+
+/* ตัวไพ่: หน้าหลัง ↔ หน้าไพ่ */
+.today-flip {
+  transform-style: preserve-3d;
+  transform: rotateY(0deg);
+}
+.today-flip.is-flipped {
+  transform: rotateY(180deg);
+}
+.today-flip.is-animating {
+  transition: transform 0.9s cubic-bezier(0.3, 1.25, 0.4, 1);
+}
+.today-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.today-face-front {
+  transform: rotateY(180deg);
+}
+
+/* แสงเรืองหลังไพ่ (สีของหมวดไพ่) */
+.today-glow {
+  background: radial-gradient(closest-side, rgba(139, 92, 246, 0.7), rgba(236, 79, 128, 0.36) 55%, transparent 100%);
+  filter: blur(18px);
+  animation: today-breathe 5.5s ease-in-out infinite;
+}
+@keyframes today-breathe {
+  0%,
+  100% {
+    opacity: 0.65;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+
+/* ประกายวิ่งผ่านหน้าไพ่ตอนเพิ่งเปิด */
+.today-sheen {
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.55) 48%, transparent 66%);
+  transform: translateX(-120%);
+}
+.today-sheen.is-on {
+  animation: today-sheen 1.1s 0.55s ease-out both;
+}
+@keyframes today-sheen {
+  to {
+    transform: translateX(120%);
+  }
+}
+
+/* ข้อความผลไพ่ค่อย ๆ โผล่หลังพลิก */
+.today-rise {
+  animation: today-rise 0.45s 0.35s ease-out both;
+}
+@keyframes today-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .today-tilt,
+  .today-flip.is-animating {
+    transition: none;
+  }
+  .today-glow,
+  .today-sheen.is-on,
+  .today-rise {
+    animation: none;
+  }
+}
