@@ -1,6 +1,6 @@
 "use client";
 
-/* ตั้งค่า v2 — รายการแบบกลุ่ม: การแสดงผล (ธีม) · โมเดล AI · ความปลอดภัย · ความเป็นส่วนตัว · พื้นที่อันตราย
+/* ตั้งค่า v2 — รายการแบบกลุ่ม: การแสดงผล (ธีม) · โมเดล AI · การแจ้งเตือน · ความปลอดภัย · ความเป็นส่วนตัว · พื้นที่อันตราย
    (ช่องกรอก Claude API key ถูกตัดออก เพราะ key อยู่ฝั่ง backend แล้ว) */
 
 import { useRef } from "react";
@@ -10,6 +10,7 @@ import { useAiModel, useConfig } from "@/context/ConfigContext";
 import { CHROME_TEXT } from "@/lib/chromeText";
 import { originOf, THEME_PREFS } from "@/lib/theme";
 import PrivacySettings from "./PrivacySettings";
+import PushSettings from "./PushSettings";
 import SecuritySettings from "./SecuritySettings";
 import { Segmented } from "./ui/kit";
 import Modal from "./ui/Modal";
@@ -53,6 +54,7 @@ export default function SettingsModal({ onClose, focus = null }) {
         </Row>
       </Group>
 
+      <PushSettings />
       <SecuritySettings focus={focus} />
       <PrivacySettings />
     </Modal>

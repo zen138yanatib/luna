@@ -11,9 +11,12 @@
    • /api/*, คำขอที่มี Authorization, คนละ origin (backend อยู่อีกโดเมน), อย่างอื่นทั้งหมด
      → ไม่แตะเลย ปล่อยให้เบราว์เซอร์ทำเอง (ไม่มีวันลงแคช)
    หน้าเว็บที่เก็บลงแคชมีแค่ "/" — เป็นโครงแอปล้วน ข้อมูลผู้ใช้โหลดทีหลังผ่าน API (ไม่อยู่ใน HTML)
+
+   แจ้งเตือน Web Push (backend/src/push/): push → แสดงการแจ้งเตือน · แตะ → โฟกัสแท็บแอปที่เปิดอยู่แล้วสั่งเปิดหมวด
+   (postMessage OPEN_SECTION → components/pwa/DeepLink.jsx) หรือเปิดหน้าต่างใหม่ที่ /?section=…
    ===================================================================== */
 
-const SW_VERSION = "1"; // เปลี่ยนเมื่อแก้ตรรกะในไฟล์นี้ (แคชเก่าทั้งหมดจะถูกล้าง)
+const SW_VERSION = "2"; // เปลี่ยนเมื่อแก้ตรรกะในไฟล์นี้ (แคชเก่าทั้งหมดจะถูกล้าง)
 const BUILD = new URL(self.location.href).searchParams.get("v") || "0";
 const PREFIX = "selene-";
 const SHELL = `${PREFIX}shell-${SW_VERSION}-${BUILD}`;
@@ -142,4 +145,53 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith("/_next/static/")) return event.respondWith(cacheFirst(event, STATIC));
   if (ASSET_RE.test(url.pathname)) return event.respondWith(staleWhileRevalidate(event, ASSETS));
   // อย่างอื่น (ข้อมูล RSC, รูป OG, sitemap …) → เน็ตตามปกติ
+});
+
+/* ---------- Web Push ---------- */
+// ลิงก์ในการแจ้งเตือน: รับเฉพาะ path ของ origin ตัวเอง
+function safeUrl(raw) {
+  try {
+    const url = new URL(raw || "/", self.location.origin);
+    return url.origin === self.location.origin ? url : new URL("/", self.location.origin);
+  } catch {
+    return new URL("/", self.location.origin);
+  }
+}
+
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data ? event.data.text() : "" };
+  }
+  const title = String(data.title || "Selene").slice(0, 120);
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: String(data.body || "").slice(0, 300),
+      tag: data.tag || "selene",
+      renotify: false,
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      data: { url: safeUrl(data.url).pathname + safeUrl(data.url).search },
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = safeUrl(event.notification.data && event.notification.data.url);
+  const section = url.searchParams.get("section");
+  event.waitUntil(
+    (async () => {
+      const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      const win = wins.find((c) => new URL(c.url).origin === self.location.origin);
+      if (win) {
+        await win.focus();
+        if (section) win.postMessage({ type: "OPEN_SECTION", section });
+        return;
+      }
+      await self.clients.openWindow(url.pathname + url.search);
+    })()
+  );
 });

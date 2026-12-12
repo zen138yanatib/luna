@@ -9,6 +9,7 @@
    • ยังไม่ล็อกอิน: ตั้งค่าไว้ก่อน (state อยู่ใน provider ที่ครอบหน้าล็อกอิน) → ล็อกอินเสร็จเห็นหน้านั้นเลย
    • เก็บสำรองใน sessionStorage จนกว่าจะล็อกอิน (เผื่อรีเฟรชหน้าระหว่างทาง)
    • ลบพารามิเตอร์ของเราออกจาก URL ทันที — ไม่แตะ ?verify= / ?reset= ของ AuthContext
+   • แตะการแจ้งเตือนตอนแอปเปิดอยู่แล้ว → service worker ส่ง { type: "OPEN_SECTION", section } มาที่นี่
    ===================================================================== */
 
 import { useEffect, useRef } from "react";
@@ -69,6 +70,17 @@ export default function DeepLink() {
       setDeck(link.section);
     }
   }, [go, setDeck, setLang]);
+
+  // แตะการแจ้งเตือน (public/sw.js) ขณะแอปเปิดอยู่ → ไปหมวดนั้นเลย ไม่ต้องโหลดหน้าใหม่
+  useEffect(() => {
+    const sw = typeof navigator !== "undefined" ? navigator.serviceWorker : null;
+    if (!sw) return;
+    const onMsg = (e) => {
+      if (e.data?.type === "OPEN_SECTION" && DECKS.includes(e.data.section)) setDeck(e.data.section);
+    };
+    sw.addEventListener("message", onMsg);
+    return () => sw.removeEventListener("message", onMsg);
+  }, [setDeck]);
 
   // ล็อกอินแล้ว = ลิงก์ถูกใช้ไปแล้ว ไม่ต้องจำต่อ
   useEffect(() => {
