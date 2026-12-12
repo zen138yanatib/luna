@@ -471,4 +471,24 @@ create table ops_alerts (
   suppressed integer not null default 0
 )`,
   },
+  {
+    id: "015_history", // ประวัติการดูดวง + บันทึกส่วนตัว (src/history.js) — เก็บแค่ข้อมูลสั้น ๆ (รหัสไพ่ / วันเกิด / เบอร์) ไม่เก็บคำทำนายที่คำนวณใหม่ได้
+    sql: `
+create table reading_history (
+  id text primary key,
+  email text not null references users(email) on delete cascade,
+  type text not null check (type in ('tarot','poker','birthday','phone','daily')),
+  data jsonb not null default '{}',
+  ai_text text check (ai_text is null or char_length(ai_text) <= 8000),
+  note text not null default '' check (char_length(note) <= 2000),
+  starred boolean not null default false,
+  lang text not null default 'th' check (lang in ('th','en','zh','ja')),
+  dedupe_key text,
+  created_at bigint not null,
+  updated_at bigint not null
+);
+create index reading_history_email_ts on reading_history (email, created_at desc, id desc);
+create index reading_history_email_type on reading_history (email, type, created_at desc);
+create unique index reading_history_dedupe on reading_history (email, dedupe_key) where dedupe_key is not null`,
+  },
 ];
