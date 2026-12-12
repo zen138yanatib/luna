@@ -309,7 +309,7 @@ test("Lab 9: รีวิวได้ครั้งเดียว เฉพา
   assert.equal((await R.get(db, "shops", shop.id)).ratingAvg, 4);
   assert.equal((await prod(amulet.id)).ratingCount, 1);
   assert.equal((await prod(candle.id)).ratingCount, 0);
-  assert.equal((await svc.getProductView(amulet.id)).reviews[0].buyer, "b***");
+  assert.equal((await svc.getProductView(amulet.id)).reviews[0].buyer, "b***r"); // ชื่อปิดบัง: ตัวแรก + *** + ตัวท้าย
 });
 
 test("Lab 9: ข้อพิพาท → แช่แข็งเงิน → แอดมินตัดสิน (คืนเงิน / ปล่อยเงิน)", async () => {

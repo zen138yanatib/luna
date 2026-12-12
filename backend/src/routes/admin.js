@@ -128,6 +128,7 @@ export function createAdminRouter() {
         (select coalesce(sum(amount), 0) from payouts where status = 'requested')::int as payouts_pending_amount,
         (select count(*) from disputes where status = 'open')::int as disputes_open,
         (select count(*) from reports where status = 'open')::int as reports_open,
+        (select count(distinct x.review_id) from review_reports x join reviews rv on rv.id = x.review_id where x.status = 'open' and rv.status <> 'deleted')::int as review_reports_open,
         (select count(*) from returns where status in ('requested','approved','shipped_back'))::int as returns_open,
         (select count(*) from login_history where not ok and at >= now() - interval '1 day')::int as failed_logins_24h`,
       [today, now - 7 * DAY]
@@ -173,6 +174,7 @@ export function createAdminRouter() {
         payoutsPendingAmount: k.payouts_pending_amount,
         disputesOpen: k.disputes_open,
         reportsOpen: k.reports_open,
+        reviewReportsOpen: k.review_reports_open,
         returnsOpen: k.returns_open,
         paymentsPending: k.payments_pending,
       },

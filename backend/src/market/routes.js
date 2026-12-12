@@ -11,6 +11,7 @@
 //            POST /orders/checkout  ·  GET /orders  /orders/:id
 //            POST /orders/:id/(accept|ship|start|deliver|complete|cancel)
 //            POST /orders/:id/review  /orders/:id/dispute  /orders/:id/dispute/respond
+//            รีวิวสินค้า (แก้/ลบ/รูป/ตอบกลับ/รายงาน/คิวแอดมิน) → reviewRoutes.js
 //            POST /products/:id/report  ·  POST /ai/recommend  ·  POST /ai/describe (ผู้ขาย)
 //            GET|POST /addresses  ·  PUT|DELETE /addresses/:id  ·  POST /addresses/:id/default
 //  ผู้ขาย     GET  /seller/summary  /seller/orders  /seller/products  /seller/payouts
@@ -35,6 +36,7 @@ import { AiError } from "../ai.js";
 import * as marketAi from "./ai.js";
 import * as SHIP from "./shipping.js";
 import * as RET from "./returns.js";
+import { mountReviewRoutes, reviewWriteLimit } from "./reviewRoutes.js";
 import * as NOTIFY from "../mail/notify.js";
 import { chargeAction, refundCharge } from "../routes/wallet.js";
 import { randomBytes } from "node:crypto";
@@ -104,7 +106,7 @@ export function createMarketRouter({ auth: baseAuth, requireAdmin }) {
     return out;
   });
   r.get("/public/shops/:slug", limits.publicRead, pub((req) => PUB.publicShopPage(req.params.slug)));
-  r.get("/public/products/:id", limits.publicRead, pub((req) => PUB.publicProductPage(req.params.id)));
+  r.get("/public/products/:id", limits.publicRead, pub((req) => PUB.publicProductPage(req.params.id, req.query)));
   r.get("/public/sitemap", limits.publicRead, pub(() => PUB.publicSitemap()));
 
   r.get("/products", h((req) => svc.searchProducts(req.query)));
@@ -177,7 +179,7 @@ export function createMarketRouter({ auth: baseAuth, requireAdmin }) {
   r.get("/orders/:id", auth, h(async (req) => ({ order: await svc.getOrder(req.user, req.params.id) })));
 
   // Lab 9: รีวิว / ข้อพิพาท (ต้องมาก่อน /:action เพื่อไม่ให้ชนกัน)
-  r.post("/orders/:id/review", auth, limits.write, h(async (req) => ({ review: await svc.reviewOrder(req.user, req.params.id, req.body) })));
+  r.post("/orders/:id/review", auth, limits.write, reviewWriteLimit, h(async (req) => ({ review: await svc.reviewOrder(req.user, req.params.id, req.body) })));
   r.post("/orders/:id/dispute", auth, limits.write, h(async (req) => ({ dispute: await svc.openDispute(req.user, req.params.id, req.body) })));
   r.post("/orders/:id/dispute/respond", auth, limits.write, h(async (req) => ({
     dispute: await svc.respondDispute(req.user, req.params.id, req.body?.text),
@@ -265,6 +267,8 @@ export function createMarketRouter({ auth: baseAuth, requireAdmin }) {
 
   // ------------------------------------------------------------ แอดมิน (Lab 10)
   const admin = [auth, requireAdmin];
+  // รีวิวสินค้า: อ่าน / เขียน-แก้-ลบ / รูป / ผู้ขายตอบ / รายงาน / คิวแอดมิน (ดู reviewRoutes.js)
+  mountReviewRoutes(r, { auth, admin, h, limits });
   r.get("/admin/stats", ...admin, h(() => svc.marketStats()));
   r.get("/admin/shops", ...admin, h(async (req) => ({ shops: await svc.listShops({ status: statusQ(req) }) })));
   r.post("/admin/shops/:id/:action", ...admin, h(async (req) => ({
