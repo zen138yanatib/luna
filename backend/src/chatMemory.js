@@ -391,10 +391,11 @@ export async function maybeExtract(user, id, { force = false } = {}) {
     } catch (e) {
       // ล้มเหลว → คืนช่วงที่จองไว้ ให้ลองใหม่รอบหน้า
       await db.q(`update chat_conversations set extracted_count = $3 where id = $1 and email = $2 and extracted_count = $4`, [id, email, conv.extracted_count, claimed.message_count]);
+      // ส่งคำขอไปถึง API แล้ว (มีค่าใช้จ่ายได้) → บันทึกการใช้ · ยังไม่ได้ตั้ง key = ไม่ได้เรียกจริง
+      if (e?.code !== "server_no_api_key") await recordAiUse(user, MEMORY_MODEL, MEMORY_FEATURE).catch(() => {});
       throw e;
-    } finally {
-      await recordAiUse(user, MEMORY_MODEL, MEMORY_FEATURE).catch(() => {});
     }
+    await recordAiUse(user, MEMORY_MODEL, MEMORY_FEATURE).catch(() => {}); // แอดมินเห็นในสถิติการใช้ AI (ฟีเจอร์ chatMemory)
     // ผู้ใช้อาจปิดความจำ/ลบบทสนทนาระหว่างรอ — ตรวจอีกครั้งก่อนบันทึก
     if (!(await memoryEnabled(email))) return false;
     if (!(await db.one(`select 1 from chat_conversations where id = $1 and email = $2`, [id, email]))) return false;
