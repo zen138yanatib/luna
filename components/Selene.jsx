@@ -13,6 +13,7 @@ import AuthGate from "./AuthGate";
 import Background from "./Background";
 import BirthdaySection from "./BirthdaySection";
 import ChatSection from "./ChatSection";
+import AstroSection from "./astro/AstroSection";
 import PhoneSection from "./PhoneSection";
 import PrayerSection from "./PrayerSection";
 import MarketSection from "./market/MarketSection";
@@ -163,6 +164,8 @@ export default function Selene() {
                   <TodaySection />
                 ) : deck === "chat" ? (
                   <ChatSection />
+                ) : deck === "astro" ? (
+                  <AstroSection />
                 ) : deck === "birthday" ? (
                   <BirthdaySection />
                 ) : deck === "phone" ? (

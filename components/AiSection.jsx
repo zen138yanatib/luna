@@ -146,7 +146,8 @@ export function aiErrorText(lang, err) {
   return errorText(lang, { status: err?.status ?? 0, data: { error: err?.code || "unknown" } });
 }
 
-export default function AiSection({ picks, deck, extra = null }) {
+// prompt = ส่งคำขอที่ประกอบเองมาแทนไพ่ (เช่น หมวดดวงดาว) · labels = เปลี่ยนข้อความปุ่ม/หัวข้อ { button, again, thinking, title, cost }
+export default function AiSection({ picks = [], deck, extra = null, prompt = null, labels = null }) {
   const { lang, t, setDeck } = useApp();
   const { refresh, wallet } = useWallet();
   const { config } = useConfig();
@@ -155,6 +156,7 @@ export default function AiSection({ picks, deck, extra = null }) {
   const toast = useToast();
   const mt = MARKET_TEXT[lang];
   const c = CARDS_TEXT[lang];
+  const L = { button: c.aiButton, again: c.aiAgain, thinking: c.aiThinking, title: c.aiTitle, cost: c.aiCost, ...labels };
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [status, setStatus] = useState("idle"); // idle | thinking | streaming | done | error
@@ -181,7 +183,7 @@ export default function AiSection({ picks, deck, extra = null }) {
     setShort(false);
     setAnnounce("");
 
-    if (!picks.length) {
+    if (!prompt && !picks.length) {
       setStatus("error");
       setText(t.aiNoCards);
       setAnnounce(t.aiNoCards);
@@ -196,7 +198,7 @@ export default function AiSection({ picks, deck, extra = null }) {
     let reply = "";
     try {
       // ค่าใช้จ่ายถูกหักฝั่ง server (ห้ามเรียก charge("ai") ซ้ำ)
-      await streamReading(buildPrompt(picks, deck, lang), aiModel, (chunk) => {
+      await streamReading(prompt || buildPrompt(picks, deck, lang), aiModel, (chunk) => {
         reply += chunk;
         setStatus("streaming");
         setText(reply);
@@ -256,11 +258,11 @@ export default function AiSection({ picks, deck, extra = null }) {
           aria-describedby={aiOff ? "ai-off-note" : undefined}
           data-ai-button=""
         >
-          {busy ? c.aiThinking + "…" : status === "done" ? c.aiAgain : c.aiButton}
+          {busy ? L.thinking + "…" : status === "done" ? L.again : L.button}
         </Button>
         {extra}
       </div>
-      {cost > 0 && !aiOff && <p className="mt-2 text-center text-caption tabular-nums text-ink-soft">{c.aiCost(cost)}</p>}
+      {cost > 0 && !aiOff && <p className="mt-2 text-center text-caption tabular-nums text-ink-soft">{L.cost(cost)}</p>}
       {aiOff && (
         <p id="ai-off-note" className="mt-2.5 text-center text-sm2 text-ink-soft">
           {t.aiUnavailable}
@@ -283,7 +285,7 @@ export default function AiSection({ picks, deck, extra = null }) {
               >
                 <Sparkles className="h-4 w-4" strokeWidth={1.9} />
               </span>
-              {c.aiTitle}
+              {L.title}
             </h3>
             <span className="rounded-full border border-line px-2.5 py-0.5 text-caption text-ink-soft">
               {mt.aiBy} {modelLabel}
@@ -292,7 +294,7 @@ export default function AiSection({ picks, deck, extra = null }) {
 
           <div className="px-5 py-5 sm:px-7 sm:py-6" aria-busy={busy}>
             {status === "thinking" ? (
-              <Thinking label={c.aiThinking} />
+              <Thinking label={L.thinking} />
             ) : (
               <div aria-hidden={status === "streaming" ? "true" : undefined} className="max-w-[65ch]">
                 <TypeReveal text={text} lang={lang} live={status === "streaming"} error={status === "error"} onCaughtUp={setCaughtUp} />

@@ -9,6 +9,7 @@ import { MARKET_TEXT } from "@/lib/marketText";
 import { PHONE_TEXT } from "@/lib/phone";
 import { CHAT_TEXT } from "@/lib/chat";
 import { SHELL_TEXT } from "@/lib/shellText";
+import { ASTRO_TEXT } from "@/lib/astroText";
 import { PageHeader, Segmented } from "../ui/kit";
 
 export default function DeckHeader() {
@@ -18,6 +19,7 @@ export default function DeckHeader() {
 
   const map = {
     chat: [CHAT_TEXT[lang].title, CHAT_TEXT[lang].subtitle],
+    astro: [ASTRO_TEXT[lang].title, ASTRO_TEXT[lang].subtitle],
     market: [MARKET_TEXT[lang].title, MARKET_TEXT[lang].subtitle],
     phone: [PHONE_TEXT[lang].title, PHONE_TEXT[lang].subtitle],
     birthday: [BIRTH_TEXT[lang].title, BIRTH_TEXT[lang].subtitle],

@@ -21,7 +21,7 @@ export function AppProvider({ children }) {
   const [theme, setThemeState] = useState("light");     // ธีมที่ใช้อยู่จริง: light | dark
   const [themePref, setPrefState] = useState("auto");    // ที่ผู้ใช้เลือก: light | auto | dark
   const [tod, setTod] = useState("day");                 // ช่วงเวลาของวัน: dawn | day | dusk | night
-  const [deck, setDeck] = useState("today"); // today | tarot | poker | chat | birthday | phone | prayer | market (components/shell/navItems.js)
+  const [deck, setDeck] = useState("today"); // today | tarot | poker | chat | astro | birthday | phone | prayer | market (components/shell/navItems.js)
   const [aiModel, setModelState] = useState(DEFAULT_AI_MODEL);
   // คำแปลจีน/ญี่ปุ่นโหลดแยก (lib/i18nRuntime.js) — เพิ่มตัวนับเมื่อมีคำแปลเติมเข้ามา ให้ทุกหน้าวาดใหม่
   const [packVersion, bumpPack] = useReducer((n) => n + 1, 0);

@@ -18,7 +18,7 @@ import * as db from "./pg/db.js";
 import { getSettings } from "./settings.js";
 import { rateLimit } from "./market/ratelimit.js";
 
-export const SECTIONS = ["chat", "poker", "birthday", "phone", "prayer", "market"];
+export const SECTIONS = ["chat", "astro", "poker", "birthday", "phone", "prayer", "market"];
 export const EVENTS = [
   ...SECTIONS.map((s) => `open_${s}`),
   "reading_done",
