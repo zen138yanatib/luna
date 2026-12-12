@@ -173,7 +173,8 @@ export const PNG = Buffer.from(
 export async function seedShop() {
   const admin = await adminToken();
   const seller = await makeUser("Seller", "seller");
-  const a = await call("POST", "/api/market/shops", { token: seller.token, body: { name: "Moon Crystal " + seq++, category: "crystal" } });
+  const a = await call("POST", "/api/market/shops", { token: seller.token, body: { name: `Moon Crystal ${Date.now().toString(36)}${seq++}`, category: "crystal" } });
+  if (a.status !== 200 || !a.data?.shop) throw new Error("shop create failed: " + JSON.stringify(a.data));
   const shop = a.data.shop;
   await call("POST", `/api/market/admin/shops/${shop.id}/approve`, { token: admin });
   const up = await call("POST", "/api/market/seller/uploads", { token: seller.token, raw: PNG, headers: { "Content-Type": "image/png" } });
