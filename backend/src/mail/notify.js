@@ -8,6 +8,7 @@
 import * as db from "../pg/db.js";
 import { sendMail } from "./mailer.js";
 import { render } from "./templates.js";
+import { pushToUser } from "../push/service.js";
 
 const short = (id) => (id || "").split("_")[1]?.slice(0, 8).toUpperCase() || id;
 const isDeleted = (u) => !u || u.deleted_at || /@deleted\.invalid$/.test(u.email);
@@ -37,6 +38,7 @@ export function newOrder(order) {
       const shop = await db.one(`select name, owner_email from shops where id = $1`, [order.shopId]);
       const items = await db.q(`select title, variant_name as "variantName", qty from order_items where order_id = $1`, [order.id]);
       await mailUser(shop.owner_email, "newOrderSeller", { shopName: shop.name, orderShort: short(order.id), total: order.subtotal + (order.shippingFee || 0), items });
+      await pushToUser(shop.owner_email, "orderNew", { order: short(order.id) }); // Web Push (ถ้าผู้ขายเปิดไว้)
     })()
   );
 }
@@ -46,6 +48,7 @@ export function orderShipped(order, carrierName) {
     (async () => {
       const shop = await db.one(`select name from shops where id = $1`, [order.shopId]);
       await mailUser(order.buyerEmail, "orderShipped", { orderShort: short(order.id), shopName: shop.name, carrierName, trackingNo: order.trackingNo });
+      await pushToUser(order.buyerEmail, "orderShipped", { order: short(order.id) });
     })()
   );
 }
