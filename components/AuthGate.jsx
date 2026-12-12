@@ -24,6 +24,7 @@ import { AUTH_TEXT, authErrorKey, emailRe, pwPolicyOk } from "@/lib/authText";
 import { CHROME_TEXT } from "@/lib/chromeText";
 import LangSwitch from "./LangSwitch";
 import { track } from "@/lib/analytics";
+import { clearRef, pendingRef } from "./membership/refCode";
 
 const FIELD = "flex flex-col gap-1.5";
 const MSG_ID = "auth-msg";
@@ -166,7 +167,7 @@ export default function AuthGate() {
 
     const { ok, status, data } = await api("/api/auth/register", {
       method: "POST",
-      body: { name, email, password: regPw, acceptTerms: true, marketingOptIn, lang },
+      body: { name, email, password: regPw, acceptTerms: true, marketingOptIn, lang, ref: pendingRef() || undefined }, // ref = รหัสชวนเพื่อนจาก ?ref=
     });
     if (!ok) {
       const code = data?.error;
@@ -176,6 +177,7 @@ export default function AuthGate() {
     }
 
     track("signup");
+    clearRef();
     setRegName(""); setRegEmail(""); setRegPw(""); setRegConfirm(""); setAcceptTerms(false); setMarketingOptIn(false);
     // ต้องยืนยันอีเมลก่อน → ไปหน้า login แล้วโชว์ลิงก์ยืนยัน (โหมดสาธิต)
     setView("login");

@@ -80,7 +80,8 @@ export function WalletProvider({ children }) {
     if (!userId) setWalletOpen(false);
   }, [userId]);
 
-  const openWallet = useCallback(() => setWalletOpen(true), []);
+  // openWallet("plus" | "invite") เปิดตรงแท็บนั้น · เรียกจาก onClick ได้ตรง ๆ (อาร์กิวเมนต์เป็น event = แท็บแรก)
+  const openWallet = useCallback((tab) => setWalletOpen(typeof tab === "string" ? tab : true), []);
   const closeWallet = useCallback(() => setWalletOpen(false), []);
 
   const value = useMemo(
