@@ -65,11 +65,12 @@ function Gallery({ images, title, category }) {
   );
 }
 
-export default async function ProductPage({ params }) {
+export default async function ProductPage({ params, searchParams }) {
   const id = decodeParam((await params).id);
+  const sp = (await searchParams) || {};
   const lang = await pageLang();
   const T = PUBLIC_TEXT[lang];
-  const r = await fetchPublicProduct(id);
+  const r = await fetchPublicProduct(id, { rsort: sp.rsort, rpage: sp.rpage });
   if (!r.ok && r.status === 404) notFound();
   if (!r.ok) {
     return (
@@ -79,7 +80,15 @@ export default async function ProductPage({ params }) {
     );
   }
 
-  const { product: p, shop, reviews } = r.data;
+  const { product: p, shop, reviews, reviewSummary, reviewPaging } = r.data;
+  const rating = reviewSummary || { average: p.ratingAvg, count: p.ratingCount };
+  // ลิงก์เรียง/แบ่งหน้ารีวิว (คงภาษาไว้ · หน้าแรกแบบใหม่สุด = URL หลัก)
+  const reviewHref = (sort, page) => {
+    const q = new URLSearchParams({ lang });
+    if (sort && sort !== "newest") q.set("rsort", sort);
+    if (page > 1) q.set("rpage", String(page));
+    return `${pathOf(p.id)}?${q}#reviews`;
+  };
   const category = tr(PUBLIC_CATEGORY[p.category], lang) || p.category;
   const shopHref = `/shop/${encodeURIComponent(shop.slug)}?lang=${lang}`;
 
@@ -93,7 +102,17 @@ export default async function ProductPage({ params }) {
     url: `${siteUrl()}${pathOf(p.id)}`,
     image: p.images.map(publicImage).filter(Boolean),
     brand: { "@type": "Brand", name: shop.name },
-    ...(p.ratingCount > 0 && { aggregateRating: { "@type": "AggregateRating", ratingValue: p.ratingAvg, reviewCount: p.ratingCount } }),
+    // คะแนนรีวิว — ใส่เฉพาะเมื่อมีรีวิวจริง (Google ไม่รับ aggregateRating ที่นับได้ 0)
+    ...(rating.count > 0 && {
+      aggregateRating: { "@type": "AggregateRating", ratingValue: rating.average, reviewCount: rating.count, bestRating: 5, worstRating: 1 },
+      review: reviews.slice(0, 5).map((rv) => ({
+        "@type": "Review",
+        reviewRating: { "@type": "Rating", ratingValue: rv.rating, bestRating: 5, worstRating: 1 },
+        author: { "@type": "Person", name: rv.buyer },
+        ...(rv.createdAt && { datePublished: rv.createdAt.slice(0, 10) }),
+        ...(rv.comment && { reviewBody: clip(rv.comment, 500) }),
+      })),
+    }),
   };
 
   return (
@@ -134,10 +153,10 @@ export default async function ProductPage({ params }) {
 
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[.9rem] text-ink-soft">
             {p.ratingCount > 0 ? (
-              <>
+              <a href="#reviews" className="inline-flex items-center gap-2 hover:text-accent-deep">
                 <Stars value={p.ratingAvg} label={T.ratingOf(p.ratingAvg, p.ratingCount)} />
                 <span>{T.ratingOf(p.ratingAvg, p.ratingCount)}</span>
-              </>
+              </a>
             ) : (
               <span>{T.noRating}</span>
             )}
@@ -176,7 +195,7 @@ export default async function ProductPage({ params }) {
       </Glass>
 
       <ShopCard shop={shop} lang={lang} href={shopHref} />
-      <Reviews reviews={reviews} lang={lang} />
+      <Reviews reviews={reviews} lang={lang} summary={reviewSummary} paging={reviewPaging} hrefFor={reviewHref} />
     </PublicShell>
   );
 }

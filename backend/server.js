@@ -40,6 +40,7 @@ import { getSettings, publicSettings } from "./src/settings.js";
 import { serveUploads, backfillUploads, sweepUploads } from "./src/market/uploads.js";
 import { sweepOrders } from "./src/market/service.js";
 import { sweepReturns } from "./src/market/returns.js";
+import { sweepReviewUploads } from "./src/market/reviews.js";
 import { requestId, accessLog, log, normPath } from "./src/ops/log.js";
 import { noteServerError } from "./src/ops/errors.js";
 import { clientErrorBody, createClientErrorRouter, createOpsAdminRouter } from "./src/routes/ops.js";
@@ -348,6 +349,7 @@ const JOBS = [
   ["returns", sweepReturns],
   ["payments", sweepPayments],
   ["uploads", sweepUploads],
+  ["reviewUploads", sweepReviewUploads],
 ];
 let sweeping = false;
 async function sweepAll() {

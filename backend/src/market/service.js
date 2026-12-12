@@ -17,6 +17,7 @@ import * as M from "./models.js";
 import { MARKET_COMMISSION_RATE, calcMarketFee } from "../billing.js";
 import * as SHIP from "./shipping.js";
 import * as RET from "./returns.js";
+import * as REV from "./reviews.js";
 
 const {
   SHOP_STATUS: SHOP,
@@ -331,14 +332,6 @@ export async function searchProducts(query = {}) {
   return { items, total, page, pages: Math.max(1, Math.ceil(total / limit)), limit, sort };
 }
 
-function publicReview(r, names) {
-  return { id: r.id, rating: r.rating, comment: r.comment, createdAt: r.createdAt, buyer: mask(names.get(r.buyerEmail), r.buyerEmail) };
-}
-async function publicReviews(c, reviews) {
-  const names = await nameMap(c, reviews.map((r) => r.buyerEmail));
-  return reviews.map((r) => publicReview(r, names));
-}
-
 // สิทธิ์แอดมินในตลาด — ต้องผ่าน 2FA แล้วถ้าระบบบังคับ (adminMfaPending ตั้งโดย market/routes.js)
 const isActiveAdmin = (u) => u?.role === "admin" && !u.adminMfaPending;
 const viewerCanSeeHidden = (viewer, shop) => !!viewer && (isActiveAdmin(viewer) || shop?.ownerEmail === viewer.email);
@@ -347,11 +340,14 @@ export async function getProductView(productId, viewer = null) {
   const p = await productById(productId);
   const shop = p && (await shopById(p.shopId));
   if (!p || (!isListed(p, shop) && !viewerCanSeeHidden(viewer, shop))) fail("product_not_found", 404);
-  const reviews = await R.all(db, "reviews", "shop_id = $1 and product_ids @> jsonb_build_array($2::text)", [shop.id, p.id], "order by created_at desc limit 20");
+  // รีวิว: หน้าแรก (ใหม่สุด) + สรุปคะแนน/ฮิสโตแกรม — หน้าถัดไป/เรียงแบบอื่นใช้ GET /products/:id/reviews
+  const page = await REV.listReviews({ productId: p.id }, { sort: "newest", page: 1 });
   return {
     product: await productWithVariants(p),
     shop: M.publicShop(shop),
-    reviews: await publicReviews(db, reviews),
+    reviews: page.reviews,
+    reviewSummary: await REV.reviewSummary({ productId: p.id }),
+    reviewPages: page.pages,
     isOwner: !!viewer && shop.ownerEmail === viewer.email,
   };
 }
@@ -360,8 +356,8 @@ export async function getShopView(slug, viewer = null) {
   const shop = await shopBySlug(String(slug));
   if (!shop || (shop.status !== SHOP.APPROVED && !viewerCanSeeHidden(viewer, shop))) fail("shop_not_found", 404);
   const products = shop.status === SHOP.APPROVED ? await R.all(db, "products", "shop_id = $1 and status = 'active'", [shop.id], "order by created_at desc") : [];
-  const reviews = await R.all(db, "reviews", "shop_id = $1", [shop.id], "order by created_at desc limit 20");
-  return { shop: M.publicShop(shop), products: products.map(M.publicProduct), reviews: await publicReviews(db, reviews) };
+  const reviews = (await REV.listReviews({ shopId: shop.id }, { sort: "newest", page: 1, limit: 20 })).reviews;
+  return { shop: M.publicShop(shop), products: products.map(M.publicProduct), reviews };
 }
 
 // =====================================================================
@@ -719,7 +715,7 @@ export async function actOnOrder(user, orderId, action, body = {}) {
 }
 
 // ปุ่มที่ควรแสดงให้ผู้ใช้คนนี้ (frontend ไม่ต้องเดากฎเอง)
-function availableActions(order, roles, { hasDispute, hasReview, ret }) {
+function availableActions(order, roles, { hasDispute, canReview, ret }) {
   const out = ORDER_ACTION_NAMES.filter((name) => {
     const d = ORDER_ACTIONS[name];
     if (!d.by.some((r) => roles.has(r)) || !M.canTransition(order.status, d.to)) return false;
@@ -737,7 +733,7 @@ function availableActions(order, roles, { hasDispute, hasReview, ret }) {
   }
   if (roles.has("buyer") && M.canTransition(order.status, OS.DISPUTED) && !hasDispute && !activeReturn) out.push("dispute");
   if (roles.has("buyer") && order.status === OS.DELIVERED && (!ret || ret.status === "cancelled")) out.push("return");
-  if (roles.has("buyer") && order.status === OS.COMPLETED && !hasReview) out.push("review");
+  if (roles.has("buyer") && canReview) out.push("review");
   return out;
 }
 
@@ -748,16 +744,16 @@ async function orderViews(c, orders, rolesOf) {
   const ids = orders.map((o) => o.id);
   const items = await R.all(c, "order_items", "order_id = any($1)", [ids], "order by id");
   const shops = new Map((await R.all(c, "shops", "id = any($1)", [[...new Set(orders.map((o) => o.shopId))]])).map((s) => [s.id, s]));
-  const reviews = new Map((await R.all(c, "reviews", "order_id = any($1)", [ids])).map((r) => [r.orderId, r]));
+  const reviewState = await REV.reviewStateForOrders(c, orders, items);
   const disputes = new Map((await R.all(c, "disputes", "order_id = any($1)", [ids])).map((d) => [d.orderId, d]));
-  const names = await nameMap(c, [...orders.map((o) => o.buyerEmail), ...[...reviews.values()].map((r) => r.buyerEmail)]);
+  const names = await nameMap(c, orders.map((o) => o.buyerEmail));
   const returns = await RET.returnsForOrders(ids, c);
 
   return orders.map((order) => {
     const shop = shops.get(order.shopId);
     const roles = rolesOf(order, shop);
     const { idempotencyKey, buyerEmail, ...rest } = order;
-    const review = reviews.get(order.id);
+    const rv = REV.viewForRole(reviewState.get(order.id), roles.has("buyer"));
     const dispute = disputes.get(order.id) || null;
     const ret = returns.get(order.id) || null;
     const view = {
@@ -767,11 +763,13 @@ async function orderViews(c, orders, rolesOf) {
       items: items.filter((i) => i.orderId === order.id),
       shop: shop ? { id: shop.id, name: shop.name, slug: shop.slug } : null,
       buyer: mask(names.get(buyerEmail), buyerEmail),
-      review: review ? publicReview(review, names) : null,
+      reviews: rv.reviews, // รีวิวรายสินค้าในออเดอร์นี้
+      reviewable: rv.reviewable, // order item ที่ผู้ซื้อยังรีวิวได้
+      review: rv.reviews[0] || null, // (เดิม: 1 ออเดอร์ 1 รีวิว) — คงไว้ให้ client รุ่นเก่า
       dispute,
       return: ret ? { ...ret, buyerEmail: undefined, actions: RET.returnActions(ret, roles), tracking: ret.returnTrackingNo ? SHIP.trackingInfo({ carrier: ret.returnCarrier, trackingNo: ret.returnTrackingNo }) : null } : null,
       roles: [...roles],
-      actions: availableActions(order, roles, { hasDispute: !!dispute, hasReview: !!review, ret }),
+      actions: availableActions(order, roles, { hasDispute: !!dispute, canReview: rv.reviewable.length > 0, ret }),
     };
     if (roles.has("admin")) view.buyerEmail = buyerEmail;
     return view;
@@ -894,6 +892,7 @@ export async function sellerSummary(shop) {
       awaitingBuyer: n(OS.DELIVERED),
       disputed: n(OS.DISPUTED),
       completed: n(OS.COMPLETED),
+      unrepliedReviews: (await db.one(`select count(*)::int as n from reviews where shop_id = $1 and status = 'visible' and seller_reply is null`, [shop.id])).n,
     },
     pendingEscrow: money.pending,
     totalEarned: money.earned,
@@ -906,36 +905,9 @@ export async function sellerSummary(shop) {
 // Lab 9 — รีวิว / ข้อพิพาท / รายงานสินค้า
 // =====================================================================
 
-async function recomputeRatings(t, shopId) {
-  await t.q(
-    `update shops set rating_avg = coalesce((select round(avg(rating)::numeric, 2) from reviews where shop_id = $1), 0),
-                      rating_count = (select count(*) from reviews where shop_id = $1)
-      where id = $1`,
-    [shopId]
-  );
-  await t.q(
-    `update products p set
-        rating_avg = coalesce((select round(avg(r.rating)::numeric, 2) from reviews r where r.product_ids @> jsonb_build_array(p.id)), 0),
-        rating_count = (select count(*) from reviews r where r.product_ids @> jsonb_build_array(p.id))
-      where p.shop_id = $1`,
-    [shopId]
-  );
-}
-
-export async function reviewOrder(user, orderId, input) {
-  const v = unwrap(M.validateReviewInput(input));
-  return db.tx(async (t) => {
-    const order = await R.getOrder(t, orderId, { lock: true });
-    if (!order || order.buyerEmail !== user.email) fail("order_not_found", 404);
-    if (order.status !== OS.COMPLETED) fail("order_not_completed", 409);
-    if (await t.one(`select 1 from reviews where order_id = $1`, [order.id])) fail("already_reviewed", 409);
-    const review = M.createReview({ order, ...v });
-    review.productIds = [...new Set((await t.q(`select product_id from order_items where order_id = $1`, [order.id])).map((r) => r.product_id))];
-    await R.insert(t, "reviews", review);
-    await recomputeRatings(t, order.shopId);
-    return publicReview(review, await nameMap(t, [user.email]));
-  });
-}
+// รีวิวรายสินค้า (ทีละรายการในออเดอร์) — กฎทั้งหมดอยู่ใน reviews.js
+// input.itemId ไม่ระบุได้ถ้าออเดอร์เหลือรายการให้รีวิวรายการเดียว
+export const reviewOrder = (user, orderId, input) => REV.createReview(user, orderId, input || {});
 
 export async function openDispute(user, orderId, input) {
   const v = unwrap(M.validateDisputeInput(input));

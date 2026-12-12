@@ -8,7 +8,7 @@
 //   • ยอดกระเป๋า / ยอดร้าน / สต็อก ติดลบไม่ได้ (CHECK)
 //   • ราคา / ยอดถอน ต้องเป็นบวก
 //   • 1 ผู้ซื้อ + 1 idempotency key = ออเดอร์เดียว (UNIQUE)
-//   • 1 ออเดอร์มีรีวิวได้ 1 อัน / ข้อพิพาท 1 อัน (UNIQUE)
+//   • 1 รายการในออเดอร์มีรีวิวได้ 1 อัน (018_reviews) / 1 ออเดอร์มีข้อพิพาท 1 อัน (UNIQUE)
 // =====================================================================
 
 export const MIGRATIONS = [
@@ -538,5 +538,63 @@ create table push_sent (
   primary key (sub_id, kind, day)
 );
 create index push_sent_at on push_sent (sent_at)`,
+  },
+  {
+    // รีวิวสินค้าจากผู้ซื้อจริง: 1 รายการในออเดอร์ (order item) = รีวิวได้ 1 อัน (เดิม 1 ออเดอร์ = 1 รีวิว)
+    // รูปประกอบ · แก้ไข · ผู้ขายตอบกลับ · รายงาน → แอดมินซ่อน/คืน · คะแนนเฉลี่ยนับเฉพาะรีวิวที่แสดงอยู่ (ดู market/reviews.js)
+    id: "018_reviews",
+    sql: `
+alter table reviews drop constraint if exists reviews_order_id_key;
+alter table reviews add column order_item_id text;
+alter table reviews add column product_id text;
+alter table reviews add column photos jsonb not null default '[]';
+alter table reviews add column status text not null default 'visible';
+alter table reviews add constraint reviews_status_check check (status in ('visible','hidden','deleted'));
+alter table reviews add column hidden_reason text not null default '';
+alter table reviews add column hidden_by text;
+alter table reviews add column hidden_at timestamptz;
+alter table reviews add column updated_at timestamptz not null default now();
+alter table reviews add column edited_at timestamptz;
+alter table reviews add column seller_reply text;
+alter table reviews add column seller_reply_at timestamptz;
+alter table reviews add column report_count integer not null default 0 check (report_count >= 0);
+update reviews r set order_item_id = x.id, product_id = x.product_id
+  from (select distinct on (order_id) order_id, id, product_id from order_items order by order_id, id) x
+ where x.order_id = r.order_id and r.order_item_id is null;
+insert into reviews (id, order_id, shop_id, buyer_email, rating, comment, product_ids, created_at, updated_at, order_item_id, product_id)
+  select r.id || '_' || oi.id, r.order_id, r.shop_id, r.buyer_email, r.rating, r.comment, jsonb_build_array(oi.product_id), r.created_at, r.created_at, oi.id, oi.product_id
+    from reviews r join order_items oi on oi.order_id = r.order_id
+   where r.order_item_id is not null and oi.id <> r.order_item_id;
+create unique index reviews_order_item on reviews (order_item_id);
+create index reviews_order on reviews (order_id);
+create index reviews_product_visible on reviews (product_id, created_at desc) where status = 'visible';
+create index reviews_shop_visible on reviews (shop_id, created_at desc) where status = 'visible';
+create index reviews_buyer on reviews (buyer_email, created_at desc);
+create table review_reports (
+  id text primary key,
+  review_id text not null references reviews(id) on delete cascade,
+  reporter_email text not null,
+  reason text not null,
+  detail text not null default '',
+  status text not null default 'open' check (status in ('open','dismissed','actioned')),
+  resolved_by text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (review_id, reporter_email)
+);
+create index review_reports_open on review_reports (review_id) where status = 'open';
+create table review_uploads (
+  name text primary key,
+  email text not null,
+  bytes integer not null default 0,
+  created_at timestamptz not null default now()
+);
+create index review_uploads_email on review_uploads (email, created_at);
+update products p set
+  rating_avg = coalesce((select round(avg(r.rating)::numeric, 2) from reviews r where r.product_id = p.id and r.status = 'visible'), 0),
+  rating_count = (select count(*) from reviews r where r.product_id = p.id and r.status = 'visible');
+update shops s set
+  rating_avg = coalesce((select round(avg(r.rating)::numeric, 2) from reviews r where r.shop_id = s.id and r.status = 'visible'), 0),
+  rating_count = (select count(*) from reviews r where r.shop_id = s.id and r.status = 'visible')`,
   },
 ];

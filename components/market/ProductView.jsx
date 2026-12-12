@@ -10,6 +10,7 @@ import { market } from "@/lib/marketApi";
 import { errorText } from "@/lib/marketText";
 import { categoryLabel, useMarket, useMarketText } from "@/context/MarketContext";
 import { GridSkeleton, ProductCard } from "./Catalog";
+import { ProductReviews, ReviewItem } from "./Reviews";
 import {
   Button,
   Card,
@@ -25,28 +26,20 @@ import {
   Textarea,
   Tokens,
   categoryIcon,
-  fmtDate,
   heroName,
   useMedia,
   useUiText,
 } from "./ui";
 import { track } from "@/lib/analytics";
 
+// รีวิวล่าสุดของร้าน (หน้าร้าน) — รายการเต็มพร้อมเรียง/แบ่งหน้าอยู่ที่หน้าสินค้าแต่ละชิ้น
 function Reviews({ reviews }) {
-  const { m, lang } = useMarketText();
+  const { m } = useMarketText();
   if (!reviews?.length) return <p className="text-left text-sm2 text-ink-soft">{m.noReviews}</p>;
   return (
     <ul className="flex flex-col gap-2.5 text-left">
       {reviews.map((r) => (
-        <li key={r.id} className="rounded-[20px] bg-card-bg p-4 shadow-e1">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Stars value={r.rating} />
-            <span className="text-caption text-ink-soft">
-              {r.buyer} · {fmtDate(r.createdAt, lang)}
-            </span>
-          </div>
-          {r.comment && <p className="mt-1.5 whitespace-pre-line text-sm2 text-ink">{r.comment}</p>}
-        </li>
+        <ReviewItem key={r.id} r={r} showProduct />
       ))}
     </ul>
   );
@@ -271,7 +264,16 @@ export default function ProductView({ id }) {
           </p>
           <h2 className="font-display text-title text-ink">{p.title}</h2>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm2 text-ink-soft">
-            {p.ratingCount > 0 && <Stars value={p.ratingAvg} count={p.ratingCount} />}
+            {p.ratingCount > 0 && (
+              // กดดาวแล้วเลื่อนลงไปที่รีวิว
+              <button
+                type="button"
+                onClick={() => document.getElementById("product-reviews-h")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                className="rounded-full outline-none hover:opacity-80 focus-visible:ring-[3px] focus-visible:ring-[#7c4ddf]/40"
+              >
+                <Stars value={p.ratingAvg} count={p.ratingCount} />
+              </button>
+            )}
             {p.soldCount > 0 && <span className="tabular-nums">{m.sold(p.soldCount)}</span>}
             {data && <span className={soldOut ? "font-medium text-rev" : "tabular-nums"}>{soldOut ? m.outOfStock : stock === null ? m.unlimited : m.inStock(stock)}</span>}
           </div>
@@ -363,13 +365,7 @@ export default function ProductView({ id }) {
                 <p className="max-w-[65ch] whitespace-pre-line text-body text-ink">{p.description}</p>
               </section>
             )}
-            <section className="flex flex-col gap-3">
-              <h3 className="flex items-baseline gap-2 font-display text-h2 text-ink">
-                {m.reviews}
-                {reviews?.length > 0 && <span className="text-sm2 font-normal tabular-nums text-ink-soft">({reviews.length})</span>}
-              </h3>
-              <Reviews reviews={reviews} />
-            </section>
+            <ProductReviews key={p.id} productId={p.id} initial={reviews} summary={data.reviewSummary} pages={data.reviewPages} canReport={!isOwner} />
             {!isOwner &&
               (reporting ? (
                 <ReportForm productId={p.id} onDone={() => setReporting(false)} />

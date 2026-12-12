@@ -8,11 +8,13 @@ import { market } from "@/lib/marketApi";
 import { errorText } from "@/lib/marketText";
 import { useMarket, useMarketText } from "@/context/MarketContext";
 import { useWallet } from "@/context/WalletContext";
-import { ChevronRight, Copy, ExternalLink, Package, Receipt, Star, Truck } from "lucide-react";
+import { ChevronRight, Copy, ExternalLink, Package, Receipt, Truck } from "lucide-react";
+import { OrderReviews, useReviewText } from "./Reviews";
 import { Badge, Button, Card, ConfirmButton, Empty, Field, Input, Loading, Notice, Select, Textarea, Tokens, fmtDate, shortId, useUiText } from "./ui";
 
 export function OrderRow({ o, onOpen }) {
   const { m, lang } = useMarketText();
+  const { t: rt } = useReviewText();
   return (
     <button
       type="button"
@@ -31,6 +33,7 @@ export function OrderRow({ o, onOpen }) {
               {m.returnBadge} · {m.returnStatus[o.return.status]}
             </Badge>
           )}
+          {o.actions?.includes("review") && <Badge status="open">{rt.write}</Badge>}
         </div>
         <p className="mt-0.5 truncate text-sm2 text-ink">
           {o.shop?.name} <span className="text-ink-soft">· {o.items.map((i) => `${i.title} ×${i.qty}`).join(", ")}</span>
@@ -85,49 +88,6 @@ export default function OrdersView() {
         <OrderRow key={o.id} o={o} onOpen={() => go("order", o.id)} />
       ))}
     </div>
-  );
-}
-
-function StarPicker({ value, onChange }) {
-  return (
-    <div className="-ml-2 flex" role="radiogroup">
-      {[1, 2, 3, 4, 5].map((n) => (
-        <button
-          key={n}
-          type="button"
-          role="radio"
-          aria-checked={value === n}
-          aria-label={`${n}`}
-          onClick={() => onChange(n)}
-          className="flex h-11 w-11 items-center justify-center rounded-full outline-none transition-transform hover:scale-110"
-        >
-          <Star aria-hidden="true" className={`h-7 w-7 ${n <= value ? "fill-gold text-gold" : "text-line-strong"}`} strokeWidth={1.6} />
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function ReviewForm({ order, onDone }) {
-  const { m, lang } = useMarketText();
-  const [rating, setRating] = useState(0);
-  const [comment, setComment] = useState("");
-  const [err, setErr] = useState("");
-  async function send() {
-    const r = await market.review(order.id, { rating, comment });
-    if (r.ok) onDone();
-    else setErr(errorText(lang, r));
-  }
-  return (
-    <Card className="flex flex-col gap-3 p-5">
-      <h3 className="font-display text-h3 text-ink">{m.actions.review}</h3>
-      <StarPicker value={rating} onChange={setRating} />
-      <Textarea placeholder={m.comment} maxLength={1000} value={comment} onChange={(e) => setComment(e.target.value)} />
-      <Notice type="error">{err}</Notice>
-      <Button variant="primary" className="self-end" disabled={!rating} onClick={send}>
-        {m.send}
-      </Button>
-    </Card>
   );
 }
 
@@ -609,18 +569,8 @@ export function OrderDetail({ id }) {
         }}
       />
       <DisputeBox order={order} onChanged={load} />
-      {order.actions.includes("review") && <ReviewForm order={order} onDone={load} />}
-      {order.review && (
-        <Card className="p-5">
-          <p className="text-sm2 text-ink-soft">{m.yourReview}</p>
-          <p className="my-1 flex gap-0.5" role="img" aria-label={`${order.review.rating} / 5`}>
-            {Array.from({ length: 5 }, (_, i) => (
-              <Star key={i} aria-hidden="true" className={`h-4 w-4 ${i < order.review.rating ? "fill-gold text-gold" : "text-line-strong"}`} strokeWidth={1.8} />
-            ))}
-          </p>
-          {order.review.comment && <p className="text-ink">{order.review.comment}</p>}
-        </Card>
-      )}
+      {/* รีวิวรายสินค้า: ผู้ซื้อเขียน/แก้/ลบ · ผู้ขายตอบกลับ */}
+      <OrderReviews order={order} onChanged={load} />
 
       <section>
         <h3 className="mb-3 font-display text-h3 text-ink">{m.history}</h3>

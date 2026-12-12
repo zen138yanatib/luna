@@ -10,6 +10,7 @@
 
 import * as db from "../pg/db.js";
 import { getProductView, getShopView, MarketError } from "./service.js";
+import { listReviews, reviewSummary } from "./reviews.js";
 
 const SITEMAP_MAX = 5000; // ต่อชนิด (ร้าน / สินค้า) — sitemap หนึ่งไฟล์รับได้ 50,000 URL
 
@@ -53,8 +54,17 @@ const variantCard = (v) => ({
   inStock: v.stock === null || v.stock === undefined || Number(v.stock) > 0,
 });
 
-// ชื่อผู้รีวิวถูกปิดบังแล้วใน service (เช่น "ส***") — ส่งต่อเฉพาะสิ่งที่จำเป็น
-const reviewCard = (r) => ({ rating: Number(r.rating) || 0, comment: r.comment || "", createdAt: iso(r.createdAt), buyer: r.buyer || "" });
+// ชื่อผู้รีวิวถูกปิดบังแล้วใน reviews.js (เช่น "ส***ย") — ส่งต่อเฉพาะสิ่งที่จำเป็น
+const reviewCard = (r) => ({
+  id: r.id,
+  rating: Number(r.rating) || 0,
+  comment: r.comment || "",
+  createdAt: iso(r.createdAt),
+  buyer: r.buyer || "",
+  photos: Array.isArray(r.photos) ? r.photos.filter((x) => typeof x === "string").slice(0, 3) : [],
+  variant: r.variant || null,
+  reply: r.reply ? { text: r.reply.text || "", at: iso(r.reply.at) } : null,
+});
 
 // service โยน 404 อยู่แล้วถ้าไม่ listed — ตรงนี้กันซ้ำอีกชั้นไม่ให้พลาดเพราะ viewer
 const notFound = (code) => {
@@ -71,13 +81,18 @@ export async function publicShopPage(slug) {
   };
 }
 
-export async function publicProductPage(id) {
+// query: rsort / rpage — หน้ารีวิวของหน้าสาธารณะ (ลิงก์ธรรมดา ไม่ต้องใช้ JavaScript)
+export async function publicProductPage(id, query = {}) {
   const v = await getProductView(String(id || "").slice(0, 80), null);
   if (!v?.product || v.product.status !== "active" || v.shop?.status !== "approved") notFound("product_not_found");
+  const page = await listReviews({ productId: v.product.id }, { sort: query.rsort, page: query.rpage, limit: 10 });
+  const s = await reviewSummary({ productId: v.product.id });
   return {
     product: { ...productCard(v.product), variants: (v.product.variants || []).filter((x) => x.status === "active").map(variantCard) },
     shop: shopCard(v.shop),
-    reviews: v.reviews.slice(0, 12).map(reviewCard),
+    reviews: page.reviews.map(reviewCard),
+    reviewSummary: { average: s.average, count: s.count, histogram: s.histogram, withPhotos: s.withPhotos },
+    reviewPaging: { sort: page.sort, page: page.page, pages: page.pages, total: page.total },
   };
 }
 

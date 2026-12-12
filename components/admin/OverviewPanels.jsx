@@ -25,6 +25,7 @@ export function OverviewPanel({ goTab, overview }) {
         ["payoutsPending", o.queue.payoutsPending, ["market", "payouts"], o.queue.payoutsPendingAmount ? <Tokens n={o.queue.payoutsPendingAmount} /> : null],
         ["disputesOpen", o.queue.disputesOpen, ["market", "disputes"]],
         ["reportsOpen", o.queue.reportsOpen, ["market", "reports"]],
+        ["reviewReportsOpen", o.queue.reviewReportsOpen || 0, ["market", "reviews"]],
         ["returnsOpen", o.queue.returnsOpen, ["orders"]],
         ["paymentsPending", o.queue.paymentsPending, ["payments"]],
         ["failedLogins", o.kpi.failedLogins24h, ["security"]],

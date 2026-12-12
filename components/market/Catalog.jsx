@@ -10,6 +10,7 @@ import { market } from "@/lib/marketApi";
 import { errorText } from "@/lib/marketText";
 import { categoryLabel, useMarket, useMarketText } from "@/context/MarketContext";
 import { Chip, Segmented } from "../ui/kit";
+import { CompactRating } from "./Reviews";
 import {
   Button,
   Empty,
@@ -21,7 +22,6 @@ import {
   Select,
   Sheet,
   Skeleton,
-  Stars,
   StickyBar,
   Tokens,
   categoryIcon,
@@ -84,7 +84,7 @@ export function ProductCard({ p, onOpen }) {
             <Tokens n={p.price} className="text-body font-semibold text-ink" />
           </span>
           {p.ratingCount > 0 ? (
-            <Stars value={p.ratingAvg} size="text-[.7rem]" />
+            <CompactRating avg={p.ratingAvg} count={p.ratingCount} />
           ) : p.soldCount > 0 ? (
             <span className="text-caption tabular-nums text-ink-soft">{m.sold(p.soldCount)}</span>
           ) : null}

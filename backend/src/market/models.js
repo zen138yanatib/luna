@@ -7,7 +7,7 @@
 // ความสัมพันธ์:
 //   users(email) 1──1 shops ──< products
 //   users(email) 1──< orders >── shops        orders 1──< orderItems
-//   orders 1──1 reviews       orders 1──1 disputes       shops 1──< payouts
+//   orderItems 1──1 reviews   orders 1──1 disputes       shops 1──< payouts   (รีวิว: ดู reviews.js)
 //
 // หลักการเรื่องเงิน:
 //   • ทุกจำนวนเป็น "โทเคน" จำนวนเต็ม ห้ามมีทศนิยม (1 โทเคน = 1 บาท ตาม billing.js)
