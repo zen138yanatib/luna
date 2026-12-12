@@ -44,6 +44,8 @@ import { requestId, accessLog, log, normPath } from "./src/ops/log.js";
 import { noteServerError } from "./src/ops/errors.js";
 import { clientErrorBody, createClientErrorRouter, createOpsAdminRouter } from "./src/routes/ops.js";
 import { createAdminOpsRouter } from "./src/routes/adminOps.js";
+import { createChatRouter } from "./src/routes/chat.js";
+import * as chatStore from "./src/chatMemory.js";
 import { analyticsBody, createAnalyticsRouter } from "./src/analytics.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -139,6 +141,7 @@ app.use("/api/auth", createAuthRouter());
 app.use("/api", createPrivacyRouter());
 app.use("/api", createWalletRouter());
 app.use("/api/payments", createPaymentsRouter());
+app.use("/api/chat", createChatRouter()); // บทสนทนา + ความจำของแชท (src/routes/chat.js)
 app.use("/api/client-errors", createClientErrorRouter());
 
 // ================= สถิติการใช้งานแบบรวมยอด (ไม่ระบุตัวตน — ไม่ต้องล็อกอิน) =================
@@ -159,7 +162,8 @@ app.post("/api/events", auth, eventLimit, wrap(async (req, res) => {
 // ล้มเหลวก่อนได้ข้อความแรก (หรือผู้ใช้กดหยุดก่อนได้อะไรเลย) → คืนโทเคน + คืนโควตา
 const aiLimit = rateLimit({ name: "ai-core", windowMs: 60 * 1000, max: 12 });
 
-async function runAi(req, res, { feature, action, system, prompt, messages, maxTokens }) {
+// onComplete(text) — เรียกเมื่อได้คำตอบ (ครบ หรือบางส่วนถ้าผู้ใช้กดหยุด) ก่อนปิดการตอบ — ใช้บันทึกบทสนทนา
+async function runAi(req, res, { feature, action, system, prompt, messages, maxTokens, onComplete }) {
   const settings = await getSettings();
   if (!settings.aiEnabled) return res.status(503).json({ error: "ai_disabled" });
   const model = pickModel(req.body?.model, settings.aiModels);
@@ -183,6 +187,7 @@ async function runAi(req, res, { feature, action, system, prompt, messages, maxT
   });
 
   let started = false;
+  let full = "";
   const undo = async (why) => {
     if (charge.charged) await refundCharge(req.user.email, charge.ledgerId, why).catch((e) => console.error("[ai refund]", e.message));
     await releaseAiUse(reservation);
@@ -203,6 +208,7 @@ async function runAi(req, res, { feature, action, system, prompt, messages, maxT
           res.setHeader("Cache-Control", "no-store");
           res.setHeader("X-Accel-Buffering", "no"); // ให้ Nginx ส่งต่อทีละส่วน ไม่รอครบ
         }
+        full += chunk;
         res.write(chunk);
       },
     });
@@ -219,7 +225,8 @@ async function runAi(req, res, { feature, action, system, prompt, messages, maxT
     if (!res.writableEnded && !ac.signal.aborted) return res.status(502).json({ error: "ai_empty" });
     return;
   }
-  res.end();
+  if (onComplete) await onComplete(full).catch((e) => console.error("[ai onComplete]", e.message));
+  if (!res.writableEnded) res.end();
 }
 
 const SYSTEM_PROMPT =
@@ -235,7 +242,8 @@ app.post("/api/ai/interpret", auth, aiLimit, wrap(async (req, res) => {
 }));
 
 // ================= แชทกับ AI (บทสนทนาหลายรอบ) =================
-// หน้าเว็บเก็บประวัติเองแล้วส่งมาทั้งชุดทุกครั้ง (API ของ Claude ไม่จำบทสนทนา)
+// แบบใหม่: { conversationId, message } — ประวัติเก็บฝั่ง server (src/chatMemory.js) + ความจำข้ามวันใน system prompt
+// แบบเดิม: { messages } — หน้าเว็บส่งประวัติมาทั้งชุด (ยังรับไว้เพื่อความเข้ากันได้ · ไม่บันทึก)
 const CHAT_SYSTEM =
   "You are Selene, a warm and gentle moonlit fortune-teller living inside a fortune-telling app. " +
   "You chat about astrology, tarot, Thai numerology (lucky phone numbers, birth dates), dreams, " +
@@ -267,9 +275,25 @@ function cleanChat(raw) {
 }
 
 app.post("/api/ai/chat", auth, aiLimit, wrap(async (req, res) => {
+  const email = req.user.email;
+  if (req.body?.conversationId !== undefined) {
+    const id = req.body.conversationId;
+    const turn = await chatStore.prepareTurn(email, id, req.body?.message);
+    if (turn.error) return res.status(turn.status).json({ error: turn.error });
+    const system = CHAT_SYSTEM + (await chatStore.memoryPrompt(email, id));
+    return runAi(req, res, {
+      feature: "chat",
+      action: "chat",
+      system,
+      messages: turn.messages,
+      maxTokens: MAX_OUTPUT.chat,
+      onComplete: (reply) => chatStore.saveTurn(req.user, id, turn.text, reply),
+    });
+  }
   const messages = cleanChat(req.body?.messages);
   if (!messages) return res.status(400).json({ error: "bad_messages" });
-  await runAi(req, res, { feature: "chat", action: "chat", system: CHAT_SYSTEM, messages, maxTokens: MAX_OUTPUT.chat });
+  const system = CHAT_SYSTEM + (await chatStore.memoryPrompt(email));
+  await runAi(req, res, { feature: "chat", action: "chat", system, messages, maxTokens: MAX_OUTPUT.chat });
 }));
 
 // ================= marketplace (ดู src/market/) =================
