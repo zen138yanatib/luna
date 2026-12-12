@@ -81,7 +81,7 @@ export default function AuspiciousCalendar({ today, onClose }) {
   const atMax = dayNumber(sel.y, sel.m, daysIn(sel.y, sel.m)) >= MAX_DAY;
 
   return (
-    <Modal onClose={onClose} title={tx.calendarTitle} closeLabel={lang === "th" ? "ปิด" : lang === "zh" ? "关闭" : lang === "ja" ? "閉じる" : "Close"} size="lg">
+    <Modal onClose={onClose} title={tx.calendarTitle} closeLabel={tx.close} size="lg">
       <div data-cal-modal>
         {/* หัวเดือน */}
         <div className="flex items-center justify-between gap-2">
