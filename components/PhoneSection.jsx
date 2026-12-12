@@ -8,8 +8,11 @@ import { Circle, CircleCheck, CircleMinus, CircleX, Info, Phone, Sparkles, Trian
 import { useApp } from "@/context/AppContext";
 import { useWallet } from "@/context/WalletContext";
 import TokenShort from "./ui/TokenShort";
+import { SavedToHistory } from "./history/HistoryHost";
+import { ShareButton } from "./share/ShareSheet";
 import { Button, Card, DeckIcon, SectionTitle } from "./ui/kit";
 import { trackEvent } from "@/lib/api";
+import { saveHistory } from "@/lib/historyApi";
 import { analyzePhone, formatPhone, formatTyping, isValidPhone, normalizePhone, PHONE_TEXT, SCORE } from "@/lib/phone";
 
 // สีคงที่ทั้งสองธีม — ใช้กับเส้น/แถบ/ไอคอน ส่วนตัวหนังสือใช้สี ink เสมอ (คอนทราสต์ผ่านทั้งสองธีม)
@@ -92,7 +95,7 @@ function ScoreGauge({ score, color, label }) {
   );
 }
 
-function Result({ r, lang }) {
+function Result({ r, lang, historyId }) {
   const t = PHONE_TEXT[lang];
   const gc = GRADE_COLOR[r.grade];
   const GradeIcon = GRADE_ICON[r.grade];
@@ -123,6 +126,11 @@ function Result({ r, lang }) {
             {t.grades[r.grade]}
           </p>
           <p className="mx-auto mt-3 max-w-[44ch] text-body text-ink">{t.gradeNotes[r.grade]}</p>
+
+          <div className="mt-5 flex justify-center">
+            <ShareButton getEntry={() => ({ type: "phone", data: { n: r.digits } })} />
+          </div>
+          <SavedToHistory id={historyId} className="mt-3" />
 
           {r.debt && (
             <p role="note" className="mx-auto mt-4 flex max-w-[52ch] items-start gap-2 rounded-[16px] px-4 py-3 text-left text-sm2 text-ink" style={{ background: tint(RATING_COLOR.bad, 12), boxShadow: `inset 0 0 0 1px ${tint(RATING_COLOR.bad, 45)}` }}>
@@ -214,7 +222,9 @@ export default function PhoneSection() {
   const [invalid, setInvalid] = useState(false);
   const [noTokens, setNoTokens] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [historyId, setHistoryId] = useState(null);
   const charging = useRef(false);
+  const saveSeq = useRef(0);
   const resultRef = useRef(null);
   const inputRef = useRef(null);
 
@@ -274,6 +284,10 @@ export default function PhoneSection() {
     }
     setNoTokens(false);
     setResult(analyzePhone(digits));
+    // บันทึกลงประวัติ (ไม่รอ — ผลแสดงทันที)
+    const my = ++saveSeq.current;
+    setHistoryId(null);
+    saveHistory({ type: "phone", data: { n: digits }, lang }).then((item) => my === saveSeq.current && setHistoryId(item?.id || null));
     navigator.vibrate?.(10);
     trackEvent("phone");
     setTimeout(() => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
@@ -335,7 +349,7 @@ export default function PhoneSection() {
         <div ref={resultRef} className="min-w-0 scroll-mt-24">
           {noTokens && <TokenShort className="mb-4 p-2" />}
           {result ? (
-            <Result key={result.digits} r={result} lang={lang} />
+            <Result key={result.digits} r={result} lang={lang} historyId={historyId} />
           ) : (
             <Card className="hidden flex-col items-center px-8 py-14 text-center lg:flex">
               <DeckIcon deck="phone" size={56} iconSize={26} />

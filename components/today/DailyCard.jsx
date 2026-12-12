@@ -11,6 +11,9 @@ import { tr } from "@/lib/i18n";
 import { reducedMotion } from "../fx/motion";
 import { Button, Card, SectionTitle } from "../ui/kit";
 import { dailyCard, useRevealed } from "./todayLogic";
+import { SavedToHistory } from "../history/HistoryHost";
+import { ShareButton } from "../share/ShareSheet";
+import { saveHistory } from "@/lib/historyApi";
 
 // หลังไพ่: กรมท่าเข้ม เส้นทองสองชั้น จันทร์เสี้ยวกลางใบ (เหมือนกันทั้งสองธีม — เป็น "วัตถุ")
 function CardBack() {
@@ -50,6 +53,7 @@ export default function DailyCard({ email, dayKey }) {
   const [revealed, reveal] = useRevealed(email, dayKey);
   const [animating, setAnimating] = useState(false);
   const [live, setLive] = useState("");
+  const [historyId, setHistoryId] = useState(null);
   const tiltRef = useRef(null);
   const nameRef = useRef(null);
 
@@ -64,6 +68,8 @@ export default function DailyCard({ email, dayKey }) {
     setAnimating(!reducedMotion());
     reveal();
     setLive(tx.announce(name, pos));
+    // บันทึกลงประวัติ (วันละแถว — เซิร์ฟเวอร์กันซ้ำให้)
+    saveHistory({ type: "daily", data: { id: card.n, r: reversed, day: dayKey }, lang }).then((item) => item && setHistoryId(item.id));
     // ย้ายโฟกัสไปที่ชื่อไพ่ (ปุ่มหลังไพ่หายไปแล้ว)
     setTimeout(() => nameRef.current?.focus({ preventScroll: true }), reducedMotion() ? 0 : 500);
   };
@@ -161,11 +167,13 @@ export default function DailyCard({ email, dayKey }) {
           <p className="mt-4 text-center text-sm2 text-ink-soft">{tx.cardHint}</p>
         )}
 
-        <div className="mt-auto flex w-full justify-center pt-5">
+        <div className="mt-auto flex w-full flex-wrap justify-center gap-2.5 pt-5">
+          {revealed && <ShareButton getEntry={() => ({ type: "daily", data: { id: card.n, r: reversed, day: dayKey } })} />}
           <Button variant="secondary" icon={WandSparkles} onClick={() => setDeck("tarot")} data-today-full>
             {tx.fullReading}
           </Button>
         </div>
+        <SavedToHistory id={historyId} className="mt-3" />
       </div>
 
       <p className="sr-only" aria-live="polite" role="status">

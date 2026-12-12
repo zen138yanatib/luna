@@ -6,14 +6,16 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Mars, Plus, Sparkles, Venus } from "lucide-react";
 import BirthCalendar from "./BirthCalendar";
-import BirthdayShare from "./BirthdayShare";
+import { SavedToHistory } from "./history/HistoryHost";
+import { ShareButton } from "./share/ShareSheet";
 import DayMatch from "./DayMatch";
 import { useApp } from "@/context/AppContext";
 import { useWallet } from "@/context/WalletContext";
 import TokenShort from "./ui/TokenShort";
 import { Button, Card, DeckIcon, SectionTitle, Segmented } from "./ui/kit";
 import { trackEvent } from "@/lib/api";
-import { ANIMALS, BIRTH_TEXT, computeCode, NUMBER_MEANING, PAIR, pickAnimals, shiftCode, ZODIAC } from "@/lib/birthday";
+import { ANIMALS, BIRTH_TEXT, computeCode, NUMBER_MEANING, PAIR, pickAnimals, SHARE_TEXT, shiftCode, ZODIAC } from "@/lib/birthday";
+import { saveHistory } from "@/lib/historyApi";
 import { STORE } from "@/lib/config";
 import { tr } from "@/lib/i18n";
 
@@ -38,7 +40,7 @@ function Digit({ n, className = "" }) {
   );
 }
 
-function Reading({ reading, gender, lang }) {
+function Reading({ reading, gender, lang, historyId }) {
   const t = BIRTH_TEXT[lang];
   const c = computeCode(reading.day, reading.month, reading.year);
   const pick = pickAnimals(reading, gender);
@@ -54,18 +56,8 @@ function Reading({ reading, gender, lang }) {
   ];
   const bornLine = t.bornLine({ dow: t.dows[c.dow], day: reading.day, month: t.months[reading.month - 1], year: reading.year });
 
-  // ข้อมูลสำหรับวาดการ์ดแชร์ (lib/shareCard.js)
-  const shareData = () => ({
-    lang,
-    code: c.code,
-    parts,
-    codeLabel: t.codeLabel,
-    bornLine,
-    animal: { emoji: pick.main.emoji, name: tr(pick.main.name, lang), desc: tr(pick.main.desc, lang) },
-    pairLabel: t.pairsLabel,
-    pair: { emoji: pick.pair.emoji, name: tr(pick.pair.name, lang) },
-    codes: shifted.codes,
-  });
+  // ผลนี้ในรูปเดียวกับแถวในประวัติ → รูปแชร์ (components/share/)
+  const shareEntry = () => ({ type: "birthday", data: { d: reading.day, m: reading.month, y: reading.year, g: gender } });
 
   return (
     <div className="flex flex-col gap-5 text-left">
@@ -109,8 +101,9 @@ function Reading({ reading, gender, lang }) {
           </div>
 
           <div className="mt-5 flex justify-center">
-            <BirthdayShare lang={lang} buildData={shareData} />
+            <ShareButton getEntry={shareEntry} label={(SHARE_TEXT[lang] || SHARE_TEXT.en).button} />
           </div>
+          <SavedToHistory id={historyId} className="mt-3" />
         </div>
       </Card>
 
@@ -294,7 +287,9 @@ export default function BirthdaySection() {
   const [needDate, setNeedDate] = useState(false);
   const [noTokens, setNoTokens] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [historyId, setHistoryId] = useState(null);
   const charging = useRef(false);
+  const saveSeq = useRef(0);
   const resultRef = useRef(null);
 
   useEffect(() => {
@@ -335,6 +330,12 @@ export default function BirthdaySection() {
     }
     setNoTokens(false);
     setReading({ day: selected.day, month: selected.month, year: selected.year });
+    // บันทึกลงประวัติ (ไม่รอ — ผลแสดงทันที)
+    const my = ++saveSeq.current;
+    setHistoryId(null);
+    saveHistory({ type: "birthday", data: { d: selected.day, m: selected.month, y: selected.year, g: gender }, lang }).then(
+      (item) => my === saveSeq.current && setHistoryId(item?.id || null)
+    );
     navigator.vibrate?.(10);
     trackEvent("birthday"); // เก็บสถิติการดูดวง
     setTimeout(() => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
@@ -384,7 +385,7 @@ export default function BirthdaySection() {
           )}
           {noTokens && <TokenShort className="mb-4 p-2" />}
           {reading ? (
-            <Reading reading={reading} gender={gender} lang={lang} />
+            <Reading reading={reading} gender={gender} lang={lang} historyId={historyId} />
           ) : (
             // ยังไม่ได้ดูดวง: จอใหญ่โชว์กรอบว่างที่ออกแบบไว้ · มือถือไม่ต้อง (ให้ฟอร์มเป็นจุดเด่น)
             <Card className="hidden flex-col items-center px-8 py-14 text-center lg:flex">

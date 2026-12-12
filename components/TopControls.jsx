@@ -10,7 +10,9 @@ import { BILLING_TEXT } from "@/lib/billing";
 import { useWallet } from "@/context/WalletContext";
 import { originOf } from "@/lib/theme";
 import { useEffect, useId, useRef, useState } from "react";
-import { ChevronDown, Coins, LogOut, Moon, Plus, Settings, ShieldCheck, Sun, Wallet } from "lucide-react";
+import { ChevronDown, Coins, History, LogOut, Moon, Plus, Settings, ShieldCheck, Sun, Wallet } from "lucide-react";
+import { openHistory } from "@/lib/historyApi";
+import { HISTORY_TEXT } from "@/lib/historyText";
 import CountUp from "./fx/CountUp";
 import { celebrate } from "./fx/Celebrate";
 import LangSwitch from "./LangSwitch";
@@ -144,6 +146,12 @@ function AccountMenu({ user, isAdmin, wallet, onOpenWallet, onOpenSettings, onOp
                 <Wallet className="h-[17px] w-[17px]" strokeWidth={1.9} />
               </span>
               {tx.menuWallet}
+            </button>
+            <button type="button" role="menuitem" tabIndex={-1} onClick={pick(() => openHistory())} className={row} data-menu-history="">
+              <span aria-hidden="true" className={tile}>
+                <History className="h-[17px] w-[17px]" strokeWidth={1.9} />
+              </span>
+              {HISTORY_TEXT[lang].menu}
             </button>
             <button type="button" role="menuitem" tabIndex={-1} onClick={pick(onOpenSettings)} className={row}>
               <span aria-hidden="true" className={tile}>

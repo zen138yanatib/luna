@@ -25,6 +25,7 @@ import ErrorBoundary from "./ui/ErrorBoundary";
 import AppNav, { MobileLogo } from "./shell/AppNav";
 import DeckHeader from "./shell/DeckHeader";
 import TodaySection from "./today/TodaySection";
+import HistoryHost from "./history/HistoryHost";
 import { SHELL_TEXT } from "@/lib/shellText";
 import { useApp } from "@/context/AppContext";
 import { useAuth } from "@/context/AuthContext";
@@ -185,6 +186,7 @@ export default function Selene() {
 
       {settingsOpen && <SettingsModal focus={settingsOpen === "mfa" ? "mfa" : null} onClose={() => setSettingsOpen(false)} />}
       {walletOpen && <WalletModal onClose={closeWallet} />}
+      {!maintenance && <HistoryHost />}
       {adminOpen && isAdmin && (
         <AdminConsole
           onClose={() => setAdminOpen(false)}
