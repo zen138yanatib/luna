@@ -1,27 +1,37 @@
 "use client";
 
 /* หน้าเติมโทเคน — ยอดคงเหลือ · แพ็กเกจ · ราคาต่อครั้ง · ประวัติ
-   ระบบคิดเงินยังปิดอยู่ ปุ่มเติมเงินจึงถูกล็อกไว้พร้อมป้ายบอกสถานะ */
+   ระบบคิดเงินยังปิดอยู่ ปุ่มเติมเงินจึงถูกล็อกไว้พร้อมป้ายบอกสถานะ
+   แท็บ: โทเคน · Selene Plus (components/membership/PlusPanel) · ชวนเพื่อน (components/membership/InvitePanel) */
+
+import { useState } from "react";
 
 import { useApp } from "@/context/AppContext";
 import { useWallet } from "@/context/WalletContext";
 import { ACTION_LABELS, BILLING_TEXT, formatMoney } from "@/lib/billing";
 import TopupPanel from "./TopupPanel";
+import PlusPanel from "./membership/PlusPanel";
+import InvitePanel from "./membership/InvitePanel";
+import PlusBadge from "./membership/PlusBadge";
+import { PLUS_TEXT } from "@/lib/plusText";
 import CountUp from "./fx/CountUp";
 import { Skeleton } from "./market/ui";
 import Modal from "./ui/Modal";
-import { Button } from "./ui/kit";
+import { Button, Segmented } from "./ui/kit";
 import { localeOf } from "@/lib/i18n";
 import { CHROME_TEXT } from "@/lib/chromeText";
-import { Coins, Gift, History, RotateCcw, WifiOff } from "lucide-react";
+import { Coins, Crown, Gift, History, RotateCcw, Users, WifiOff } from "lucide-react";
 
 // ยอดคงเหลือแบบตัวเลขใหญ่ (จุดเด่นของหน้าต่างนี้)
-function Balance({ balance, t }) {
+function Balance({ balance, t, member }) {
   return (
     <div className="relative overflow-hidden rounded-[24px] bg-inverse px-5 pb-5 pt-4 text-on-inverse shadow-e2">
       <span aria-hidden="true" className="pointer-events-none absolute -right-10 -top-14 h-44 w-44 rounded-full bg-[radial-gradient(circle,rgba(245,177,61,.45),transparent_70%)]" />
       <span aria-hidden="true" className="pointer-events-none absolute -bottom-16 left-6 h-40 w-40 rounded-full bg-[radial-gradient(circle,rgba(139,92,246,.4),transparent_70%)]" />
-      <span className="relative text-overline uppercase opacity-75">{t.balanceLabel}</span>
+      <span className="relative flex items-center justify-between gap-2">
+        <span className="text-overline uppercase opacity-75">{t.balanceLabel}</span>
+        {member && <PlusBadge />}
+      </span>
       <div className="relative mt-2 flex items-center gap-3">
         <span aria-hidden="true" className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-[linear-gradient(135deg,#ffd166,#f5b13d)] text-[#4a2a00] shadow-gold-sm">
           <Coins className="h-6 w-6" strokeWidth={1.9} />
@@ -36,6 +46,8 @@ function Balance({ balance, t }) {
 function Costs({ wallet, lang, t }) {
   const labels = ACTION_LABELS[lang];
   const rows = Object.keys(wallet.costs).filter((k) => labels[k]);
+  const p = PLUS_TEXT[lang];
+  const base = wallet.baseCosts || wallet.costs; // สมาชิก: ราคาเต็มขีดฆ่า + ราคาสมาชิก
 
   return (
     <ul className="overflow-hidden rounded-[20px] bg-ink/[0.035] shadow-[0_0_0_1px_var(--line)] [&>*+*]:border-t [&>*+*]:border-line">
@@ -47,8 +59,14 @@ function Costs({ wallet, lang, t }) {
               t.free
             ) : (
               <>
+                {base[key] > wallet.costs[key] && (
+                  <span className="mr-1 text-caption line-through opacity-70">
+                    <span className="sr-only">{p.wasPrice(base[key])} · {p.memberPrice}</span>
+                    <span aria-hidden="true">{base[key]}</span>
+                  </span>
+                )}
                 <Coins aria-hidden="true" className="h-3.5 w-3.5 text-[#c2850f] dark:text-gold" strokeWidth={2} />
-                {wallet.costs[key]}
+                <span data-cost={key}>{wallet.costs[key]}</span>
               </>
             )}
           </span>
@@ -68,12 +86,13 @@ function HistoryList({ wallet, lang, t }) {
     );
 
   const labels = ACTION_LABELS[lang];
+  const kinds = PLUS_TEXT[lang].kind;
 
   return (
     <ul className="overflow-hidden rounded-[20px] bg-ink/[0.035] shadow-[0_0_0_1px_var(--line)] [&>*+*]:border-t [&>*+*]:border-line">
       {wallet.ledger.map((row) => {
         const title =
-          row.type === "spend" ? labels[row.action] || t.kind.spend : t.kind[row.type] || row.type;
+          row.type === "spend" ? labels[row.action] || t.kind.spend : t.kind[row.type] || kinds[row.type] || row.type;
         // ดูจากเครื่องหมายของยอดจริง (ซื้อของในตลาด = ติดลบ, คืนเงิน = บวก)
         const positive = row.tokens > 0;
 
@@ -87,7 +106,7 @@ function HistoryList({ wallet, lang, t }) {
               <span className="text-caption text-ink-soft">
                 {new Date(row.ts).toLocaleDateString(localeOf(lang), { day: "numeric", month: "short", year: "numeric" })} ·{" "}
                 {t.status[row.status] || row.status}
-                {row.type === "topup" && ` · ${formatMoney(row.amount, row.currency)}`}
+                {(row.type === "topup" || row.type === "membership") && ` · ${formatMoney(row.amount, row.currency)}`}
               </span>
             </div>
             <span
@@ -107,8 +126,10 @@ function HistoryList({ wallet, lang, t }) {
 
 export default function WalletModal({ onClose }) {
   const { lang, t: ui } = useApp();
-  const { wallet, loading, refresh } = useWallet();
+  const { wallet, loading, refresh, walletOpen } = useWallet();
   const t = BILLING_TEXT[lang];
+  const pt = PLUS_TEXT[lang];
+  const [tab, setTab] = useState(() => (walletOpen === "plus" || walletOpen === "invite" ? walletOpen : "tokens"));
   const ct = CHROME_TEXT[lang];
   const h3 = "mb-2.5 mt-7 px-1 text-overline uppercase text-ink-soft";
 
@@ -141,7 +162,32 @@ export default function WalletModal({ onClose }) {
         )
       ) : (
         <>
-          <Balance balance={wallet.balance} t={t} />
+          <Balance balance={wallet.balance} t={t} member={!!wallet.membership?.active} />
+
+          <Segmented
+            label={pt.tabsLabel}
+            value={tab}
+            onChange={setTab}
+            className="mt-4 flex w-full [&>button]:flex-1 [&>button]:justify-center [&>button]:px-2"
+            options={[
+              { id: "tokens", label: pt.tabs.tokens, icon: Coins },
+              { id: "plus", label: pt.tabs.plus, icon: Crown },
+              ...(wallet.referralEnabled !== false ? [{ id: "invite", label: pt.tabs.invite, icon: Users }] : []),
+            ]}
+          />
+
+          {tab === "plus" && (
+            <div className="mt-5">
+              <PlusPanel />
+            </div>
+          )}
+          {tab === "invite" && (
+            <div className="mt-5">
+              <InvitePanel />
+            </div>
+          )}
+          {tab === "tokens" && (
+          <>
 
           {/* ป้ายบอกว่าระบบยังไม่เปิด — ผู้ใช้จะได้ไม่เข้าใจผิดว่าต้องจ่ายเงินแล้ว */}
           {!wallet.enabled && (
@@ -162,6 +208,8 @@ export default function WalletModal({ onClose }) {
 
           <h3 className={h3}>{t.historyTitle}</h3>
           <HistoryList wallet={wallet} lang={lang} t={t} />
+          </>
+          )}
         </>
       )}
     </Modal>

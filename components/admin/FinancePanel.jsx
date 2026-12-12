@@ -6,6 +6,7 @@
 import { useState } from "react";
 import { adminApi, downloadFinanceCsv } from "@/lib/adminApi";
 import { OPS_TEXT } from "@/lib/adminOpsText";
+import { PLUS_ADMIN_TEXT } from "@/lib/plusText";
 import { localeOf } from "@/lib/i18n";
 import { Button, Card, Input, Loading, Notice, Tokens } from "@/components/market/ui";
 import { Stat, useConsoleText } from "./shared";
@@ -20,6 +21,8 @@ const GRID = "flex flex-wrap gap-2.5";
 export default function FinancePanel({ goTab }) {
   const { c, lang } = useConsoleText();
   const f = (OPS_TEXT[lang] || OPS_TEXT.en).fin;
+  const pf = (PLUS_ADMIN_TEXT[lang] || PLUS_ADMIN_TEXT.en).fin;
+  const pn = (PLUS_ADMIN_TEXT[lang] || PLUS_ADMIN_TEXT.en).planName;
   const [month, setMonth] = useState(monthNow());
   const [exporting, setExporting] = useState(false);
   const [exportErr, setExportErr] = useState("");
@@ -43,6 +46,7 @@ export default function FinancePanel({ goTab }) {
   const trend = d?.trend || [];
   const labels = trend.map((t) => monthLabel(t.month));
   const series = (k) => trend.map((t) => t[k]);
+  const plans = d?.membership ? Object.entries(d.membership.byPlan).map(([key, v]) => ({ key, label: `${pn[key] || key} · ${v.count}`, value: v.baht })) : [];
   const providers = d ? Object.entries(d.topups.byProvider).map(([key, v]) => ({ key, label: `${f.providers[key] || key} · ${v.count}`, value: v.baht })) : [];
 
   return (
@@ -88,6 +92,21 @@ export default function FinancePanel({ goTab }) {
             </Card>
           </Section>
 
+          {d.membership && (
+            <Section title={pf.title}>
+              <div className={GRID}>
+                <Stat label={pf.revenue} value={baht(d.membership.baht)} tone="text-ok" />
+                <Stat label={pf.purchases} value={num(d.membership.count)} />
+                <Stat label={pf.memberGrants} value={<Tokens n={d.promo.memberGrants} />} />
+                <Stat label={pf.referralRewards} value={<Tokens n={d.promo.referralRewards} />} />
+              </div>
+              <Card className="p-3">
+                <p className="mb-2 text-[.82rem] text-ink-soft">{pf.byPlan}</p>
+                <BarList rows={plans} format={baht} empty={pf.noPlans} />
+              </Card>
+            </Section>
+          )}
+
           <Section title={f.spend}>
             <div className={GRID}>
               <Stat label={f.ai} value={<Tokens n={d.spend.ai} />} sub={`${num(d.spend.aiCalls)} ${f.aiCalls}`} />
@@ -120,6 +139,7 @@ export default function FinancePanel({ goTab }) {
           <Section title={f.trend}>
             <div className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-2.5">
               <MiniBars title={f.chartTopup} values={series("topupBaht")} labels={labels} format={baht} />
+              {trend.some((x) => x.membershipBaht !== undefined) && <MiniBars title={pf.chart} values={series("membershipBaht")} labels={labels} format={baht} />}
               <MiniBars title={f.chartGmv} values={series("gmv")} labels={labels} format={tok} />
               <MiniBars title={f.chartCommission} values={series("commission")} labels={labels} format={tok} />
               <MiniBars title={f.chartAi} values={series("aiSpend")} labels={labels} format={tok} />

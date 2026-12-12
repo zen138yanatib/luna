@@ -32,6 +32,9 @@ import { sendMail, demoLinks, mailMode } from "./src/mail/mailer.js";
 import { render } from "./src/mail/templates.js";
 import { createWalletRouter, chargeAction, refundCharge } from "./src/routes/wallet.js";
 import { createPaymentsRouter } from "./src/routes/payments.js";
+import { createMembershipRouter, createAdminMembershipRouter } from "./src/routes/membership.js";
+import { sweepMemberships, releaseDailyPerk } from "./src/membership.js";
+import { sweepReferrals } from "./src/referral.js";
 import { createAdminRouter, recordJob } from "./src/routes/admin.js";
 import { sweepPayments } from "./src/payments/service.js";
 import { paymentConfig } from "./src/payments/providers.js";
@@ -147,6 +150,7 @@ app.use("/api", createPrivacyRouter());
 app.use("/api", createHistoryRouter()); // ประวัติการดูดวง + บันทึก (src/routes/history.js)
 app.use("/api", createWalletRouter());
 app.use("/api/payments", createPaymentsRouter());
+app.use("/api", createMembershipRouter()); // สมาชิก Selene Plus + ชวนเพื่อน (src/routes/membership.js)
 app.use("/api/client-errors", createClientErrorRouter());
 app.use("/api/push", createPushRouter()); // แจ้งเตือน Web Push (src/push/)
 
@@ -168,7 +172,7 @@ app.post("/api/events", auth, eventLimit, wrap(async (req, res) => {
 // ล้มเหลวก่อนได้ข้อความแรก (หรือผู้ใช้กดหยุดก่อนได้อะไรเลย) → คืนโทเคน + คืนโควตา
 const aiLimit = rateLimit({ name: "ai-core", windowMs: 60 * 1000, max: 12 });
 
-async function runAi(req, res, { feature, action, system, prompt, messages, maxTokens }) {
+async function runAi(req, res, { feature, action, system, prompt, messages, maxTokens, perk }) {
   const settings = await getSettings();
   if (!settings.aiEnabled) return res.status(503).json({ error: "ai_disabled" });
   const model = pickModel(req.body?.model, settings.aiModels);
@@ -176,7 +180,7 @@ async function runAi(req, res, { feature, action, system, prompt, messages, maxT
   const reservation = await reserveAiUse(req.user, model, feature);
   if (!reservation) return res.status(429).json({ error: "daily_limit_reached" });
 
-  const charge = await chargeAction(req.user.email, action).catch(async (err) => {
+  const charge = await chargeAction(req.user.email, action, { perk }).catch(async (err) => {
     await releaseAiUse(reservation);
     throw err;
   });
@@ -194,6 +198,7 @@ async function runAi(req, res, { feature, action, system, prompt, messages, maxT
   let started = false;
   const undo = async (why) => {
     if (charge.charged) await refundCharge(req.user.email, charge.ledgerId, why).catch((e) => console.error("[ai refund]", e.message));
+    if (charge.perk) await releaseDailyPerk(req.user.email); // สิทธิ์ AI ไพ่ประจำวันฟรีของสมาชิก — คืนให้ใช้ใหม่ได้
     await releaseAiUse(reservation);
   };
   try {
@@ -240,7 +245,9 @@ const SYSTEM_PROMPT =
 app.post("/api/ai/interpret", auth, aiLimit, wrap(async (req, res) => {
   const prompt = req.body?.prompt;
   if (!prompt || typeof prompt !== "string" || prompt.length > 8000) return res.status(400).json({ error: "bad_prompt" });
-  await runAi(req, res, { feature: "reading", action: "ai", system: SYSTEM_PROMPT, prompt, maxTokens: MAX_OUTPUT.reading });
+  // perk: "dailyCard" = AI อ่านไพ่ประจำวัน (สมาชิกฟรีวันละครั้ง — ตรวจสิทธิ์ฝั่ง server ใน chargeAction)
+  const perk = req.body?.perk === "dailyCard" ? "dailyCard" : undefined;
+  await runAi(req, res, { feature: "reading", action: "ai", system: SYSTEM_PROMPT, prompt, maxTokens: MAX_OUTPUT.reading, perk });
 }));
 
 // ================= แชทกับ AI (บทสนทนาหลายรอบ) =================
@@ -307,7 +314,8 @@ serveUploads(app); // รูปสินค้า → /uploads/<ชื่อส�
 // ================= แอดมิน =================
 app.use("/api/admin/ops", auth, requireAdmin, createOpsAdminRouter()); // error ล่าสุดในหน้าสถานะระบบ
 app.use("/api/admin", auth, requireAdmin, createAdminRouter());
-app.use("/api/admin", auth, requireAdmin, createAdminOpsRouter()); // จัดการออเดอร์โดยตรง · รายงานการเงิน · สถิติการใช้งาน
+app.use("/api/admin", auth, requireAdmin, createAdminOpsRouter());
+app.use("/api/admin", auth, requireAdmin, createAdminMembershipRouter()); // สมาชิก/ชวนเพื่อน: ดู · ให้ · เพิกถอน (มีเหตุผล + audit) // จัดการออเดอร์โดยตรง · รายงานการเงิน · สถิติการใช้งาน
 
 // ---------- ไม่พบ route ----------
 app.use("/api", (req, res) => res.status(404).json({ error: "not_found" }));
@@ -351,6 +359,8 @@ const JOBS = [
   ["orders", sweepOrders],
   ["returns", sweepReturns],
   ["payments", sweepPayments],
+  ["memberships", sweepMemberships], // โทเคนรายเดือน + อีเมลเตือนหมดอายุ
+  ["referrals", sweepReferrals],
   ["uploads", sweepUploads],
   ["reviewUploads", sweepReviewUploads],
 ];

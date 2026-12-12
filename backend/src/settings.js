@@ -35,6 +35,8 @@ export function defaults() {
     marketEnabled: true,
     maintenance: false,
     analyticsEnabled: envOn("ANALYTICS_ENABLED", true), // สถิติการใช้งานแบบรวมยอด (ไม่ระบุตัวตน) — ปิดได้ทันที
+    membershipEnabled: envOn("MEMBERSHIP_ENABLED", true), // ขายสมาชิก Selene Plus (ต้องเปิดระบบคิดเงินด้วย) — สมาชิกเดิมยังได้สิทธิ์ครบ
+    referralEnabled: envOn("REFERRAL_ENABLED", true), // ชวนเพื่อน: ผูกรหัสใหม่ + ให้รางวัล (ปิด = รายการที่รอค้างไว้ก่อน)
     announcement: { active: false, tone: "info", th: "", en: "" },
   };
 }
@@ -50,6 +52,8 @@ const SCHEMA = {
   marketEnabled: (v) => (isBool(v) ? v : undefined),
   maintenance: (v) => (isBool(v) ? v : undefined),
   analyticsEnabled: (v) => (isBool(v) ? v : undefined),
+  membershipEnabled: (v) => (isBool(v) ? v : undefined),
+  referralEnabled: (v) => (isBool(v) ? v : undefined),
   aiDailyLimit: (v) => (Number.isInteger(v) && v >= 0 && v <= 10_000 ? v : undefined),
   aiModels: (v) => {
     if (!Array.isArray(v)) return undefined;
@@ -142,6 +146,8 @@ export function publicSettings(s) {
     marketEnabled: s.marketEnabled,
     maintenance: s.maintenance,
     analyticsEnabled: s.analyticsEnabled,
+    membershipEnabled: s.billingEnabled && s.membershipEnabled, // ขายได้จริงเมื่อเปิดทั้งสองอย่าง
+    referralEnabled: s.referralEnabled,
     announcement: s.announcement.active ? s.announcement : null,
     oauthProviders: enabledProviders(), // ปุ่มเข้าสู่ระบบด้วย Google/Facebook/LINE ที่ตั้งค่าไว้แล้ว (ดู oauth/providers.js)
   };

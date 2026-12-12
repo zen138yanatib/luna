@@ -617,4 +617,65 @@ create index reading_history_email_ts on reading_history (email, created_at desc
 create index reading_history_email_type on reading_history (email, type, created_at desc);
 create unique index reading_history_dedupe on reading_history (email, dedupe_key) where dedupe_key is not null`,
   },
+  {
+    id: "016_membership", // สมาชิกรายเดือน Selene Plus — ซื้อผ่าน payments (kind) · ต่อเวลาแบบสะสม · โทเคนรายเดือน · อีเมลเตือนหมดอายุ
+    sql: `
+alter table payments add column kind text not null default 'topup' check (kind in ('topup','membership'));
+create table memberships (
+  email text primary key references users(email) on delete cascade,
+  plan_id text not null,
+  started_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  grants_left integer not null default 0 check (grants_left >= 0),
+  next_grant_at timestamptz,
+  reminder_stage integer not null default 0,
+  perk_day text,
+  updated_at timestamptz not null default now()
+);
+create index memberships_expires on memberships (expires_at);
+create index memberships_grant on memberships (next_grant_at) where grants_left > 0;
+create table membership_events (
+  id text primary key,
+  email text not null,
+  kind text not null check (kind in ('purchase','admin_grant','admin_revoke','grant_tokens','reminder','expired')),
+  plan_id text,
+  payment_id text unique,
+  days integer,
+  tokens integer,
+  amount_satang integer,
+  actor text,
+  reason text,
+  expires_before timestamptz,
+  expires_after timestamptz,
+  at timestamptz not null default now()
+);
+create index membership_events_email on membership_events (email, at);
+create index membership_events_kind on membership_events (kind, at)`,
+  },
+  {
+    id: "017_referral", // ชวนเพื่อน — รหัสต่อผู้ใช้ · เพื่อน 1 คนผูกได้ครั้งเดียว (unique) · เก็บแค่ค่า hash ของเครือข่าย ไม่เก็บ IP ดิบเพิ่ม
+    sql: `
+create table referral_codes (
+  email text primary key references users(email) on delete cascade,
+  code text not null unique,
+  created_at timestamptz not null default now()
+);
+create table referrals (
+  id text primary key,
+  referrer_email text not null references users(email) on delete cascade,
+  referee_email text not null unique references users(email) on delete cascade,
+  code text not null,
+  status text not null check (status in ('pending','rewarded','blocked','revoked')),
+  reason text,
+  signup_net text,
+  referrer_tokens integer not null default 0 check (referrer_tokens >= 0),
+  referee_tokens integer not null default 0 check (referee_tokens >= 0),
+  created_at timestamptz not null default now(),
+  rewarded_at timestamptz,
+  revoked_at timestamptz,
+  revoked_by text
+);
+create index referrals_referrer on referrals (referrer_email, created_at);
+create index referrals_status on referrals (status, created_at)`,
+  },
 ];

@@ -14,6 +14,7 @@ import { dailyCard, useRevealed } from "./todayLogic";
 import { SavedToHistory } from "../history/HistoryHost";
 import { ShareButton } from "../share/ShareSheet";
 import { saveHistory } from "@/lib/historyApi";
+import DailyCardAi from "../membership/DailyCardAi";
 
 // หลังไพ่: กรมท่าเข้ม เส้นทองสองชั้น จันทร์เสี้ยวกลางใบ (เหมือนกันทั้งสองธีม — เป็น "วัตถุ")
 function CardBack() {
@@ -162,6 +163,8 @@ export default function DailyCard({ email, dayKey }) {
             <p className="mt-1.5 text-caption text-ink-soft">{tr(card.kw, lang)}</p>
             <p className="mt-3 text-body text-ink">{tr(reversed ? card.rev : card.up, lang)}</p>
             <p className="mt-3 text-caption text-ink-soft">{tx.comeBack}</p>
+            {/* AI อ่านไพ่ใบนี้ — สมาชิก Selene Plus ฟรีวันละครั้ง */}
+            <DailyCardAi card={card} reversed={reversed} />
           </div>
         ) : (
           <p className="mt-4 text-center text-sm2 text-ink-soft">{tx.cardHint}</p>

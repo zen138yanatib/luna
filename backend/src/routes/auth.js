@@ -27,6 +27,7 @@ import { recordConsent } from "./privacy.js";
 import { adminRequireMfa } from "../mfa.js";
 import * as MFA from "../mfaStore.js";
 import { mountMfaRoutes } from "./mfa.js";
+import * as REF from "../referral.js";
 
 const now = () => Date.now();
 const REFRESH_TTL = 30 * 24 * 60 * 60 * 1000; // 30 วัน ("จดจำฉันไว้")
@@ -350,6 +351,8 @@ export function createAuthRouter() {
       if (e?.code === db.PG.UNIQUE) return generic(); // สมัครซ้อนกันพร้อมกัน — ตอบแบบเดียวกัน
       throw e;
     }
+    // ชวนเพื่อน: รหัสผิด/ชวนตัวเอง/ปิดระบบ → ไม่ผูก แต่สมัครผ่านเสมอ (ตอบเหมือนกันทุกกรณี — ไม่บอกว่ารหัสใช้ได้ไหม)
+    if (req.body?.ref) await REF.attachReferral(email, req.body.ref, { ip: req.ip }).catch(() => {});
     const token = await makeAuthToken("verify", email, VERIFY_TTL);
     res.json({ ok: true, needVerify: true, ...(await hooks.onVerifyToken(user, token, req)) });
   }));
@@ -359,6 +362,7 @@ export function createAuthRouter() {
     if (!email) return res.status(400).json({ error: "invalid_or_expired" });
     const user = await R.update(db, "users", email, { verified: true });
     if (!user) return res.status(400).json({ error: "invalid_or_expired" });
+    await REF.rewardSoon(user.email); // ซื้อไว้ก่อนยืนยันอีเมล → ได้รางวัลชวนเพื่อนตอนนี้ (ไม่ throw)
     res.json({ ok: true, email: user.email });
   }));
 

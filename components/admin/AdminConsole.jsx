@@ -24,12 +24,13 @@ import { SettingsPanel, SystemPanel } from "./SettingsPanels";
 import AdminOrder from "./AdminOrder";
 import FinancePanel from "./FinancePanel";
 import AnalyticsPanel from "./AnalyticsPanel";
+import MembersPanel from "./MembersPanel";
 import { Drawer, useConsoleText } from "./shared";
 import { useDialogFocus, useLoad } from "./kit";
 
 const NAV = [
   ["operate", [["overview", "◎"], ["users", "👤"], ["orders", "🧾"], ["market", "🛍"]]],
-  ["money", [["tx", "⇄"], ["payments", "💳"], ["reconcile", "⚖"], ["finance", "📊"]]],
+  ["money", [["tx", "⇄"], ["payments", "💳"], ["reconcile", "⚖"], ["finance", "📊"], ["members", "👑"]]],
   ["monitor", [["ai", "✦"], ["analytics", "📈"], ["security", "🔐"], ["audit", "📜"], ["system", "🖥"]]],
   ["configure", [["settings", "⚙"]]],
 ];
@@ -172,6 +173,7 @@ export default function AdminConsole({ onClose, onSetupMfa }) {
             {tab === "payments" && <PaymentsPanel onUser={setUserEmail} />}
             {tab === "reconcile" && <ReconcilePanel onUser={setUserEmail} />}
             {tab === "finance" && <FinancePanel goTab={goTab} />}
+            {tab === "members" && <MembersPanel onUser={setUserEmail} />}
             {tab === "analytics" && <AnalyticsPanel goTab={goTab} />}
             {tab === "ai" && <AiPanel onUser={setUserEmail} goTab={goTab} />}
             {tab === "security" && <SecurityPanel onUser={setUserEmail} />}

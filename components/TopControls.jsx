@@ -16,6 +16,7 @@ import { HISTORY_TEXT } from "@/lib/historyText";
 import CountUp from "./fx/CountUp";
 import { celebrate } from "./fx/Celebrate";
 import LangSwitch from "./LangSwitch";
+import PlusBadge from "./membership/PlusBadge";
 
 const CHIP = "bg-raised/85 shadow-e1 backdrop-blur-xl transition-[background-color,box-shadow,transform] duration-200 hover:bg-hover hover:shadow-e2 active:scale-[.97]";
 
@@ -127,6 +128,7 @@ function AccountMenu({ user, isAdmin, wallet, onOpenWallet, onOpenSettings, onOp
                 {isAdmin && (
                   <span className="flex-none rounded-full bg-violet/15 px-2 py-px text-[.68rem] font-semibold text-[#6d3fd8] dark:text-[#c4b5fd]">{tx.roleAdmin}</span>
                 )}
+                {wallet?.membership?.active && <PlusBadge />}
               </p>
               <p className="truncate text-caption text-ink-soft">{user.email}</p>
             </div>

@@ -12,7 +12,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import * as db from "./pg/db.js";
 import { AI_MODELS, DEFAULT_MODEL } from "./ai-models.js";
-import { getSettings } from "./settings.js";
+import { dailyLimitFor } from "./membership.js";
 
 export { AI_MODELS, DEFAULT_MODEL };
 
@@ -71,7 +71,7 @@ function checkStop(msg) {
 }
 
 // ---------------------------------------------------------------------
-// โควตาต่อวัน (DAILY_LIMIT ใน .env, 0 = ไม่จำกัด) — นับทุกการเรียก AI
+// โควตาต่อวัน (DAILY_LIMIT ใน .env, 0 = ไม่จำกัด) — นับทุกการเรียก AI · สมาชิก Selene Plus ได้มากขึ้น (membership.dailyLimitFor)
 // ---------------------------------------------------------------------
 const dayStartMs = () => {
   const start = new Date();
@@ -80,7 +80,7 @@ const dayStartMs = () => {
 };
 
 export async function overQuota(email) {
-  const limit = (await getSettings()).aiDailyLimit;
+  const limit = await dailyLimitFor(email);
   if (!limit) return false;
   const r = await db.one(`select count(*)::int as n from events where email = $1 and type = 'ai' and ts >= $2`, [email, dayStartMs()]);
   return r.n >= limit;
@@ -97,7 +97,7 @@ export async function reserveAiUse(user, model, feature) {
     `insert into events (email, name, type, model, feature, ts) values ($1,$2,'ai',$3,$4,$5) returning id`,
     [user.email, user.name, model, feature, Date.now()]
   );
-  const limit = (await getSettings()).aiDailyLimit;
+  const limit = await dailyLimitFor(user.email);
   if (limit) {
     // นับเฉพาะแถวที่จองก่อนหน้าเรา (id น้อยกว่า) → คำขอที่มาพร้อมกันตัดสินได้ตรงกันเสมอ
     const r = await db.one(`select count(*)::int as n from events where email = $1 and type = 'ai' and ts >= $2 and id <= $3`, [user.email, dayStartMs(), row.id]);

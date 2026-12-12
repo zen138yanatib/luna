@@ -21,6 +21,7 @@ import { useConfig } from "@/context/ConfigContext";
 import { useWallet } from "@/context/WalletContext";
 import { track } from "@/lib/analytics";
 import { Wrench } from "lucide-react";
+import { captureRef, clearRef, pendingRef } from "./membership/refCode";
 import MoonPhase, { useMoon } from "./fx/MoonPhase";
 
 // คอนโซลแอดมินโหลดเมื่อเปิดเท่านั้น — สมาชิกทั่วไปไม่ต้องดาวน์โหลดโค้ดส่วนนี้
@@ -114,6 +115,27 @@ export default function Selene() {
   const { user, ready, isAdmin, oauthResult } = useAuth();
   const { config } = useConfig();
   const { walletOpen, openWallet, closeWallet } = useWallet();
+
+  // ชวนเพื่อน: จำรหัสจาก ?ref= ไว้ก่อน (ส่งไปตอนสมัคร) · ล็อกอินอยู่แล้วแต่ยังมีรหัสค้าง (เช่น สมัครทางอื่น) → ผูกภายหลังครั้งเดียว
+  useEffect(() => {
+    captureRef();
+  }, []);
+  useEffect(() => {
+    if (!user || !pendingRef()) return;
+    const code = pendingRef();
+    clearRef();
+    api("/api/referral/claim", { method: "POST", auth: true, body: { code } });
+  }, [user]);
+  // ลิงก์จากอีเมลเตือนต่ออายุ (?wallet=plus) → เปิดกระเป๋าที่แท็บ Selene Plus
+  useEffect(() => {
+    if (!user) return;
+    const url = new URL(window.location.href);
+    const tab = url.searchParams.get("wallet");
+    if (tab !== "plus" && tab !== "invite") return;
+    url.searchParams.delete("wallet");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    openWallet(tab);
+  }, [user, openWallet]);
 
   // จำภาษาที่ผู้ใช้เลือกไว้ที่บัญชีด้วย → อีเมล (ยืนยัน/ใบเสร็จ/แจ้งสถานะ) ส่งเป็นภาษานั้น
   const syncedLang = useRef(null);

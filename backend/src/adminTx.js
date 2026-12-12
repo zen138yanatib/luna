@@ -22,6 +22,10 @@ export const TX_TYPES = {
   spend: "wallet",
   spend_refund: "wallet",
   grant: "wallet",
+  membership: "wallet", // ค่าสมาชิก Selene Plus (tokens = 0 · ยอดเงินใน data.amount)
+  member_grant: "wallet", // โทเคนรายเดือนของสมาชิก
+  referral_reward: "wallet",
+  referral_revoke: "wallet",
   market_hold: "market",
   market_refund: "market",
   market_release: "market",

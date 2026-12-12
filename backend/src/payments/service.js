@@ -12,9 +12,12 @@
 import * as db from "../pg/db.js";
 import * as R from "../pg/repo.js";
 import { newId } from "../market/models.js";
-import { findPackage, packageTokens, CURRENCY } from "../billing.js";
+import { findPackage, packageTokens, findPlan, MEMBERSHIP, CURRENCY } from "../billing.js";
 import { provider, PaymentError } from "./providers.js";
 import * as NOTIFY from "../mail/notify.js";
+import * as MEM from "../membership.js";
+import * as REF from "../referral.js";
+import { getSettings } from "../settings.js";
 
 // เพดานรายการรอจ่ายต่อคน (กันสร้าง QR รัว ๆ / ยิง gateway แทนเรา)
 export const MAX_PENDING = 3;
@@ -26,7 +29,8 @@ export function publicPayment(p) {
   return {
     id: p.id,
     method: p.method,
-    packageId: p.packageId,
+    kind: p.kind || "topup",
+    packageId: p.packageId, // kind = membership → รหัสแผนสมาชิก
     amount: p.amountSatang / 100, // บาท
     currency: CURRENCY,
     tokens: p.tokens,
@@ -45,9 +49,23 @@ export function publicPayment(p) {
 // สร้างคำสั่งเติมเงิน
 // ---------------------------------------------------------------------
 export async function createTopup(user, { packageId, method, cardToken } = {}) {
-  const p = provider() || (() => { throw new PaymentError("payment_not_configured", 503); })();
   const pack = findPackage(packageId);
   if (!pack) throw new PaymentError("bad_package", 400);
+  return createCharge(user, { kind: "topup", itemId: pack.id, amountSatang: pack.amount * 100, tokens: packageTokens(pack), method, cardToken });
+}
+
+// สมาชิก Selene Plus — ใช้ทางเดียวกับเติมเงินทุกขั้น (QR/บัตร · webhook · poll · sweep · กันเครดิตซ้ำ)
+// tokens ในแถว payments = โทเคนรายเดือนที่จะได้ (ไว้แสดงผล) · การเปิดสิทธิ์จริงอยู่ใน membership.activateFromPayment()
+export async function createMembershipPayment(user, { planId, method, cardToken } = {}) {
+  const s = await getSettings();
+  if (!s.billingEnabled || !s.membershipEnabled) throw new PaymentError("membership_unavailable", 503);
+  const plan = findPlan(planId);
+  if (!plan) throw new PaymentError("bad_plan", 400);
+  return createCharge(user, { kind: "membership", itemId: plan.id, amountSatang: plan.amount * 100, tokens: MEMBERSHIP.grantTokens, method, cardToken });
+}
+
+async function createCharge(user, { kind, itemId, amountSatang, tokens, method, cardToken }) {
+  const p = provider() || (() => { throw new PaymentError("payment_not_configured", 503); })();
   if (!["promptpay", "card"].includes(method)) throw new PaymentError("bad_method", 400);
   if (method === "card" && (typeof cardToken !== "string" || !/^tokn_[A-Za-z0-9_]{4,60}$/.test(cardToken))) throw new PaymentError("bad_card_token", 400);
 
@@ -55,20 +73,19 @@ export async function createTopup(user, { packageId, method, cardToken } = {}) {
   // เดิมนับนอก transaction แล้วไปเรียก gateway ก่อนค่อย insert → กดพร้อมกันหลายแท็บ ทุกคำขอนับได้ 0 แล้วผ่านหมด
   // ตอนนี้ "จองแถว" ก่อนใน tx เดียวกับการนับ โดย lock แถวกระเป๋าของผู้ใช้ไว้ (คำขอของคนเดียวกันต่อคิวกันที่จุดนี้)
   const id = newId("pay");
-  const amountSatang = pack.amount * 100;
   await db.tx(async (t) => {
     await R.lockWallet(t, user.email);
     const pending = (await t.one(`select count(*)::int as n from payments where email = $1 and status = 'pending'`, [user.email])).n;
     if (pending >= MAX_PENDING) throw new PaymentError("too_many_pending", 429);
     await t.q(
-      `insert into payments (id, email, provider, method, package_id, amount_satang, tokens, status)
-       values ($1,$2,$3,$4,$5,$6,$7,'pending')`,
-      [id, user.email, p.name, method, pack.id, amountSatang, packageTokens(pack)]
+      `insert into payments (id, email, provider, method, package_id, amount_satang, tokens, status, kind)
+       values ($1,$2,$3,$4,$5,$6,$7,'pending',$8)`,
+      [id, user.email, p.name, method, itemId, amountSatang, tokens, kind]
     );
   });
 
   // เรียก gateway นอก transaction (อาจช้าหลายวินาที — ไม่ถือ lock ค้างไว้)
-  const metadata = { paymentId: id, email: user.email, packageId: pack.id };
+  const metadata = { paymentId: id, email: user.email, packageId: itemId, kind };
   let charge;
   try {
     charge =
@@ -93,6 +110,7 @@ export async function createTopup(user, { packageId, method, cardToken } = {}) {
 // ---------------------------------------------------------------------
 async function applyCharge(paymentId, charge) {
   let justPaid = null; // ส่งใบเสร็จหลัง commit เท่านั้น
+  let activated = null; // สมาชิก: ผลการเปิดสิทธิ์ (แจ้งอีเมลหลัง commit)
   const out = await db.tx(async (t) => {
     const pay = fromRow(await t.one(`select * from payments where id = $1 for update`, [paymentId]));
     if (!pay) throw new PaymentError("payment_not_found", 404);
@@ -106,6 +124,12 @@ async function applyCharge(paymentId, charge) {
         await t.one(`update payments set status = 'paid', paid_at = now(), updated_at = now() where id = $1 and status = 'pending' returning *`, [pay.id])
       );
       if (!claimed) return fromRow(await t.one(`select * from payments where id = $1`, [pay.id]));
+      if (claimed.kind === "membership") {
+        activated = await MEM.activateFromPayment(t, claimed);
+        await R.audit(t, claimed.email, "payment.paid", claimed.id, { kind: "membership", plan: claimed.packageId, amount: claimed.amountSatang / 100, ref: claimed.providerRef }, newId("aud"));
+        justPaid = claimed;
+        return claimed;
+      }
       await R.addToWallet(t, claimed.email, claimed.tokens);
       await R.addLedger(t, {
         id: newId("top"),
@@ -133,7 +157,11 @@ async function applyCharge(paymentId, charge) {
     }
     return pay; // ยังรอจ่าย
   });
-  if (justPaid) NOTIFY.paymentPaid(justPaid);
+  if (justPaid) {
+    if (activated) MEM.notifyActivated(justPaid.email, activated);
+    else NOTIFY.paymentPaid(justPaid);
+    await REF.rewardSoon(justPaid.email); // ซื้อครั้งแรก → รางวัลชวนเพื่อน (ถ้าเข้าเงื่อนไข) · ไม่ throw
+  }
   return out;
 }
 

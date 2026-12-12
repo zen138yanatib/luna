@@ -109,6 +109,8 @@ const backend = start("backend", "node", ["server.js"], {
     MARKET_RATE_LIMIT: "off",
     SMTP_URL: "",
     MAIL_TRANSPORT: "json",
+    // ผู้ให้บริการจ่ายเงินจำลอง (มีปุ่ม "จำลองการจ่าย") — ใช้ใน 14-plus · ระบบคิดเงินยังปิดเป็นค่าเริ่มต้น
+    PAYMENT_PROVIDER: process.env.PAYMENT_PROVIDER ?? "mock",
     JWT_SECRET: "e2e-" + "x".repeat(40),
   },
 });

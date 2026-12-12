@@ -1,6 +1,8 @@
 "use client";
 
 /* เติมโทเคน (Lab 12): เลือกแพ็กเกจ → วิธีจ่าย → พร้อมเพย์ (QR + เช็คสถานะอัตโนมัติ) / บัตร
+   kind="membership" → ซื้อ/ต่ออายุ Selene Plus ด้วยขั้นตอนเดียวกันทุกอย่าง (ส่ง planId แทน packageId)
+     Grid = ตัวเลือกแผน · payLabel(pack, money) = ข้อความปุ่ม · paidText = ข้อความเมื่อจ่ายแล้ว · closed = ปิดขาย
    ยอดเงินและโทเคนมาจากเซิร์ฟเวอร์ทั้งหมด · โทเคนเข้ากระเป๋าเมื่อเซิร์ฟเวอร์ยืนยันกับ gateway แล้วเท่านั้น */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -63,7 +65,8 @@ function PackageGrid({ packages, currency, t, value, onPick, disabled, selectedL
   );
 }
 
-export default function TopupPanel() {
+export default function TopupPanel({ kind = "topup", Grid = PackageGrid, payLabel, paidText, closed = false } = {}) {
+  const plan = kind === "membership";
   const { lang } = useApp();
   const { refresh } = useWallet();
   const t = BILLING_TEXT[lang];
@@ -86,9 +89,9 @@ export default function TopupPanel() {
   useEffect(() => {
     if (pay?.status === "paid" && !countedPaid.current.has(pay.id)) {
       countedPaid.current.add(pay.id);
-      track("topup_paid");
+      if (!plan) track("topup_paid");
     }
-  }, [pay?.id, pay?.status]);
+  }, [pay?.id, pay?.status, plan]);
 
   useEffect(() => {
     alive.current = true;
@@ -162,12 +165,12 @@ export default function TopupPanel() {
     inFlight.current = true;
     setBusy(true);
     setErr("");
-    const r = await api("/api/payments", { method: "POST", auth: true, body: { packageId: pack.id, method, cardToken } });
+    const r = await api("/api/payments", { method: "POST", auth: true, body: plan ? { planId: pack.id, method, cardToken } : { packageId: pack.id, method, cardToken } });
     inFlight.current = false;
     if (!alive.current) return;
     setBusy(false);
     if (!r.ok) return setErr(errText(r));
-    track("topup_started");
+    if (!plan) track("topup_started");
     setPay(r.data.payment);
     if (r.data.payment.status === "paid") refresh();
   }
@@ -213,7 +216,8 @@ export default function TopupPanel() {
       </div>
     );
   }
-  const open = cfg.methods.length > 0;
+  const open = cfg.methods.length > 0 && !closed;
+  const items = (plan ? cfg.plans : cfg.packages) || [];
   const isMock = cfg.provider === "mock";
   // วิธีจ่ายที่ใช้ได้จริงตอนนี้ (บัตรต้องมีตัวเก็บข้อมูลบัตรของ gateway — ตอนนี้มีแค่โหมดทดสอบ)
   const methods = [cfg.methods.includes("promptpay") && "promptpay", cfg.methods.includes("card") && isMock && "card"].filter(Boolean);
@@ -236,7 +240,7 @@ export default function TopupPanel() {
 
       {!pay && (
         <>
-          <PackageGrid packages={cfg.packages} currency={cfg.currency} t={t} value={pack} disabled={!open} onPick={setPack} selectedLabel={ct.selected} />
+          <Grid packages={items} currency={cfg.currency} t={t} value={pack} disabled={!open} onPick={setPack} selectedLabel={ct.selected} />
 
           {open && methods.length > 0 && (
             <div className="mt-1 flex flex-col gap-3">
@@ -251,7 +255,7 @@ export default function TopupPanel() {
               )}
               {cur === "promptpay" ? (
                 <Button variant="primary" size="lg" block icon={QrCode} disabled={!pack || busy} loading={busy} onClick={() => start("promptpay")}>
-                  {busy ? t.loading : pack ? t.payFor(formatMoney(pack.amount, cfg.currency), pack.total.toLocaleString("en-US")) : ct.choosePackage}
+                  {busy ? t.loading : pack ? (payLabel ? payLabel(pack, formatMoney(pack.amount, cfg.currency)) : t.payFor(formatMoney(pack.amount, cfg.currency), pack.total.toLocaleString("en-US"))) : ct.choosePackage}
                 </Button>
               ) : (
                 <div className="flex flex-col gap-2">
@@ -310,7 +314,7 @@ export default function TopupPanel() {
           {pay.status === "paid" && (
             <p role="status" className="flex flex-col items-center gap-2 py-2 font-display text-h3 text-ink">
               <CheckCircle2 aria-hidden="true" className="h-10 w-10 text-[#0b7a5f] dark:text-ok" strokeWidth={1.8} />
-              {t.paidOk(pay.tokens)}
+              {plan ? paidText : t.paidOk(pay.tokens)}
             </p>
           )}
           {pay.status === "failed" && <p role="alert" className="py-2 text-sm2 font-medium text-[#b8284a] dark:text-rev">{t.failedMsg}</p>}
@@ -322,7 +326,7 @@ export default function TopupPanel() {
           )}
         </div>
       )}
-      <p className="text-caption text-ink-soft">{t.gatewayNote}</p>
+      {!plan && <p className="text-caption text-ink-soft">{t.gatewayNote}</p>}
     </div>
   );
 }
