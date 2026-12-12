@@ -126,6 +126,22 @@ stack นี้ให้หน้าเว็บและ API อยู่**โ�
 ถ้าแยก API ไปอีกโดเมนย่อย (เช่น `api.example.com`): ตั้ง `NEXT_PUBLIC_API_BASE=https://api.example.com`, `CORS_ORIGIN=https://example.com`
 (โดเมนหลักเดียวกัน cookie แบบ `COOKIE_SAMESITE=lax` ใช้ได้ · คนละโดเมนจริง ๆ ต้อง `none` ซึ่ง Safari อาจบล็อก — ไม่แนะนำ)
 
+### 3.6 แจ้งเตือน Web Push (ไม่บังคับ)
+
+ไพ่ประจำวัน / วันพระ / คืนก่อนวันพระ / ออเดอร์ในตลาด — ส่งจาก backend ตามเวลาท้องถิ่นของผู้ใช้
+
+```bash
+cd backend && npx web-push generate-vapid-keys
+```
+
+ใส่ผลใน `deploy/backend.env`: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT=mailto:ops@โดเมนของคุณ` (หรือ `https://…`)
+แล้ว `docker compose up -d backend` · log ตอนเปิดต้องขึ้น `แจ้งเตือน Web Push: เปิด`
+
+- ไม่ตั้งครบ = ปิดฟีเจอร์ (หน้าเว็บซ่อนการตั้งค่าแจ้งเตือนเอง) · **ตั้งแล้วอย่าเปลี่ยนคีย์** — ทุกเครื่องที่สมัครไว้จะใช้ไม่ได้ ต้องเปิดใหม่
+- private key เป็นความลับระดับเดียวกับ `JWT_SECRET` · public key หน้าเว็บอ่านจาก `/api/config` (ไม่ต้อง build ใหม่)
+- ต้องเปิดผ่าน HTTPS และ service worker ทำงานเฉพาะ production build · iPhone/iPad รับได้เฉพาะเมื่อเพิ่มลงหน้าจอโฮม (iOS 16.4+)
+- รันหลายเครื่องได้ — ทุกการส่งถูก "จอง" ในตาราง `push_sent` ก่อน จึงไม่ส่งซ้ำ · บริการ push ตอบ 404/410 = ลบการสมัครทิ้งเอง
+
 ## 4. HTTPS
 
 - Caddy ขอใบรับรอง Let's Encrypt ให้เองตอนเริ่ม และต่ออายุเอง — ต้องมี DNS ชี้ถูก + พอร์ต 80/443 เปิดก่อน
@@ -300,3 +316,6 @@ error เดิมส่งซ้ำไม่เกิน 1 ครั้ง/10 �
 | `ALERT_5XX_THRESHOLD` | `20` | เกณฑ์ 5xx / 5 นาที |
 | `ALERT_LANG` | `th` | ภาษาอีเมลของผู้รับที่ไม่มีบัญชี |
 | `NEXT_PUBLIC_APP_VERSION` (frontend, build) | เวอร์ชันใน `package.json` | เวอร์ชันในรายงาน error ของหน้าเว็บ |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | — | แจ้งเตือน Web Push (ข้อ 3.6) · `npx web-push generate-vapid-keys` |
+| `PUSH_ENDPOINT_HOSTS` | FCM / Mozilla / Windows / Apple | บริการ push ที่ยอมส่งไป (กัน SSRF) |
+| `PUSH_TICK_MS` | `60000` | รอบของตัวตั้งเวลาแจ้งเตือน |

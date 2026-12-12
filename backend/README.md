@@ -274,6 +274,28 @@ ledger ไม่ลบแถวเก่าแล้ว (เป็นหลั�
 
 ผู้รับ: `ALERT_EMAILS` · ไม่ตั้ง = แอดมินทุกคนที่มีอีเมลจริง · `off` = ปิด — ขั้นตอนขึ้นระบบจริง/สำรองข้อมูลดู `../DEPLOY.md`
 
+## แจ้งเตือน Web Push (`src/push/`)
+
+มาตรฐาน Web Push (VAPID + aes128gcm ผ่านไลบรารี `web-push`) — ไม่ตั้งคีย์ = ปิดฟีเจอร์ (route ตอบ `503 push_disabled`, `/api/config` → `push: null`, หน้าเว็บซ่อนเมนู)
+
+```bash
+npx web-push generate-vapid-keys      # ใส่ผลใน .env: VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY + VAPID_SUBJECT=mailto:you@example.com
+```
+
+| Method | Path | หน้าที่ |
+|---|---|---|
+| POST | `/api/push/subscribe` | `{ subscription: { endpoint, keys: { p256dh, auth } }, lang, tz, prefs? }` สมัคร/อัปเดตอุปกรณ์นี้ |
+| POST | `/api/push/status` | `{ endpoint }` → `{ subscribed, prefs }` (เฉพาะของตัวเอง) |
+| PUT  | `/api/push/prefs` | `{ endpoint, prefs: { daily, dailyTime "HH:MM", holy, holyEve, orders }, lang?, tz? }` |
+| POST | `/api/push/unsubscribe` | `{ endpoint }` |
+| POST | `/api/push/test` | `{ endpoint }` ส่งแจ้งเตือนทดสอบ (5 ครั้ง / 10 นาที) |
+
+- ทุก route ต้องล็อกอิน + rate limit (30 ครั้ง/นาที/คน) · endpoint ต้องเป็น `https://` ของบริการ push ที่รู้จัก (`PUSH_ENDPOINT_HOSTS`) ยาวไม่เกิน 1500 ตัว · คีย์ต้องเป็น base64url ขนาดถูกต้อง · เก็บแค่ endpoint + คีย์ + เจ้าของ + ภาษา/เขตเวลา/ค่าที่เลือก (migration `014_push`) · บัญชีละไม่เกิน 10 อุปกรณ์ · ลบบัญชี = ลบการสมัครด้วย (FK cascade)
+- ตัวตั้งเวลาในโปรเซส backend (ทุก `PUSH_TICK_MS`, 60 วิ): ไพ่ประจำวันตามเวลาที่ผู้ใช้ตั้งในเขตเวลาของเขา · วันพระ (ส่งแทนข้อความไพ่ในเช้าวันพระ) · คืนก่อนวันพระ 19:00 — ส่งภายใน 3 ชม. หลังเวลาที่ตั้งเท่านั้น
+- กันส่งซ้ำ: ก่อนส่ง insert `(การสมัคร, ชนิด, วันท้องถิ่น)` ลง `push_sent` (primary key) — รีสตาร์ต/หลายเครื่องก็ส่งครั้งเดียว · บริการ push ล้มชั่วคราว (5xx/429/เน็ต) = ปลดการจองแล้วลองใหม่รอบหน้า · ตอบ 404/410 = ลบการสมัคร · ล้มติดกัน 10 ครั้ง = ลบ
+- ออเดอร์: ผู้ขายได้แจ้งเตือนเมื่อมีออเดอร์ใหม่ · ผู้ซื้อได้เมื่อจัดส่งแล้ว (ถ้าเปิดหมวด "ออเดอร์")
+- ข้อความ th/en/zh/ja ตามภาษาที่ผู้ใช้ใช้อยู่ (`src/push/texts.js`) · วันพระคำนวณจาก `src/push/thaiCalendar.js` (สำเนาของ `lib/thaiCalendar.js` — เทสต์ตรวจว่าเหมือนกัน)
+
 ## อีเมล
 
 ไม่ตั้ง `SMTP_URL` = เขียนอีเมลเป็นไฟล์ที่ `data/outbox/` (และ API คืนลิงก์ยืนยันมาให้ทดสอบ) · ตั้งแล้ว = ส่งจริง และไม่คืน token ใน API
