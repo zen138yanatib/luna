@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "test": "node --test test/*.test.js",
+    "test": "node --test --test-concurrency=3 test/*.test.js",
     "import:json": "node scripts/import-json.mjs"
   },
   "dependencies": {
