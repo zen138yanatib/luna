@@ -9,6 +9,7 @@ import { market } from "@/lib/marketApi";
 import { errorText } from "@/lib/marketText";
 import { categoryLabel, useMarket, useMarketText } from "@/context/MarketContext";
 import { Badge, Button, Card, Empty, Input, Loading, Notice, Stat, Tabs, Tokens, fmtDate, shortId } from "./ui";
+import { AdminReviews, useReviewText } from "./Reviews";
 
 // แถวที่มีช่องเหตุผล + ปุ่มการกระทำหลายปุ่ม
 function Decide({ actions, onAct, needNote = [] }) {
@@ -340,9 +341,11 @@ function Resolution({ by, note, at }) {
 
 export default function AdminMarket({ initialTab, onChange }) {
   const { m } = useMarketText();
-  const T = m.adminTabs;
+  const { t: rt } = useReviewText();
+  // แท็บรีวิว (คิวรีวิวที่ถูกรายงาน) ต่อท้ายรายงานสินค้า
+  const T = Object.fromEntries(Object.entries(m.adminTabs).flatMap(([k, v]) => (k === "reports" ? [[k, v], ["reviews", rt.adminTab]] : [[k, v]])));
   const [tab, setTab] = useState(initialTab && T[initialTab] ? initialTab : "stats");
-  const View = { stats: Stats, shops: Shops, disputes: Disputes, reports: Reports, payouts: Payouts, audit: Audit }[tab];
+  const View = { stats: Stats, shops: Shops, disputes: Disputes, reports: Reports, reviews: AdminReviews, payouts: Payouts, audit: Audit }[tab];
   return (
     <div className="flex flex-col gap-4">
       <Tabs value={tab} onChange={setTab} tabs={Object.keys(T).map((k) => [k, T[k]])} />

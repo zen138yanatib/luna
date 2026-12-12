@@ -38,7 +38,7 @@ const NAV = [
 function badgeFor(id, o) {
   if (!o) return 0;
   const q = o.queue;
-  if (id === "market") return q.shopsPending + q.payoutsPending + q.disputesOpen + q.reportsOpen;
+  if (id === "market") return q.shopsPending + q.payoutsPending + q.disputesOpen + q.reportsOpen + (q.reviewReportsOpen || 0);
   if (id === "orders") return q.returnsOpen;
   if (id === "payments") return q.paymentsPending;
   if (id === "reconcile") return o.ledgerMismatches;

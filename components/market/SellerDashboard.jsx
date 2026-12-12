@@ -11,6 +11,7 @@ import { useApp } from "@/context/AppContext";
 import { useAiModel } from "@/context/ConfigContext";
 import { categoryLabel, useMarket, useMarketText } from "@/context/MarketContext";
 import { ShopOrders } from "./OrdersView";
+import { SellerReviews, useReviewText } from "./Reviews";
 import { CircleDollarSign, Clock, Hourglass, Package, PackageOpen, Pencil, Plus, TriangleAlert, Truck, Wallet, CircleCheck, ImagePlus, Sparkles, X } from "lucide-react";
 import {
   Badge,
@@ -561,6 +562,7 @@ function Settings({ shop, onSaved }) {
 export default function SellerDashboard() {
   const { me, refreshMe } = useMarket();
   const { m, lang } = useMarketText();
+  const { t: rt } = useReviewText();
   const [tab, setTab] = useState("overview");
   const [summary, setSummary] = useState(null);
   const [err, setErr] = useState("");
@@ -582,6 +584,9 @@ export default function SellerDashboard() {
       counter.current++; // ออกจากหน้า → ผลที่ค้างอยู่ใช้ไม่ได้แล้ว
     };
   }, [owner, load]);
+
+  // ตัวเลข "รอตอบ" บนแท็บรีวิว — อัปเดตทันทีหลังตอบ (ไม่ต้องโหลดสรุปทั้งหน้าใหม่)
+  const onReviewCount = useCallback((n) => setSummary((s) => (s && s.counts.unrepliedReviews !== n ? { ...s, counts: { ...s.counts, unrepliedReviews: n } } : s)), []);
 
   if (!me) return <Loading text={m.loading} />;
   if (!shop || shop.status === "rejected") return <ApplyForm shop={shop} />;
@@ -614,6 +619,7 @@ export default function SellerDashboard() {
           ["overview", m.tabs.overview],
           ["products", m.tabs.products],
           ["orders", m.tabs.orders, summary?.counts.toAccept],
+          ["reviews", rt.reviews, summary?.counts.unrepliedReviews],
           ["payouts", m.tabs.payouts],
           ["settings", m.tabs.settings],
         ]}
@@ -627,6 +633,8 @@ export default function SellerDashboard() {
         <Products />
       ) : tab === "orders" ? (
         <ShopOrders />
+      ) : tab === "reviews" ? (
+        <SellerReviews onCount={onReviewCount} />
       ) : tab === "payouts" ? (
         <Payouts summary={summary} reload={load} />
       ) : (

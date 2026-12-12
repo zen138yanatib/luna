@@ -90,7 +90,17 @@ export default async function ShopPage({ params }) {
     name: shop.name,
     description: clip(shop.description, 500),
     url: `${siteUrl()}${pathOf(shop.slug)}`,
-    ...(shop.ratingCount > 0 && { aggregateRating: { "@type": "AggregateRating", ratingValue: shop.ratingAvg, reviewCount: shop.ratingCount } }),
+    // คะแนนรีวิว — ใส่เฉพาะเมื่อมีรีวิวจริง
+    ...(shop.ratingCount > 0 && {
+      aggregateRating: { "@type": "AggregateRating", ratingValue: shop.ratingAvg, reviewCount: shop.ratingCount, bestRating: 5, worstRating: 1 },
+      review: reviews.slice(0, 5).map((rv) => ({
+        "@type": "Review",
+        reviewRating: { "@type": "Rating", ratingValue: rv.rating, bestRating: 5, worstRating: 1 },
+        author: { "@type": "Person", name: rv.buyer },
+        ...(rv.createdAt && { datePublished: rv.createdAt.slice(0, 10) }),
+        ...(rv.comment && { reviewBody: clip(rv.comment, 500) }),
+      })),
+    }),
   };
 
   return (

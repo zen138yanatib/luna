@@ -892,6 +892,7 @@ export async function sellerSummary(shop) {
       awaitingBuyer: n(OS.DELIVERED),
       disputed: n(OS.DISPUTED),
       completed: n(OS.COMPLETED),
+      unrepliedReviews: (await db.one(`select count(*)::int as n from reviews where shop_id = $1 and status = 'visible' and seller_reply is null`, [shop.id])).n,
     },
     pendingEscrow: money.pending,
     totalEarned: money.earned,
