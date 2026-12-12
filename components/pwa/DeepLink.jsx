@@ -3,7 +3,7 @@
 /* =====================================================================
    DeepLink — เปิดแอปตรงไปยังส่วนที่ลิงก์ระบุ
    ---------------------------------------------------------------------
-   /?section=today|tarot|poker|chat|birthday|phone|prayer|market   (shortcut ของไอคอนแอป)
+   /?section=today|tarot|poker|chat|astro|birthday|phone|prayer|market   (shortcut ของไอคอนแอป)
    /?product=<id>  /?shop=<slug>                          (ปุ่ม "เปิดใน Selene" ของหน้าสาธารณะ)
    &lang=th|en|zh|ja → ใช้เป็นภาษาเริ่มต้น ถ้าผู้ใช้ยังไม่เคยเลือกภาษาเอง
    • ยังไม่ล็อกอิน: ตั้งค่าไว้ก่อน (state อยู่ใน provider ที่ครอบหน้าล็อกอิน) → ล็อกอินเสร็จเห็นหน้านั้นเลย

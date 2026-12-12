@@ -1,0 +1,98 @@
+/* =====================================================================
+   astro.css — หมวด "ดวงดาว": ท้องฟ้ายามค่ำแบบอาร์ตเดโค (คราม + ทอง)
+   ใช้ใน components/astro/* · ลูกเล่นทั้งหมดหยุดเมื่อผู้ใช้ตั้งค่าลดการเคลื่อนไหว
+   ===================================================================== */
+
+:root {
+  --astro-gold: #b07d12;
+  --astro-gold-soft: rgba(176, 125, 18, 0.14);
+}
+html.dark {
+  --astro-gold: #f3cf7a;
+  --astro-gold-soft: rgba(243, 207, 122, 0.14);
+}
+
+/* ราศีที่เลือก: พื้นกรมท่าลึก + ขอบทอง (อ่านชัดทั้งสองธีม) */
+.astro-sign-on {
+  background: linear-gradient(160deg, #1c1d55, #2b2470 60%, #3a2a6e);
+  color: #fbe7a6;
+  box-shadow: inset 0 0 0 1.5px #d4a94e, 0 10px 24px -12px rgba(212, 169, 78, 0.7);
+}
+
+/* เหรียญสัญลักษณ์ราศี: วงกลมกรมท่า ขอบทองสองชั้น + รัศมีแบบอาร์ตเดโค */
+.astro-medallion {
+  position: relative;
+  display: flex;
+  height: 88px;
+  width: 88px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  color: #fbe7a6;
+  background: radial-gradient(circle at 50% 40%, #2b2f7a, #0b0e2e 70%);
+  box-shadow: inset 0 0 0 2px #d4a94e, inset 0 0 0 6px #0b0e2e, inset 0 0 0 7px rgba(212, 169, 78, 0.6), 0 14px 30px -14px rgba(212, 169, 78, 0.8);
+}
+.astro-medallion::before {
+  content: "";
+  position: absolute;
+  inset: -10px;
+  border-radius: 999px;
+  background: repeating-conic-gradient(from 0deg, rgba(212, 169, 78, 0.45) 0deg 2deg, transparent 2deg 15deg);
+  -webkit-mask: radial-gradient(circle, transparent 47px, #000 48px, #000 54px, transparent 55px);
+  mask: radial-gradient(circle, transparent 47px, #000 48px, #000 54px, transparent 55px);
+  animation: astroSpin 60s linear infinite;
+}
+
+/* วงกลมไอคอนดาวเล็ก ๆ */
+.astro-chip {
+  color: var(--astro-gold);
+  background: var(--astro-gold-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--astro-gold) 45%, transparent);
+}
+
+/* การ์ดหลัก: เส้นทองบาง ๆ แบบอาร์ตเดโคที่มุม */
+.astro-panel {
+  background-image: linear-gradient(135deg, var(--astro-gold-soft), transparent 40%), linear-gradient(315deg, var(--astro-gold-soft), transparent 35%);
+}
+
+/* วงล้อผังดาว */
+.astro-wheel {
+  filter: drop-shadow(0 18px 40px rgba(11, 14, 46, 0.35));
+}
+.astro-planet {
+  animation: astroFade 0.6s ease-out both;
+}
+.astro-aspect {
+  stroke-dashoffset: 0;
+  animation: astroFade 0.9s ease-out both;
+}
+.astro-twinkle {
+  animation: astroTwinkle 3.2s ease-in-out infinite;
+}
+
+/* เกจคะแนนและแถบ */
+.astro-gauge-arc {
+  transition: stroke-dashoffset 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.astro-bar {
+  animation: astroGrow 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: left center;
+}
+.astro-el-fire { background: linear-gradient(90deg, #f97316, #fb7185); }
+.astro-el-earth { background: linear-gradient(90deg, #65a30d, #a3a34a); }
+.astro-el-air { background: linear-gradient(90deg, #38bdf8, #a5b4fc); }
+.astro-el-water { background: linear-gradient(90deg, #2563eb, #22d3ee); }
+
+@keyframes astroSpin { to { transform: rotate(360deg); } }
+@keyframes astroFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes astroTwinkle { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+@keyframes astroGrow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .astro-medallion::before,
+  .astro-planet,
+  .astro-aspect,
+  .astro-twinkle,
+  .astro-bar { animation: none; }
+  .astro-gauge-arc { transition: none; }
+}

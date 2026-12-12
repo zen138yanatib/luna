@@ -28,6 +28,7 @@ export default function manifest() {
     ],
     shortcuts: [
       { name: "AI chat · แชทดูดวง", short_name: "Chat", url: "/?section=chat", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+      { name: "Astrology · ดวงดาว", short_name: "Astrology", url: "/?section=astro", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
       { name: "Prayers · บทสวด", short_name: "Prayers", url: "/?section=prayer", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
       { name: "Birthday · ดวงวันเกิด", short_name: "Birthday", url: "/?section=birthday", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
       { name: "Market · ตลาด", short_name: "Market", url: "/?section=market", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },

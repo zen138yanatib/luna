@@ -91,6 +91,18 @@ html.dark[data-deck="chat"] {
   --fx-a: #ff8cc8; --fx-b: #d8b4fe; --fx-c: #fda4af; --deck-ink: #ff9fcb;
 }
 
+/* ---------- ดวงดาว: ท้องฟ้ายามค่ำแบบอาร์ตเดโค คราม + ทอง ---------- */
+html:not(.dark)[data-deck="astro"] {
+  --sky-base: #e9e3f4;
+  --blob-1: #c9b8f5; --blob-2: #f2c66d; --blob-3: #5b4bd6; --blob-4: #2f3f9e; --blob-5: #e0a83a;
+  --fx-a: #4a3bb8; --fx-b: #b07d12; --fx-c: #6d5bd0; --deck-ink: #7a5408;
+}
+html.dark[data-deck="astro"] {
+  --sky-base: #060818;
+  --blob-1: #312e81; --blob-2: #b8860b; --blob-3: #4338ca; --blob-4: #1e3a8a; --blob-5: #a16207;
+  --fx-a: #f3cf7a; --fx-b: #a5b4fc; --fx-c: #fde68a; --deck-ink: #f3cf7a;
+}
+
 /* ---------- วันเกิด: ฟ้าน้ำทะเล เขียวมิ้นต์ ---------- */
 html:not(.dark)[data-deck="birthday"] {
   --sky-base: #d6f6f1;
@@ -339,6 +351,7 @@ html.dark .deck-emblem { opacity: 0.12; }
 html[data-deck="tarot"] .bg-accent-grad { background-image: linear-gradient(120deg, #6a2fe0 0%, #8a2bb8 55%, #a3249a 100%); }
 html[data-deck="poker"] .bg-accent-grad { background-image: linear-gradient(120deg, #c2410c 0%, #c8283f 60%, #be123c 100%); }
 html[data-deck="chat"] .bg-accent-grad { background-image: linear-gradient(120deg, #c0265e 0%, #a32a9a 55%, #7c3aed 100%); }
+html[data-deck="astro"] .bg-accent-grad { background-image: linear-gradient(120deg, #312a86 0%, #4b3a9a 50%, #8a5a00 100%); }
 html[data-deck="birthday"] .bg-accent-grad { background-image: linear-gradient(120deg, #0f766e 0%, #0e7490 55%, #0369a1 100%); }
 html[data-deck="phone"] .bg-accent-grad { background-image: linear-gradient(120deg, #5b2fd6 0%, #8a2bb8 50%, #c0265e 100%); }
 html[data-deck="prayer"] .bg-accent-grad { background-image: linear-gradient(120deg, #a1580a 0%, #b45309 50%, #c2410c 100%); }

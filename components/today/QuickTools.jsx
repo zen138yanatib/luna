@@ -12,6 +12,7 @@ import { DeckIcon, SectionTitle } from "../ui/kit";
 const TOOLS = [
   ["cards", "tarot"],
   ["chat", "chat"],
+  ["astro", "astro"],
   ["birthday", "birthday"],
   ["phone", "phone"],
   ["prayer", "prayer"],

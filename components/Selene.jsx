@@ -33,6 +33,7 @@ const LAZY = {
   today: () => import("./today/TodaySection"),
   reading: () => import("./ReadingSection"),
   chat: () => import("./ChatSection"),
+  astro: () => import("./astro/AstroSection"),
   birthday: () => import("./BirthdaySection"),
   phone: () => import("./PhoneSection"),
   prayer: () => import("./PrayerSection"),
@@ -57,6 +58,7 @@ const loadAuthGate = () => import("./AuthGate");
 const AuthGate = dynamic(loadAuthGate, { ssr: false, loading: () => <Splash label="Selene" /> });
 const ReadingSection = lazySection(LAZY.reading);
 const ChatSection = lazySection(LAZY.chat);
+const AstroSection = lazySection(LAZY.astro);
 const BirthdaySection = lazySection(LAZY.birthday);
 const PhoneSection = lazySection(LAZY.phone);
 const PrayerSection = lazySection(LAZY.prayer);
@@ -235,6 +237,8 @@ export default function Selene() {
                   <TodaySection />
                 ) : deck === "chat" ? (
                   <ChatSection />
+                ) : deck === "astro" ? (
+                  <AstroSection />
                 ) : deck === "birthday" ? (
                   <BirthdaySection />
                 ) : deck === "phone" ? (
