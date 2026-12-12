@@ -3,6 +3,7 @@
 /* ความปลอดภัยของบัญชี (อยู่ในหน้าตั้งค่า)
    • เปลี่ยนรหัสผ่าน — POST /api/auth/change-password → ได้ access token ใหม่ (เครื่องอื่นถูกออกจากระบบ)
    • ยืนยันตัวตนสองชั้น (2FA) — components/MfaSettings.jsx
+   • ช่องทางเข้าสู่ระบบ (รหัสผ่าน / LINE / Google / Facebook) + ตั้งรหัสผ่านให้บัญชีที่ไม่มี — components/LinkedAccounts.jsx
    • ออกจากระบบทุกอุปกรณ์ — POST /api/auth/logout-all (รวมเครื่องนี้)
    focus="mfa" = เปิดจากคอนโซลผู้ดูแล (แอดมินต้องตั้ง 2FA ก่อน) → กางส่วน 2FA ให้เลย */
 
@@ -12,6 +13,7 @@ import { useAuth } from "@/context/AuthContext";
 import { api, setAccess } from "@/lib/api";
 import { AUTH_TEXT, authErrorKey, pwPolicyOk } from "@/lib/authText";
 import { KeyRound, LogOut } from "lucide-react";
+import LinkedAccounts from "./LinkedAccounts";
 import MfaSettings from "./MfaSettings";
 import { FieldError, INPUT_CLS, Label } from "./ui/Field";
 import { Button } from "./ui/kit";
@@ -37,8 +39,8 @@ export default function SecuritySettings({ focus = null }) {
   const [outBusy, setOutBusy] = useState(false);
 
   if (!user) return null;
-  // บัญชีที่ล็อกอินผ่าน Google/Facebook ไม่มีรหัสผ่านให้เปลี่ยน
-  const hasPassword = !user.provider || user.provider === "email";
+  // บัญชีที่สมัครผ่าน Google/Facebook/LINE อาจยังไม่มีรหัสผ่าน (ตั้งได้ที่ LinkedAccounts)
+  const hasPassword = user.hasPassword ?? (!user.provider || user.provider === "email");
 
   function fail(field, text) {
     setErr({ field, text });
@@ -132,6 +134,8 @@ export default function SecuritySettings({ focus = null }) {
       )}
 
       {hasPassword && <MfaSettings autoOpen={focus === "mfa"} />}
+
+      <LinkedAccounts />
 
       <RowButton
         icon={LogOut}

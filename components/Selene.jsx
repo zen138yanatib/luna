@@ -71,7 +71,7 @@ function Maintenance({ t }) {
 
 export default function Selene() {
   const { t, deck, lang } = useApp();
-  const { user, ready, isAdmin } = useAuth();
+  const { user, ready, isAdmin, oauthResult } = useAuth();
   const { config } = useConfig();
   const { walletOpen, openWallet, closeWallet } = useWallet();
 
@@ -93,6 +93,11 @@ export default function Selene() {
   }, [deck, inApp]);
   const [settingsOpen, setSettingsOpen] = useState(false); // false | true | "mfa" (เปิดตรงส่วนตั้งค่า 2FA)
   const [adminOpen, setAdminOpen] = useState(false);
+
+  // กลับมาจากการเชื่อมบัญชี / ยืนยันตัวตนกับ LINE·Google·Facebook → เปิดหน้าตั้งค่าให้เห็นผล (LinkedAccounts)
+  useEffect(() => {
+    if (user && oauthResult) setSettingsOpen(true);
+  }, [user, oauthResult]);
 
   // ล็อกเอาต์แล้วปิดหน้าต่างที่ค้างอยู่
   useEffect(() => {
