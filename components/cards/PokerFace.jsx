@@ -117,71 +117,57 @@ const PIPS = {
   10: [[L, 92], [R, 92], [C, 114], [L, 136], [R, 136], [L, 178], [R, 178], [C, 200], [L, 222], [R, 222]],
 };
 
-// ภาพคนครึ่งตัวสไตล์อาร์ตนูโว (แนวภาพพิมพ์แกะลายเส้น) — วาดครึ่งบนของไพ่ ลำตัวจรดเส้นกลาง แล้วกลับหัววาดซ้ำครึ่งล่างแบบไพ่จริง
-// ใบหน้าสัดส่วนจริง ลายเส้นสีซีเปียบาง ๆ ตาเรียวมองต่ำ วงรัศมีทองหลังศีรษะ ผมพลิ้วเป็นเส้นสาย ชุดปักดิ้นทอง
-// K = ราชาเคราเงินยาว มงกุฎทรงสูง ถือดาบ · Q = ราชินีผมยาวพลิ้ว มงกุฎจันทร์ ถือดอกลิลลี่ · J = อัศวินหนุ่ม หมวกปีก ถือคทาดาว
-const SEPIA = "#3a2218";
-// ทองสีเดียว — ใช้กับเส้นตรงแนวตั้ง/แนวนอน (ไล่สีแบบ objectBoundingBox บนเส้นที่กว้างหรือสูงเป็นศูนย์จะไม่ถูกวาด)
+// ภาพคนครึ่งตัวสไตล์อาร์ตเดโค (แบบรูปปั้นทองยุค 1920) — ไม่วาดหน้า ศีรษะเป็นวงรีทองเรียบ
+// ทุกอย่างเป็นเรขาคณิต: พัดแสงอาทิตย์ทองหลังศีรษะ มงกุฎขั้นบันได ผมบ๊อบตัดตรง ลายบั้ง ลายเส้นตั้ง เข็มกลัดข้าวหลามตัด
+// วาดครึ่งบนของไพ่ ลำตัวจรดเส้นกลาง แล้วกลับหัววาดซ้ำครึ่งล่างแบบไพ่จริง
+// K = ราชา มงกุฎซิกกูรัต เคราเหลี่ยมลายขวาง ถือดาบ · Q = ราชินี ผมบ๊อบ มงกุฎพัด ปลอกคอขั้นบันได ถือดอกบัวพัด
+// J = อัศวิน หมวกเหล็กปีกขั้นบันได ปกหยัก ถือคทาแสงอาทิตย์
 const GOLD_SOLID = "#e4c066";
+const IVORY = "#fbf7ff";
 
-function Halo({ ids, cy = 84, r = 30 }) {
+// พัดแสงอาทิตย์อาร์ตเดโคหลังศีรษะ: ซี่ทองสลับช่องว่าง + วงโค้งซ้อนขั้น
+function DecoFan({ ids, cy = 84, r = 40 }) {
+  const g = `url(#${ids.gold})`;
+  const n = 18;
+  const wedges = [];
+  for (let i = 0; i < n; i += 2) {
+    const a1 = Math.PI + (i / n) * Math.PI;
+    const a2 = Math.PI + ((i + 1) / n) * Math.PI;
+    wedges.push(
+      `M${CX} ${cy}L${r2(CX + Math.cos(a1) * r)} ${r2(cy + Math.sin(a1) * r)}L${r2(CX + Math.cos(a2) * r)} ${r2(cy + Math.sin(a2) * r)}Z`,
+    );
+  }
+  return (
+    <g>
+      <path d={`M${CX - r} ${cy}A${r} ${r} 0 0 1 ${CX + r} ${cy}Z`} fill="#000" opacity=".25" />
+      <path d={wedges.join("")} fill={g} opacity=".42" />
+      {[r, r - 9, r - 17].map((rr, i) => (
+        <path key={rr} d={`M${CX - rr} ${cy}A${rr} ${rr} 0 0 1 ${CX + rr} ${cy}`} fill="none" stroke={g} strokeWidth={i === 0 ? 1.6 : 0.7} />
+      ))}
+      <path d={`M${CX - r - 6} ${cy}A${r + 6} ${r + 6} 0 0 1 ${CX + r + 6} ${cy}`} fill="none" stroke={g} strokeWidth="1.2" strokeDasharray="0 4" strokeLinecap="round" />
+    </g>
+  );
+}
+
+// ศีรษะทองไร้หน้า + คอ
+function Head({ ids, cy = 84 }) {
   const g = `url(#${ids.gold})`;
   return (
     <g>
-      <circle cx={CX} cy={cy} r={r} fill="#000" opacity=".22" />
-      <circle cx={CX} cy={cy} r={r} fill="none" stroke={g} strokeWidth="1.4" />
-      <circle cx={CX} cy={cy} r={r - 4} fill="none" stroke={g} strokeWidth=".5" />
-      <circle cx={CX} cy={cy} r={r + 4} fill="none" stroke={g} strokeWidth="1" strokeDasharray="0 3.2" strokeLinecap="round" />
-      <g stroke={g} strokeWidth=".5" opacity=".7">
-        {Array.from({ length: 36 }, (_, i) => {
-          const a = (i / 36) * Math.PI * 2;
-          return <line key={i} x1={r2(CX + Math.cos(a) * (r - 4))} y1={r2(cy + Math.sin(a) * (r - 4))} x2={r2(CX + Math.cos(a) * r)} y2={r2(cy + Math.sin(a) * r)} />;
-        })}
-      </g>
+      <rect x="107.5" y={cy + 10} width="11" height={116 - cy - 10} fill={g} />
+      <rect x="107.5" y={cy + 10} width="11" height={116 - cy - 10} fill="#000" opacity=".22" />
+      <ellipse cx={CX} cy={cy} rx="12" ry="15" fill={g} stroke={`url(#${ids.goldDeep})`} strokeWidth=".7" />
+      <path d={`M${CX - 7} ${cy - 10}Q${CX - 11} ${cy} ${CX - 6} ${cy + 10}`} fill="none" stroke="#fff" strokeWidth="1.4" opacity=".35" strokeLinecap="round" />
     </g>
   );
 }
 
-// ใบหน้า: กรอบหน้าเรียว แสงเงาด้านข้าง ตาอัลมอนด์มองต่ำ จมูกเส้นเดียวจากคิ้ว ริมฝีปากรูปกระจับ
-function Face({ ids, aged = false }) {
-  const skin = `url(#${ids.skin})`;
+// มือสวมถุงมือทอง (สี่เหลี่ยมมุมมน + เส้นขั้น)
+function Gauntlet({ x, y, ids }) {
   return (
     <g>
-      <path d="M106 98L104.5 118H121.5L120 98Z" fill={skin} />
-      <path d="M106 98L104.5 118H121.5L120 98Z" fill={SEPIA} opacity=".14" />
-      <path d="M101.5 80C101.5 70 106.5 65.5 113 65.5C119.5 65.5 124.5 70 124.5 80C124.5 91 120 100.5 113 103C106 100.5 101.5 91 101.5 80Z" fill={skin} />
-      {/* เงาแก้มขวา + ใต้คาง */}
-      <path d="M120.5 72C124 77 124.5 86 121 93C119 97.5 116.5 101 113 103C117 98 120.5 90 120.5 72Z" fill={SEPIA} opacity=".16" />
-      <path d="M101.5 80C101.5 70 106.5 65.5 113 65.5C119.5 65.5 124.5 70 124.5 80C124.5 91 120 100.5 113 103C106 100.5 101.5 91 101.5 80Z" fill="none" stroke={SEPIA} strokeWidth=".55" opacity=".55" />
-      <g fill="none" stroke={SEPIA} strokeLinecap="round">
-        {/* คิ้ว */}
-        <path d="M104.6 79.2Q107.6 77.4 110.8 78.6M115.2 78.6Q118.4 77.4 121.4 79.2" strokeWidth=".8" />
-        {/* เปลือกตาบน (หนา) + ล่าง (บาง) — มองต่ำ */}
-        <path d="M105 83.4Q107.8 81.6 110.6 83.4M115.4 83.4Q118.2 81.6 121 83.4" strokeWidth="1.05" />
-        <path d="M105.6 83.9Q107.8 85 110 84M116 84Q118.2 85 120.4 83.9" strokeWidth=".4" opacity=".7" />
-        {/* จมูก */}
-        <path d="M111.6 80.5Q111.2 87 111 90.4Q112.4 92 114.6 91.2" strokeWidth=".6" opacity=".75" />
-        {aged && <path d="M105.5 76.2Q113 74.6 120.5 76.2M106.5 88.4q1.4 1.6 3 1.8M119.5 88.4q-1.4 1.6-3 1.8" strokeWidth=".35" opacity=".5" />}
-      </g>
-      <g fill={SEPIA}>
-        <ellipse cx="107.8" cy="83.9" rx="1.1" ry=".7" />
-        <ellipse cx="118.2" cy="83.9" rx="1.1" ry=".7" />
-      </g>
-      {/* ริมฝีปาก */}
-      <path d="M109.6 96.2Q111.4 95 113 95.8Q114.6 95 116.4 96.2Q113 97.2 109.6 96.2Z" fill="#9c3a4c" />
-      <path d="M110.2 96.4Q113 98.8 115.8 96.4Q113 97.4 110.2 96.4Z" fill="#b8566a" />
-    </g>
-  );
-}
-
-// มือกำ (ผิว ลายนิ้วเส้นบาง) + ข้อมือทอง
-function Fist({ x, y, ids }) {
-  const skin = `url(#${ids.skin})`;
-  return (
-    <g>
-      <rect x={x - 5} y={y - 4.5} width="10" height="9" rx="4" fill={skin} stroke={SEPIA} strokeWidth=".45" />
-      <path d={`M${x - 4.6} ${y - 1.4}h7.6M${x - 4.6} ${y + 1.2}h7.6`} stroke={SEPIA} strokeWidth=".4" opacity=".6" />
-      <path d={`M${x - 5.8} ${y + 5.6}h11.6`} stroke={GOLD_SOLID} strokeWidth="2.4" strokeLinecap="round" />
+      <rect x={x - 5.5} y={y - 4.5} width="11" height="10" rx="2" fill={`url(#${ids.gold})`} stroke={`url(#${ids.goldDeep})`} strokeWidth=".6" />
+      <path d={`M${x - 5.5} ${y - 0.8}H${x + 5.5}M${x - 5.5} ${y + 2.2}H${x + 5.5}`} stroke="#8a5e14" strokeWidth=".5" />
     </g>
   );
 }
@@ -192,77 +178,63 @@ function Figure({ rank, suit, ids }) {
   const robe = `url(#${ids.robe})`;
   const hair = `url(#${ids.hair})`;
   const gem = `url(#${ids.gem})`;
+  const night = `url(#${ids.night})`;
 
-  // ไหล่ + ชุด: เสื้อสีประจำดอก ลายปักตาข่ายข้าวหลามตัด + เสื้อคลุมเฉดเข้มขลิบทอง + สาบเสื้อทอง
+  // ไหล่เหลี่ยม + เสื้อคลุมเฉดเข้ม ลายเส้นตั้ง + ลายบั้งกลางอก + เข็มกลัดข้าวหลามตัด
+  const cloakL = "M42 134L66 122L99 114L93 157H42Z";
+  const cloakR = "M184 134L160 122L127 114L133 157H184Z";
   const body = (
     <g>
-      <path d="M42 157V131C52 121 76 116 99 114H127C150 116 174 121 184 131V157Z" fill={robe} stroke={g} strokeWidth="1.2" />
-      <g stroke={g} strokeWidth=".35" opacity=".45">
-        {[-30, -15, 0, 15, 30].map((d) => (
-          <path key={d} d={`M${100 + d} 116L${126 + d} 157M${126 + d} 116L${100 + d} 157`} />
+      <path d="M42 157V134L66 122L99 114H127L160 122L184 134V157Z" fill={robe} stroke={g} strokeWidth="1.2" strokeLinejoin="round" />
+      <g stroke={g} strokeWidth="1">
+        <path d={cloakL} fill={robe} />
+        <path d={cloakR} fill={robe} />
+      </g>
+      <path d={cloakL + cloakR} fill="#000" opacity=".42" />
+      {/* ลายเส้นตั้งบนเสื้อคลุม */}
+      <g stroke={GOLD_SOLID} strokeWidth=".6" opacity=".75">
+        {[50, 57, 64, 71, 78, 85].map((x) => {
+          const top = x < 66 ? 134 - ((x - 42) * 12) / 24 : 122 - ((x - 66) * 8) / 33;
+          return <path key={x} d={`M${x} ${r2(top + 3)}V157M${226 - x} ${r2(top + 3)}V157`} />;
+        })}
+      </g>
+      <path d="M98.5 116L93 157M127.5 116L133 157" stroke={g} strokeWidth="2.8" />
+      {/* ลายบั้งกลางอก */}
+      <g fill="none" stroke={g} strokeWidth="1.1" strokeLinejoin="miter">
+        {[0, 1, 2, 3, 4].map((k) => (
+          <path key={k} d={`M101 ${119 + k * 8}L113 ${127 + k * 8}L125 ${119 + k * 8}`} opacity={1 - k * 0.12} />
         ))}
       </g>
-      <g stroke={g} strokeWidth="1">
-        <path d="M42 131C52 121 76 116 99 114L93 157H42Z" fill={robe} />
-        <path d="M184 131C174 121 150 116 127 114L133 157H184Z" fill={robe} />
-      </g>
-      <path d="M42 131C52 121 76 116 99 114L93 157H42ZM184 131C174 121 150 116 127 114L133 157H184Z" fill="#000" opacity=".42" />
-      {/* ลายเถาอาร์ตนูโวบนเสื้อคลุม */}
-      <g fill="none" stroke={g} strokeWidth=".6" opacity=".8" strokeLinecap="round">
-        <path d="M50 152C56 140 66 136 74 138C80 140 80 147 75 148C71 149 69 145 72 143" />
-        <path d="M176 152C170 140 160 136 152 138C146 140 146 147 151 148C155 149 157 145 154 143" />
-        <path d="M60 128C68 124 78 124 86 128" />
-        <path d="M166 128C158 124 148 124 140 128" />
-      </g>
-      <path d="M98.5 116L93 157M127.5 116L133 157" stroke={g} strokeWidth="2.6" />
-      <path d="M98.5 116L93 157M127.5 116L133 157" stroke={gd} strokeWidth=".5" strokeDasharray="1 2" />
-      {/* สาบเสื้อทองกลาง + ดอกไพ่บนเข็มกลัด */}
-      <path d="M108 118H118L116 157H110Z" fill={g} opacity=".9" />
-      <path d="M113 118V157" stroke="#8a5e14" strokeWidth=".5" />
-      <circle cx="113" cy="140" r="9.5" fill={`url(#${ids.night})`} stroke={g} strokeWidth="1.2" />
-      <Suit suit={suit} x={113} y={140.5} size={12} ids={ids} />
+      <path d="M113 130L124 141L113 152L102 141Z" fill={night} stroke={g} strokeWidth="1.3" />
+      <path d="M113 133.5L120.5 141L113 148.5L105.5 141Z" fill="none" stroke={g} strokeWidth=".5" />
+      <Suit suit={suit} x={113} y={141.3} size={9.5} ids={ids} />
     </g>
   );
 
   if (rank === "K") {
     return (
       <g>
-        <Halo ids={ids} cy={80} r={32} />
-        {/* ผมยาวประบ่า */}
-        <path d="M100 76C98 92 96 106 92 118L134 118C130 106 128 92 126 76Z" fill={hair} />
+        <DecoFan ids={ids} cy={86} r={42} />
+        {/* ผมข้างเหลี่ยมลายขวาง */}
+        <path d="M98 74H104V104L98 110ZM128 74H122V104L128 110Z" fill={hair} stroke={gd} strokeWidth=".5" />
         {body}
-        {/* ปกตั้งปักทอง */}
-        <path d="M96 112L104 126L113 118L122 126L130 112" fill={robe} stroke={g} strokeWidth="1.2" strokeLinejoin="round" />
-        <Face ids={ids} aged />
-        {/* เคราเงินยาวเป็นลอน */}
-        <path d="M102 88C101 102 105 116 113 128C121 116 125 102 124 88C121 96 117 99.5 113 99.5C109 99.5 105 96 102 88Z" fill={hair} />
-        <g fill="none" stroke={gd} strokeWidth=".45" opacity=".9">
-          <path d="M106 96Q108 108 111 120M113 100V126M120 96Q118 108 115 120M104 93Q105 103 108 112M122 93Q121 103 118 112" />
-        </g>
-        <path d="M106.5 95.4Q110 92.6 113 94.6Q116 92.6 119.5 95.4Q116 97 113 95.9Q110 97 106.5 95.4Z" fill={hair} stroke={gd} strokeWidth=".4" />
-        {/* ผมด้านข้างเป็นเส้นสาย */}
-        <g fill="none" stroke={gd} strokeWidth=".45" opacity=".8">
-          <path d="M101 80C99.5 92 98 102 95 114M126 80C127.5 92 129 102 132 114M103.5 79C102.5 90 101.5 98 99.5 108M123 79C124 90 125 98 127 108" />
-        </g>
-        {/* มงกุฎทรงสูง (ขั้นบันไดแบบอาร์ตเดโค) */}
-        <g stroke={gd} strokeWidth=".6" strokeLinejoin="round">
-          <path d="M99 72L97 56L104 61L108 50L113 41L118 50L122 61L129 56L127 72Z" fill={g} />
-          <rect x="97.5" y="69" width="31" height="6" rx="1.4" fill={g} />
-          <path d="M113 41V34M110 37.5H116" stroke={g} strokeWidth="1.6" />
-        </g>
-        <path d="M113 52L116 60L113 66L110 60Z" fill={gem} stroke={g} strokeWidth=".5" />
-        <g fill={gem}>
-          <circle cx="104" cy="72" r="1.6" />
-          <circle cx="113" cy="72" r="1.8" />
-          <circle cx="122" cy="72" r="1.6" />
-        </g>
-        {/* ดาบตั้งตรง ด้ามกางเขนทอง */}
-        <path d="M72 157V100" stroke="#e8e4f4" strokeWidth="3.2" />
-        <path d="M72 157V100" stroke="#8d86a8" strokeWidth=".6" />
-        <path d="M72 100L70.4 94H73.6Z" fill="#e8e4f4" />
-        <path d="M63 132H81" stroke={GOLD_SOLID} strokeWidth="2.6" strokeLinecap="round" />
-        <circle cx="72" cy="132" r="2" fill={gem} />
-        <Fist x={72} y={139} ids={ids} />
+        {/* ปกตั้งเหลี่ยม */}
+        <path d="M96 112L104 126L113 116L122 126L130 112L122 118L113 110L104 118Z" fill={g} stroke={gd} strokeWidth=".5" strokeLinejoin="round" />
+        <Head ids={ids} cy={84} />
+        {/* เคราเหลี่ยมลายขวาง */}
+        <path d="M105 93L105.5 110L109.5 118H116.5L120.5 110L121 93Q113 100 105 93Z" fill={hair} stroke={gd} strokeWidth=".6" />
+        <path d="M105.2 100Q113 104.5 120.8 100M105.4 105.5Q113 109.5 120.6 105.5M106.6 111.5Q113 115 119.4 111.5" fill="none" stroke={gd} strokeWidth=".7" />
+        {/* มงกุฎซิกกูรัตขั้นบันได */}
+        <path d="M98.5 74V66H102.5V60H106.5V54H110V47H116V54H119.5V60H123.5V66H127.5V74Z" fill={g} stroke={gd} strokeWidth=".6" />
+        <rect x="97.5" y="71" width="31" height="5" fill={robe} stroke={g} strokeWidth=".8" />
+        <path d="M113 55.5L117 62L113 68.5L109 62Z" fill={gem} stroke={g} strokeWidth=".5" />
+        <path d="M110 47L113 40L116 47Z" fill={g} />
+        {/* ดาบเหลี่ยม */}
+        <path d="M72 96L75.4 103V157H68.6V103Z" fill="#ece8f7" stroke="#8d86a8" strokeWidth=".5" />
+        <rect x="71.6" y="103" width=".8" height="54" fill="#8d86a8" />
+        <rect x="61" y="128" width="22" height="4.4" fill={g} stroke={gd} strokeWidth=".5" />
+        <path d="M72 125.5L74.5 130.2L72 134.9L69.5 130.2Z" fill={gem} />
+        <Gauntlet x={72} y={139.5} ids={ids} />
       </g>
     );
   }
@@ -270,73 +242,72 @@ function Figure({ rank, suit, ids }) {
   if (rank === "Q") {
     return (
       <g>
-        <Halo ids={ids} cy={80} r={33} />
-        {/* ผมยาวพลิ้วเป็นลอน (ทรงอาร์ตนูโว ปลายม้วน) */}
-        <path d="M100 78C92 90 96 102 88 114C84 122 80 128 74 132C82 132 90 128 96 120L130 120C136 128 144 132 152 132C146 128 142 122 138 114C130 102 134 90 126 78Z" fill={hair} />
+        <DecoFan ids={ids} cy={86} r={42} />
+        {/* ผมบ๊อบตัดตรง ปลายแหลมแบบยุค 20 */}
+        <path d="M96.5 102L98.5 74Q100 62 113 62Q126 62 127.5 74L129.5 102L121 97L123 82H103L105 97Z" fill={hair} stroke={gd} strokeWidth=".6" strokeLinejoin="round" />
         {body}
-        {/* คอเสื้อโค้ง + สร้อยมุกสองสาย */}
-        <path d="M100 116Q113 132 126 116" fill="none" stroke={g} strokeWidth="1.4" />
-        <path d="M102 115Q113 127 124 115" fill="none" stroke="#fbf7ff" strokeWidth="2.2" strokeDasharray="0 3.4" strokeLinecap="round" />
-        <path d="M104 117Q113 133 122 117" fill="none" stroke="#fbf7ff" strokeWidth="1.8" strokeDasharray="0 3" strokeLinecap="round" />
-        <path d="M113 128l2.4 3.6-2.4 3.6-2.4-3.6z" fill={gem} stroke={g} strokeWidth=".5" />
-        <Face ids={ids} />
-        {/* ผมหน้าแสกกลาง + เส้นสาย */}
-        <path d="M100.5 82C100 70 106 64 113 64C120 64 126 70 125.5 82C123 74 118 69.5 113 69C108 69.5 103 74 100.5 82Z" fill={hair} />
-        <g fill="none" stroke={gd} strokeWidth=".45" opacity=".85" strokeLinecap="round">
-          <path d="M113 65C108 68 104 74 102 82C99 94 97 104 92 114C88 121 83 126 78 130" />
-          <path d="M113 65C118 68 122 74 124 82C127 94 129 104 134 114C138 121 143 126 148 130" />
-          <path d="M98 90C95 100 93 108 89 116M128 90C131 100 133 108 137 116" />
-          <path d="M78 130q-4 2-2.6 5q2.6 1.6 3.6-1.4M148 130q4 2 2.6 5q-2.6 1.6-3.6-1.4" />
+        {/* ปลอกคอขั้นบันไดทอง */}
+        <path d="M99 113L113 122L127 113V117L113 126L99 117ZM101 119L113 127L125 119V122L113 130L101 122Z" fill={g} stroke={gd} strokeWidth=".4" />
+        <Head ids={ids} cy={84} />
+        {/* หน้าม้าตรง + เส้นทองบนผม */}
+        <path d="M100.5 79Q113 70 125.5 79V77Q124 66 113 65.5Q102 66 100.5 77Z" fill={hair} />
+        <path d="M100 80H126" stroke={GOLD_SOLID} strokeWidth="1.2" />
+        <path d="M98.6 86L97.4 100M127.4 86L128.6 100" stroke={GOLD_SOLID} strokeWidth=".6" />
+        {/* มงกุฎพัด + จันทร์เสี้ยว */}
+        <path d="M104 66L105.5 56L109 63L113 50L117 63L120.5 56L122 66Q113 63 104 66Z" fill={g} stroke={gd} strokeWidth=".5" strokeLinejoin="round" />
+        <path d="M115.6 42a6 6 0 1 0 0 9.6a8 8 0 0 1 0-9.6z" fill={g} />
+        <path d="M113 57.5L115 61L113 64.5L111 61Z" fill={gem} />
+        {/* ดอกบัวพัดอาร์ตเดโค */}
+        <rect x="149" y="112" width="2" height="45" fill={GOLD_SOLID} />
+        <path d="M151 134L160 128L158 136Z" fill={g} />
+        <g transform="translate(150 108)">
+          <path d="M-13 0A13 13 0 0 1 13 0Z" fill={night} stroke={g} strokeWidth="1" />
+          {[-60, -30, 0, 30, 60].map((d) => (
+            <path key={d} d="M0 0L-2.6 -10.5L0 -13L2.6 -10.5Z" fill={d === 0 ? gem : g} transform={`rotate(${d})`} />
+          ))}
+          <circle r="2" fill={g} />
         </g>
-        {/* มงกุฎเรียว + จันทร์เสี้ยวกลาง */}
-        <g stroke={gd} strokeWidth=".5" strokeLinejoin="round">
-          <path d="M101 70L102.5 61L107 66L110 57L113 63L116 57L119 66L123.5 61L125 70Q113 66.5 101 70Z" fill={g} />
-        </g>
-        <path d="M116.4 44.5a8.6 8.6 0 1 0 0 14a11.5 11.5 0 0 1 0-14z" fill={g} />
-        <circle cx="113" cy="66.4" r="1.7" fill={gem} />
-        {/* ดอกลิลลี่ในมือ (เส้นทอง กลีบมุก) */}
-        <path d="M150 157C150 140 148 124 144 108" stroke="#4f8a5a" strokeWidth="1.4" fill="none" />
-        <path d="M149 136q8-6 12-2q-6 5-12 2z" fill="#5e9c68" />
-        <g transform="translate(143 102)" stroke={g} strokeWidth=".6">
-          <path d="M0 6C-2 0-1-8 0-12C1-8 2 0 0 6Z" fill="#fbf7ff" />
-          <path d="M0 6C-5 2-9-3-10-8C-5-6-2-2 0 6Z" fill="#efe9ff" />
-          <path d="M0 6C5 2 9-3 10-8C5-6 2-2 0 6Z" fill="#efe9ff" />
-          <circle cx="0" cy="-2" r="1.2" fill={g} stroke="none" />
-        </g>
-        <Fist x={149} y={142} ids={ids} />
+        <Gauntlet x={150} y={140} ids={ids} />
       </g>
     );
   }
 
-  // J — อัศวินหนุ่ม
+  // J — อัศวิน
   return (
     <g>
-      <Halo ids={ids} cy={82} r={30} />
-      {/* ผมลอนสั้นถึงคาง */}
-      <path d="M99 76C97 88 98 98 101 104C104 102 104 96 103 92L123 92C122 96 122 102 125 104C128 98 129 88 127 76Z" fill={hair} />
+      <DecoFan ids={ids} cy={88} r={40} />
+      {/* ผมสั้นเหลี่ยมใต้หมวก */}
+      <path d="M99 80H104V98L99 94ZM127 80H122V98L127 94Z" fill={hair} />
       {body}
-      {/* ปกจีบระบายลูกไม้ */}
-      <path d="M92 121q3.4-5 7 0q3.4-5 7 0q3.4-5 7 0q3.4-5 7 0q3.4-5 7 0q3.4-5 7 0Q113 134 92 121Z" fill="#fbf7ff" stroke={g} strokeWidth=".6" strokeLinejoin="round" />
-      <path d="M96 124Q113 131 130 124" fill="none" stroke={g} strokeWidth=".4" strokeDasharray="0 2" strokeLinecap="round" />
-      <Face ids={ids} />
-      <g fill="none" stroke={gd} strokeWidth=".5" opacity=".9" strokeLinecap="round">
-        <path d="M101 84q-2 6 0 12q2 4 1 7M125 84q2 6 0 12q-2 4-1 7M103.5 90q-1.4 4 .4 8M122.5 90q1.4 4-.4 8" />
-      </g>
-      {/* หมวกทรงกลมปีกขนนก (ปีกเฮอร์มีส) */}
-      <path d="M99 76C98 64 106 59 113 59C120 59 128 64 127 76C121 72 105 72 99 76Z" fill={robe} stroke={g} strokeWidth="1" />
-      <path d="M99.5 75.5Q113 69.5 126.5 75.5" fill="none" stroke={g} strokeWidth="1.8" />
-      <circle cx="113" cy="70.6" r="1.8" fill={gem} stroke={g} strokeWidth=".5" />
-      {[-1, 1].map((sd) => (
-        <g key={sd} transform={sd < 0 ? `translate(226 0) scale(-1 1)` : undefined} fill={g} stroke={gd} strokeWidth=".4">
-          <path d="M126 70C132 62 140 58 148 57C144 60 141 63 138 66C143 64 147 64 150 65C145 67 140 69 135 72C138 72 141 73 143 74C138 75 132 75 127 74Z" />
-        </g>
+      {/* ปกหยักอาร์ตเดโค */}
+      <path d="M91 120L96 127L101 120L106 127L111 120L113 123L115 120L120 127L125 120L130 127L135 120L132 128Q113 138 94 128Z" fill={IVORY} stroke={g} strokeWidth=".6" strokeLinejoin="round" />
+      <Head ids={ids} cy={86} />
+      {/* หมวกเหล็ก + ปีกขั้นบันได */}
+      <path d="M98.5 84V72Q98.5 60 113 60Q127.5 60 127.5 72V84L123 81V74H103V81Z" fill={robe} stroke={g} strokeWidth="1.1" strokeLinejoin="round" />
+      <path d="M113 60V74" stroke={GOLD_SOLID} strokeWidth="1.6" />
+      <rect x="98.5" y="72" width="29" height="3.6" fill={g} />
+      <path d="M113 64.5L115.4 68.5L113 72.5L110.6 68.5Z" fill={gem} />
+      {[0, 1].map((m) => (
+        <path
+          key={m}
+          d="M127.5 66L152 56L146 63L156 62L148 69L158 70L127.5 76Z"
+          fill={g}
+          stroke={gd}
+          strokeWidth=".5"
+          strokeLinejoin="round"
+          transform={m ? `translate(${W} 0) scale(-1 1)` : undefined}
+        />
       ))}
-      {/* คทาดาว */}
-      <path d="M74 157V98" stroke={GOLD_SOLID} strokeWidth="2.4" strokeLinecap="round" />
-      <path d={star(74, 92, 10)} fill={g} stroke={gd} strokeWidth=".5" />
-      <path d={star(74, 92, 5)} fill={gem} transform="rotate(45 74 92)" />
-      <circle cx="74" cy="108" r="2.2" fill={g} />
-      <Fist x={74} y={136} ids={ids} />
+      {/* คทาแสงอาทิตย์ */}
+      <rect x="72.8" y="100" width="2.4" height="57" fill={GOLD_SOLID} />
+      <g transform="translate(74 92)">
+        {Array.from({ length: 12 }, (_, i) => (
+          <path key={i} d={i % 2 ? "M-1 -7L0 -11L1 -7Z" : "M-1.4 -7L0 -14L1.4 -7Z"} fill={g} transform={`rotate(${i * 30})`} />
+        ))}
+        <circle r="6.5" fill={night} stroke={g} strokeWidth="1.2" />
+        <path d="M0 -3.6L3.6 0L0 3.6L-3.6 0Z" fill={gem} />
+      </g>
+      <Gauntlet x={74} y={136} ids={ids} />
     </g>
   );
 }
@@ -376,7 +347,6 @@ export default function PokerFace({ card, title }) {
     fadeG: `${uid}fg`,
     shadow: `${uid}d`,
     night: `${uid}n`,
-    skin: `${uid}k`,
     hair: `${uid}h`,
     robe: `${uid}r`,
     clip: `${uid}c`,
@@ -434,11 +404,7 @@ export default function PokerFace({ card, title }) {
         <filter id={ids.shadow} x="-20%" y="-20%" width="140%" height="140%">
           <feDropShadow dx="0" dy="1.6" stdDeviation="1.6" floodColor="#000" floodOpacity=".55" />
         </filter>
-        {/* ภาพคน: ผิว · ผม · ชุดสีประจำดอก · กรอบตัดภาพ */}
-        <linearGradient id={ids.skin} x1="0" y1="0" x2="1" y2=".6">
-          <stop offset="0" stopColor="#fbeadb" />
-          <stop offset="1" stopColor="#e2b48f" />
-        </linearGradient>
+        {/* ภาพคน: ผม · ชุดสีประจำดอก · กรอบตัดภาพ */}
         <linearGradient id={ids.hair} x1="0" y1="0" x2=".4" y2="1">
           {card.rank === "K" ? (
             <>
@@ -447,8 +413,8 @@ export default function PokerFace({ card, title }) {
             </>
           ) : (
             <>
-              <stop offset="0" stopColor="#c98a3c" />
-              <stop offset="1" stopColor="#6b3712" />
+              <stop offset="0" stopColor="#3b2c66" />
+              <stop offset="1" stopColor="#0e0820" />
             </>
           )}
         </linearGradient>
