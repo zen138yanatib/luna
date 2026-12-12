@@ -471,4 +471,42 @@ create table ops_alerts (
   suppressed integer not null default 0
 )`,
   },
+  {
+    id: "013_oauth", // เข้าสู่ระบบด้วย Google / Facebook / LINE (ดู src/routes/oauth.js)
+    sql: `
+create table oauth_identities (
+  provider text not null check (provider in ('google','facebook','line')),
+  provider_user_id text not null,
+  email text not null references users(email) on delete cascade,
+  provider_email text,
+  display_name text,
+  created_at timestamptz not null default now(),
+  last_used_at timestamptz,
+  primary key (provider, provider_user_id),
+  unique (email, provider)
+);
+create index oauth_identities_email on oauth_identities (email);
+create table oauth_flows (
+  state_hash text primary key,
+  provider text not null,
+  intent text not null check (intent in ('login','link','reauth')),
+  code_verifier text not null,
+  nonce text not null,
+  binding_hash text not null,
+  email text references users(email) on delete cascade,
+  remember boolean not null default true,
+  lang text,
+  expires bigint not null,
+  created_at bigint not null
+);
+create index oauth_flows_expires on oauth_flows (expires);
+create table oauth_tickets (
+  token_hash text primary key,
+  kind text not null check (kind in ('start','signup','reauth')),
+  email text references users(email) on delete cascade,
+  data jsonb not null default '{}'::jsonb,
+  expires bigint not null
+);
+create index oauth_tickets_expires on oauth_tickets (expires)`,
+  },
 ];

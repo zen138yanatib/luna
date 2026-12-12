@@ -122,7 +122,7 @@ function readCookie(req, name) {
 }
 
 // header นี้ทำให้เบราว์เซอร์ต้องถาม CORS ก่อน (preflight) — เว็บที่ไม่ได้อยู่ใน CORS_ORIGIN จึงสั่งแทนผู้ใช้ไม่ได้
-function requireAuthHeader(req, res, next) {
+export function requireAuthHeader(req, res, next) {
   if (req.get("X-Selene-Auth") !== "1") return res.status(403).json({ error: "csrf_header_required" });
   next();
 }
@@ -130,7 +130,7 @@ function requireAuthHeader(req, res, next) {
 const uaOf = (req) => str(req.get("user-agent"), 300);
 
 // ออก access + refresh token ใหม่ · family = สายของ session เดียวกัน (สืบทอดตอน rotate)
-async function issueTokens(req, res, user, persistent, family = randomBytes(16).toString("hex")) {
+export async function issueTokens(req, res, user, persistent, family = randomBytes(16).toString("hex")) {
   const accessToken = signAccessToken(user);
   const refreshToken = randomBytes(48).toString("hex");
   const t = now();
@@ -232,7 +232,7 @@ async function reserveMfaAttempt(email) {
 }
 
 // ประวัติการเข้าสู่ระบบ (ให้แอดมินตรวจเหตุผิดปกติ / ผู้ใช้ถูกเดารหัส)
-async function logLogin(email, ok, reason, req) {
+export async function logLogin(email, ok, reason, req) {
   await db.q(`insert into login_history (email, ok, reason, ip, ua) values ($1,$2,$3,$4,$5)`, [email.slice(0, 254), ok, reason || null, req.ip || null, uaOf(req)]).catch(() => {});
   if (Math.random() < 0.01) db.q(`delete from login_history where at < now() - interval '180 days'`).catch(() => {});
 }

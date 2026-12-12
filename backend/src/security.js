@@ -6,6 +6,8 @@
 // ตอนพัฒนา (ค่าอื่น) = แค่เตือน เพื่อให้รันในเครื่องได้สะดวกเหมือนเดิม
 // =====================================================================
 
+import { oauthConfigCheck } from "./oauth/providers.js";
+
 export const isProd = () => process.env.NODE_ENV === "production";
 
 // ค่าตัวอย่างที่เคยอยู่ในโค้ด/ไฟล์ .env.example — ถือว่า "ไม่ได้ตั้ง"
@@ -108,6 +110,11 @@ export function checkConfig() {
   // คีย์ 2FA ตั้งผิดรูปแบบ = ถอด secret ไม่ได้ → ผู้ใช้ที่เปิด 2FA ล็อกอินไม่ได้
   const mfaKey = mfaKeyProblem();
   if (mfaKey) flag(mfaKey);
+
+  // เข้าสู่ระบบด้วย Google/Facebook/LINE (oauth/providers.js)
+  const oauth = oauthConfigCheck();
+  errors.push(...oauth.errors);
+  warnings.push(...oauth.warnings);
 
   if (prod) {
     if (!process.env.MFA_ENC_KEY) warnings.push("MFA_ENC_KEY is not set — 2FA secrets are encrypted with a key derived from JWT_SECRET, so rotating JWT_SECRET will break existing 2FA (users would need recovery codes).");
